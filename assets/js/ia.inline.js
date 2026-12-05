@@ -317,6 +317,39 @@ var DATA = [
         pq: "Todos são Transformers; diferem em dados, tamanho, alinhamento e recursos em volta. Erro comum: escolher pelo ranking público em vez do golden set.",
         ex: "Triagem com SLM local no Ollama e casos difíceis com Claude, atrás do mesmo ChatClient.",
         alem: "Pesos abertos não é o mesmo que open source: leia a licença do modelo."
+      },
+      {
+        id: "lab-2b-quant",
+        t: "Lab 2B.1 · Q4 vs Q8 vs F16",
+        x: "medir o custo da quantização",
+        oq: "Rodar o mesmo modelo em três precisões no Ollama e medir memória, tokens por segundo e acerto.",
+        ps: "Escolher a variante com números, não pelo nome do arquivo.",
+        sub: "Substituiu a escolha de variante por palpite.",
+        pq: "Tokens/s = eval_count ÷ eval_duration. Erro comum: não perceber o offload para a CPU.",
+        ex: "ollama pull llama3.2:3b-instruct-q4_K_M, q8_0 e fp16; ollama ps.",
+        alem: "Comparar um 8B em Q4 com o 3B em Q8 na mesma memória."
+      },
+      {
+        id: "lab-2b-kv",
+        t: "Lab 2B.2 · Estourar o KV cache",
+        x: "contexto vs memória vs velocidade",
+        oq: "Subir o num_ctx passo a passo até o modelo sair da GPU, conferindo a fórmula do KV cache.",
+        ps: "Ver na prática por que contexto longo e usuários paralelos derrubam servidores.",
+        sub: "Substituiu a configuração de contexto máximo sem fazer a conta.",
+        pq: "O Ollama reserva o cache pelo num_ctx. Erro comum: achar que o cache cresce só com o prompt.",
+        ex: "Llama 3.2 3B: 112 KiB por token; 32 mil tokens ≈ 3,8 GB.",
+        alem: "Repetir com OLLAMA_KV_CACHE_TYPE=q8_0 e OLLAMA_NUM_PARALLEL=4."
+      },
+      {
+        id: "lab-2b-qlora",
+        t: "Lab 2B.3 · QLoRA no Colab",
+        x: "do dataset ao Ollama",
+        oq: "Gerar dataset em Java, treinar QLoRA no Colab, converter para GGUF e medir no Ollama.",
+        ps: "Ter um projeto de fine-tuning com antes e depois medido.",
+        sub: "Substituiu o fine-tuning completo, inviável sem GPU de datacenter.",
+        pq: "Base em NF4, adaptador LoRA r=16, teste separado antes do treino. Erro comum: avaliar com dados do treino.",
+        ex: "Qwen2.5 0.5B Instruct extraindo JSON de e-mails.",
+        alem: "Comparar também com few-shot: se empatar, o fine-tuning não se pagou."
       }
     ]
   },

@@ -1,6 +1,20 @@
 # Context.md — o que existe no site e em que ponto estamos
 
-Última atualização: 2026-11-15. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+Última atualização: 2026-12-05. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+
+## Trilha de IA reescrita em três fases (2026-12-05)
+
+Tudo commitado no `main` (último commit: `fffc191`). Motivo: o Thallys pediu para revisar todo o conteúdo de IA, tirar o tom amador e deixar os projetos atraentes para empregadores.
+
+- **Fase 1:** parte 2B "O modelo por dentro" (memória, quantização, KV cache, rodar localmente) e três labs (`lab-2b-quant`, `lab-2b-kv`, `lab-2b-qlora`).
+- **Fase 2:** os tópicos das partes 1 a 6 de `trilhas/ia.html` seguem um padrão único, nesta ordem: `.caso` (hipotético, ou "Caso real" só com fonte) → `.direto` "O que é" → `.analogia` → `.duo` "Como funciona por baixo dos panos" + bloco extra → tabela ou `figure.dg` opcional → `.vs` antes/depois → `.duo` "Para que serve" / "Por que é importante" → "Como usar" com Java/Spring AI → `.gotcha` "Armadilhas" → `details.alem` com fontes (opcional) → `.ver` → bloco `projeto` → `.topico-fechamento` (rótulos "Recapitulando", "Teste de fixação", "Flashcard · toque para virar"). Sem emoji, sem versão de modelo nem preço que envelheça, sem número sem fonte.
+- Os `data-exercise-id` antigos foram mantidos para preservar o progresso salvo no navegador.
+- **Fase 3:** os blocos "Projeto do conceito" e os tópicos de método da parte 7 (escada, carro-chefe, mercado) pedem Java/Spring primeiro; a linha `pj-java` agora diz "Em Python" com a alternativa. Decisão do Thallys: os 13 labs continuam em Python. O bloco de atenção em NumPy (1.7) ficou em Python porque o objetivo é a conta.
+- Imagens `ia-hierarquia-funil.svg` (1.4) e `ia-ecossistema-4-pilares.svg` (1.9) saíram da página (tom antigo e emoji); os arquivos continuam em `assets/img/ia`.
+- `assets/js/quiz-engine.js`: as mensagens "Correto!" e "Incorreto" não têm mais emoji (vale para todas as trilhas).
+- Estado medido: `ia.html` com 84 tópicos, 38 símbolos funcionais restantes (↗, ✕, ✓ em CSS e saídas de código, botões da barra lateral escritos pelo JS); quiz com a correta mais longa em 29% das questões.
+- **O deploy roda `diff-snapshot` e falha quando um gabarito muda.** Toda reescrita de questão exige `node scripts/snapshot.mjs --gravar` no mesmo commit. Falha "No artifacts named github-pages" no passo de deploy é instabilidade do GitHub: basta `gh run rerun`.
+- Backup do lote 3 em `Arquivados/2026-12-05-antes-fase2-lote3/` (não rastreado; não commitar).
 
 ## Plano de prática, tópicos de especialista e revisões (2026-10-30 a 2026-11-15)
 

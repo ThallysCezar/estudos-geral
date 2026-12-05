@@ -213,6 +213,114 @@ var DATA = [
     ]
   },
   {
+    g: "02B",
+    n: "02B · O modelo por dentro",
+    s: "tamanho, memória, quantização e execução local",
+    c: "var(--orange)",
+    cs: "var(--orange-s)",
+    items: [
+      {
+        id: "n2b-parametros",
+        t: "Parâmetros e tamanho",
+        x: "o que significam 3B, 70B e 120B",
+        oq: "Parâmetro é cada peso aprendido no treino; 8B são cerca de 8 bilhões deles. O número indica capacidade e, sobretudo, custo de memória e de computação.",
+        ps: "Decidir antes de testar se um modelo cabe na máquina, que velocidade esperar e se um modelo menor resolve a tarefa.",
+        sub: "Substituiu a ideia de que maior é sempre melhor: dados de treino e arquitetura pesam tanto quanto o tamanho.",
+        pq: "Cada token custa cerca de 2 operações por parâmetro. No MoE, a memória segue os parâmetros totais e a velocidade se aproxima da dos ativos. Erro comum: achar que um MoE de 120B com 5B ativos roda num notebook.",
+        ex: "Mixtral 8x7B: cerca de 47B totais e 13B ativos. gpt-oss-120b: cerca de 117B totais e 5B ativos.",
+        alem: "Claude, GPT e Gemini não divulgam o número de parâmetros; comparações de tamanho só valem para modelos abertos."
+      },
+      {
+        id: "n2b-memoria",
+        t: "A conta da memória",
+        x: "parâmetros × bits ÷ 8",
+        oq: "Conta que estima a memória dos pesos: número de parâmetros vezes os bytes de cada um, conforme a precisão (FP32, FP16/BF16, INT8, INT4).",
+        ps: "Dimensionar GPU e custo, saber se um modelo roda localmente e explicar um out of memory sem tentativa e erro.",
+        sub: "Substituiu o FP32 em tudo: hoje se treina em BF16 e se roda em 8 ou 4 bits.",
+        pq: "Os pesos ficam na VRAM e são lidos a cada token; menos bytes por parâmetro significam menos leitura e, em geral, mais velocidade. Erro comum: contar só os pesos e esquecer o KV cache e o programa de execução.",
+        ex: "8B em FP16: 8 × 16 ÷ 8 = 16 GB. Em INT4: cerca de 4 GB, perto de 5 GB com as escalas do formato.",
+        alem: "Na geração, o teto de velocidade para um usuário é aproximadamente a largura de banda da memória dividida pelo tamanho dos pesos."
+      },
+      {
+        id: "n2b-quantizacao",
+        t: "Quantização",
+        x: "GGUF, Q4_K_M, AWQ e GPTQ",
+        oq: "Guardar os pesos com menos bits (8 ou 4 em vez de 16): o modelo fica menor e, em geral, mais rápido, com perda de qualidade que precisa ser medida.",
+        ps: "Rodar modelos maiores no hardware disponível, baratear a hospedagem e acelerar a geração.",
+        sub: "Substituiu a ideia de só rodar o modelo na precisão original, que exigia GPU de datacenter.",
+        pq: "Os pesos são divididos em blocos com uma escala cada; cada peso vira um inteiro pequeno. Erro comum: confiar no nome do arquivo e não medir a perda na própria tarefa.",
+        ex: "Um 8B em Q4_K_M ocupa cerca de 4,9 GB; em Q8_0, cerca de 8,5 GB; em F16, 16 GB.",
+        alem: "GGUF é o formato do llama.cpp e do Ollama; AWQ e GPTQ são para servidores em GPU como o vLLM."
+      },
+      {
+        id: "n2b-kvcache",
+        t: "KV cache",
+        x: "a memória que cresce com a conversa",
+        oq: "Memória onde o modelo guarda K e V de cada token já processado, em cada camada, para não recalcular a atenção a cada token novo.",
+        ps: "Definir o contexto máximo, quantos usuários simultâneos a GPU atende e se vale guardar o cache em 8 bits.",
+        sub: "Substituiu a reserva do contexto máximo por pedido: o PagedAttention do vLLM aloca o cache em páginas sob demanda.",
+        pq: "Cresce com tokens e com conversas simultâneas: 2 × camadas × cabeças KV × dimensão × bytes por token. Erro comum: quantizar os pesos e esquecer o cache.",
+        ex: "Llama 3.1 8B em FP16: 128 KiB por token; 128 mil tokens ocupam cerca de 16 GiB.",
+        alem: "Prefill preenche o cache e define o TTFT; decode lê pesos e cache a cada token."
+      },
+      {
+        id: "n2b-slm",
+        t: "SLMs",
+        x: "modelos pequenos que resolvem",
+        oq: "Modelos de linguagem de até cerca de 10B parâmetros, como Llama 3.2, Gemma, Phi e Qwen, treinados com dados de alta qualidade.",
+        ps: "Reduzir custo e latência em tarefas estreitas de alto volume, rodar no aparelho e manter dados dentro da empresa.",
+        sub: "Substituiu o uso do maior modelo para tudo: o critério passa a ser o menor modelo que passa na avaliação.",
+        pq: "Mesma arquitetura com menos camadas, mais tokens de treino por parâmetro e destilação. Erro comum: pedir conhecimento factual ao SLM em vez de dar o contexto.",
+        ex: "Classificar tickets com um 3B local e saída estruturada, comparado ao modelo grande no golden set.",
+        alem: "Falham em raciocínio de vários passos e em agentes com muitas ferramentas."
+      },
+      {
+        id: "n2b-local",
+        t: "Rodar localmente",
+        x: "Ollama, llama.cpp e vLLM",
+        oq: "Executar modelos de pesos abertos no próprio hardware: llama.cpp é o motor, Ollama o atalho para desenvolver, vLLM o servidor para muitos usuários.",
+        ps: "Desenvolver sem custo de API, manter dados sensíveis em casa e hospedar o próprio modelo quando o volume compensa.",
+        sub: "Substituiu a configuração manual de Python, CUDA e bibliotecas por um comando e uma API estilo OpenAI.",
+        pq: "O Ollama divide camadas entre GPU e CPU quando falta VRAM; o vLLM junta pedidos em lote. Erro comum: usar Ollama para dezenas de usuários simultâneos.",
+        ex: "8 GB de VRAM rodam 7B a 8B em Q4; 24 GB chegam a cerca de 30B; 70B pede 48 GB ou mais.",
+        alem: "Como todos falam a API estilo OpenAI, trocar de Ollama para vLLM é mudar URL e modelo."
+      },
+      {
+        id: "n2b-treino",
+        t: "Treinamento",
+        x: "pré-treino, SFT, RLHF e DPO",
+        oq: "Etapas que formam um LLM: pré-treino gera o modelo base; SFT ensina o formato de conversa; RLHF ou DPO ensinam preferência e recusa.",
+        ps: "Entender o comportamento do modelo e decidir entre prompt, RAG e fine-tuning com argumento.",
+        sub: "O DPO substituiu boa parte do RLHF com PPO por ser mais simples e estável.",
+        pq: "Todas as etapas reduzem uma perda por descida de gradiente; o RLHF usa um modelo de recompensa. Erro comum: usar fine-tuning para ensinar fatos que mudam.",
+        ex: "Llama-3.1-8B (base) continua texto; Llama-3.1-8B-Instruct responde perguntas.",
+        alem: "Destilação treina um modelo menor imitando as saídas de um maior."
+      },
+      {
+        id: "n2b-lora",
+        t: "LoRA e QLoRA",
+        x: "fine-tuning sem GPU de datacenter",
+        oq: "LoRA congela os pesos e treina duas matrizes pequenas (B·A) ao lado das camadas; QLoRA faz isso sobre o modelo base em 4 bits.",
+        ps: "Ensinar formato, tom ou uma tarefa estreita a um modelo numa GPU de consumo, gerando um adaptador de poucos MB.",
+        sub: "Substituiu o fine-tuning completo, que exigia memória para todos os pesos, gradientes e otimizador.",
+        pq: "y = W·x + B·A·x, com rank r pequeno; só A e B recebem gradiente. Erro comum: avaliar com os mesmos dados usados no treino.",
+        ex: "Rank 8 numa matriz 4096 × 4096 treina 65.536 parâmetros, cerca de 0,4%.",
+        alem: "O artigo do QLoRA ajustou um modelo de 65B numa GPU de 48 GB."
+      },
+      {
+        id: "n2b-panorama",
+        t: "Panorama dos fornecedores",
+        x: "Claude, Gemini, GPT/Codex e abertos",
+        oq: "Mapa dos modelos: fechados por API (Claude, Gemini, GPT) e de pesos abertos (Llama, Qwen, Mistral, Gemma, DeepSeek, gpt-oss).",
+        ps: "Escolher o modelo de cada tarefa com critério, montar fallback e evitar dependência de um único fornecedor.",
+        sub: "Substituiu o código acoplado a um fornecedor por abstração (Spring AI) e roteamento por tarefa.",
+        pq: "Todos são Transformers; diferem em dados, tamanho, alinhamento e recursos em volta. Erro comum: escolher pelo ranking público em vez do golden set.",
+        ex: "Triagem com SLM local no Ollama e casos difíceis com Claude, atrás do mesmo ChatClient.",
+        alem: "Pesos abertos não é o mesmo que open source: leia a licença do modelo."
+      }
+    ]
+  },
+  {
     g: "03",
     n: "Nível 3: IA no Dev",
     s: "engenharia de prompt e spec-driven development",

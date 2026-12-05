@@ -5213,6 +5213,402 @@ enum Nivel { FACIL, DIFICIL }</code></pre>
         </div>
         <button class="done" type="button" data-k="t2b-panorama">marcar dominado</button>
       </article>
+
+      <!-- LAB 2B.1 -->
+      <article class="topic" id="lab-2b-quant">
+        <div class="th">
+          <h3>Lab 2B.1 · Q4 vs Q8 vs F16 no Ollama: medir o que a quantização custa</h3>
+          <div class="badges">
+            <span class="badge b-ess">laboratório · 2 horas</span>
+            <span class="badge b-prof">execução local</span>
+          </div>
+        </div>
+
+        <div class="caso">
+          <b>Cenário hipotético</b>
+          <p>Um notebook comum para desenvolvimento: GPU com 6 GB de VRAM e 24 GB de RAM. O Llama 3.2 3B em F16 ocupa cerca de 6,4 GB e não cabe inteiro na placa; em Q8 ocupa cerca de 3,4 GB e em Q4_K_M cerca de 2 GB. A pergunta do lab: quanto de velocidade se ganha e quanto de acerto se perde em cada passo?</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> rodar o mesmo modelo em três precisões, medir memória, tokens por segundo e acerto numa tarefa sua, e decidir com números qual versão usar. Põe em prática os tópicos <a href="#t2b-memoria">2B.2</a> e <a href="#t2b-quantizacao">2B.3</a>.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> é um teste cego de MP3: o mesmo álbum em três taxas, e você anota quando começa a ouvir a diferença.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Missão e setup</h4>
+            <p>Baixar as três variantes, conferir onde cada uma carregou e rodar 30 casos de uma tarefa com resposta conhecida (classificação ou extração) em cada uma.</p>
+          </div>
+          <div class="o">
+            <h4>Desafio extra</h4>
+            <p>Repita com um modelo de 8B em Q4_K_M (cerca de 4,9 GB). Ele ocupa memória parecida com o 3B em Q8: qual dos dois acerta mais na sua tarefa?</p>
+          </div>
+        </div>
+
+        <pre><code>ollama pull llama3.2:3b-instruct-q4_K_M
+ollama pull llama3.2:3b-instruct-q8_0
+ollama pull llama3.2:3b-instruct-fp16
+ollama run llama3.2:3b-instruct-fp16 "oi"
+ollama ps   # coluna PROCESSOR: "100% GPU" ou divisão CPU/GPU</code></pre>
+
+        <h4>Passo a passo</h4>
+        <ol>
+          <li>Baixe as três variantes e, para cada uma, anote o tamanho e a coluna PROCESSOR do <code>ollama ps</code>. Antes de rodar, preveja o tamanho com a conta de 2B.2.</li>
+          <li>Monte 30 casos com resposta esperada; use <code>temperature=0</code> para comparar.</li>
+          <li>Rode o código abaixo para cada variante e registre acerto e tokens por segundo.</li>
+          <li>Monte a tabela: variante, memória, % na GPU, tokens/s, acerto.</li>
+          <li>Escreva a decisão em duas linhas: qual variante usaria e por quê.</li>
+        </ol>
+
+        <pre><code>// Java 21, sem dependências: chama a API nativa do Ollama e lê as métricas de tempo
+record Caso(String texto, String esperado) {}
+
+static final HttpClient http = HttpClient.newHttpClient();
+static final ObjectMapper json = new ObjectMapper();
+
+static JsonNode gerar(String modelo, String prompt) throws Exception {
+    var corpo = json.writeValueAsString(Map.of(
+        "model", modelo, "prompt", prompt, "stream", false,
+        "options", Map.of("temperature", 0)));
+    var req = HttpRequest.newBuilder(URI.create("http://localhost:11434/api/generate"))
+        .POST(HttpRequest.BodyPublishers.ofString(corpo)).build();
+    return json.readTree(http.send(req, HttpResponse.BodyHandlers.ofString()).body());
+}
+
+static void medir(String modelo, List&lt;Caso&gt; casos) throws Exception {
+    int certos = 0; long tokens = 0, nanos = 0;
+    for (var c : casos) {
+        var r = gerar(modelo, "Classifique em duvida, reclamacao ou elogio. Responda só a classe.\n" + c.texto());
+        if (r.get("response").asText().strip().toLowerCase().startsWith(c.esperado())) certos++;
+        tokens += r.get("eval_count").asLong();     // tokens gerados
+        nanos  += r.get("eval_duration").asLong();  // tempo gerando, em nanossegundos
+    }
+    System.out.printf("%-32s acerto %d/%d  %.1f tokens/s%n",
+        modelo, certos, casos.size(), tokens / (nanos / 1e9));
+}</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Medir a primeira chamada:</b> ela inclui o carregamento do modelo. Descarte uma chamada de aquecimento.</li>
+            <li><b>Ignorar o offload:</b> se o F16 aparecer dividido entre CPU e GPU, a lentidão vem disso, não só da precisão. Anote a divisão na tabela.</li>
+            <li><b>Tarefa fácil demais:</b> se tudo acertar 30/30, a tarefa não separa as variantes. Inclua casos ambíguos ou extração com vários campos.</li>
+          </ul>
+        </div>
+
+        <div class="projeto">
+          <div class="pj-h"><span class="pj-tag">Pronto quando</span><span class="pj-onde">tabela para o README do portfólio</span></div>
+          <p>você tem a tabela das três variantes com memória prevista e medida, % na GPU, tokens por segundo e acerto, e uma decisão justificada com esses números.</p>
+        </div>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> <a href="#t2b-memoria">2B.2 A conta da memória</a>, <a href="#t2b-quantizacao">2B.3 Quantização</a> e <a href="#t2b-local">2B.6 Rodar localmente</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Medir a quantização</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Prever e conferir</b><p>Calcule o tamanho antes e compare com o que o Ollama mostra.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Três números</b><p>Memória (e % na GPU), tokens por segundo e acerto na sua tarefa.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Offload pesa</b><p>Modelo que não cabe na VRAM fica muito mais lento, qualquer que seja a precisão.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-ia-lab-2b-quant" data-exp="40">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Numa GPU de 6 GB, o 3B em F16 gera muito mais devagar que em Q8. Qual a explicação principal?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O cálculo em 16 bits não é o gargalo; a diferença vem de onde os pesos estão.">Contas em 16 bits são muito mais lentas na GPU que contas em 8 bits, para qualquer tamanho de modelo.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Cerca de 6,4 GB não cabem em 6 GB: parte das camadas vai para a CPU, que é bem mais lenta.">Os cerca de 6,4 GB do F16 não cabem na VRAM, então parte das camadas roda na CPU, bem mais lenta.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O Ollama não converte o modelo na hora; cada variante é um arquivo já quantizado.">O Ollama converte o F16 para Q8 a cada pedido, e essa conversão consome a maior parte do tempo.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">De onde tirar os tokens por segundo numa resposta do Ollama?</p>
+                <span class="tf-hint">Dica: dois campos da resposta →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">eval_count (tokens gerados) dividido por eval_duration (nanossegundos gerando), convertido para segundos. O tempo de leitura do prompt vem separado em prompt_eval_duration.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="done" type="button" data-k="lab-2b-quant">marcar dominado</button>
+      </article>
+
+      <!-- LAB 2B.2 -->
+      <article class="topic" id="lab-2b-kv">
+        <div class="th">
+          <h3>Lab 2B.2 · Estourar o KV cache de propósito</h3>
+          <div class="badges">
+            <span class="badge b-ess">laboratório · 1 a 2 horas</span>
+            <span class="badge b-prof">dimensionamento</span>
+          </div>
+        </div>
+
+        <div class="caso">
+          <b>Cenário hipotético</b>
+          <p>O Llama 3.2 3B em Q4 ocupa cerca de 2 GB e roda inteiro numa GPU de 6 GB. Ao subir o contexto para 32 mil tokens, o mesmo modelo passa a dividir camadas com a CPU e fica várias vezes mais lento, sem que nenhum peso tenha mudado. O lab reproduz isso e confere a fórmula de 2B.4.</p>
+          <div class="conta">
+            <b>A conta que você vai conferir</b>
+            <p>Llama 3.2 3B: 28 camadas, 8 cabeças KV, dimensão 128, cache em FP16.<br>2 × 28 × 8 × 128 × 2 = 114.688 bytes = 112 KiB por token.<br>2 mil tokens ≈ 0,23 GB · 8 mil ≈ 0,9 GB · 32 mil ≈ 3,8 GB.</p>
+          </div>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> aumentar o contexto (<code>num_ctx</code>) passo a passo, observar a memória e a divisão CPU/GPU no <code>ollama ps</code> e medir a velocidade, até o modelo sair da GPU. Depois, ver o que muda com o cache em 8 bits e com usuários simultâneos.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> é encher uma mochila com o mesmo notebook dentro e cada vez mais papéis. O notebook não mudou; em algum momento os papéis não cabem e você precisa carregar uma sacola na outra mão.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Missão e setup</h4>
+            <p>Para cada valor de contexto (2048, 8192, 16384, 32768), carregar o modelo, anotar o que o <code>ollama ps</code> mostra e medir tokens por segundo com o mesmo prompt.</p>
+          </div>
+          <div class="o">
+            <h4>Desafio extra</h4>
+            <p>Reinicie o servidor com <code>OLLAMA_FLASH_ATTENTION=1</code> e <code>OLLAMA_KV_CACHE_TYPE=q8_0</code> e repita os 32 mil tokens. Depois, teste com <code>OLLAMA_NUM_PARALLEL=4</code>: o cache é reservado para cada conversa paralela.</p>
+          </div>
+        </div>
+
+        <pre><code># o Ollama reserva o cache conforme o num_ctx pedido
+curl http://localhost:11434/api/generate -d '{
+  "model": "llama3.2:3b-instruct-q4_K_M",
+  "prompt": "Explique o que é um índice de banco de dados.",
+  "stream": false,
+  "options": { "num_ctx": 32768 }
+}'
+ollama ps</code></pre>
+
+        <h4>Passo a passo</h4>
+        <ol>
+          <li>Pegue camadas, cabeças KV e dimensão no <code>config.json</code> do modelo no Hugging Face e calcule o cache para cada contexto.</li>
+          <li>Rode o pedido com cada <code>num_ctx</code> e anote o tamanho total e a coluna PROCESSOR do <code>ollama ps</code>.</li>
+          <li>Meça tokens por segundo (eval_count ÷ eval_duration, como no Lab 2B.1).</li>
+          <li>Ache o primeiro contexto que tira parte do modelo da GPU e compare com a sua previsão.</li>
+          <li>Repita com o cache em Q8 e registre quanto o limite subiu.</li>
+        </ol>
+
+        <pre><code>// Previsão em Java, para comparar com o que o Ollama mostra
+static double cacheGb(int camadas, int cabecasKv, int dim, int tokens, int bytes) {
+    return 2.0 * camadas * cabecasKv * dim * bytes * tokens / 1e9;
+}
+for (int ctx : new int[]{2048, 8192, 16384, 32768}) {
+    System.out.printf("ctx %6d  pesos ~2,0 GB + cache %.2f GB (FP16) | %.2f GB (Q8)%n",
+        ctx, cacheGb(28, 8, 128, ctx, 2), cacheGb(28, 8, 128, ctx, 1));
+}</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Esperar que o cache cresça com o prompt:</b> o Ollama reserva memória pelo <code>num_ctx</code> configurado, mesmo que o prompt seja curto. É isso que você mede aqui.</li>
+            <li><b>Esquecer o overhead:</b> o total mostrado inclui buffers de cálculo além de pesos e cache; a previsão vai dar um pouco menos.</li>
+            <li><b>Trocar variáveis sem reiniciar:</b> as variáveis de ambiente do Ollama só valem depois de reiniciar o servidor.</li>
+          </ul>
+        </div>
+
+        <div class="projeto">
+          <div class="pj-h"><span class="pj-tag">Pronto quando</span><span class="pj-onde">gráfico de contexto vs memória vs velocidade</span></div>
+          <p>você tem uma tabela com contexto, cache previsto, memória medida, % na GPU e tokens por segundo, mostrando o ponto em que o modelo sai da GPU, e quanto o cache em Q8 move esse ponto.</p>
+        </div>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> <a href="#t2b-kvcache">2B.4 KV cache</a> e <a href="#t2-metricas">2.5 Métricas de performance</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">KV cache na prática</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Reserva</b><p>O Ollama reserva o cache pelo num_ctx, não pelo tamanho do prompt.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>O ponto de quebra</b><p>Quando pesos + cache passam da VRAM, camadas vão para a CPU e a velocidade despenca.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Alavancas</b><p>Contexto menor, cache em Q8 e menos conversas paralelas.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-ia-lab-2b-kv" data-exp="40">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Com <code>num_ctx</code> em 32768, o modelo ocupa bem mais memória mesmo respondendo a um prompt de 20 tokens. Por quê?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O cache é reservado para o contexto máximo configurado quando o modelo é carregado.">O cache é reservado para o contexto configurado ao carregar o modelo, não conforme o prompt cresce.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O num_ctx não muda os pesos; o tamanho dos pesos depende só da variante.">Um num_ctx maior obriga o Ollama a carregar uma versão maior dos pesos, com mais camadas de atenção.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Não há preenchimento do prompt até o limite; a memória vem da reserva do cache.">O Ollama completa o prompt com tokens vazios até o limite e processa todos eles a cada resposta.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Quanto KV cache o Llama 3.2 3B precisa para 32 mil tokens em FP16?</p>
+                <span class="tf-hint">Dica: 112 KiB por token →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">2 × 28 × 8 × 128 × 2 = 114.688 bytes por token. Vezes 32.768 tokens dá cerca de 3,8 GB, quase o dobro dos pesos em Q4. Em Q8, metade.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="done" type="button" data-k="lab-2b-kv">marcar dominado</button>
+      </article>
+
+      <!-- LAB 2B.3 -->
+      <article class="topic" id="lab-2b-qlora">
+        <div class="th">
+          <h3>Lab 2B.3 · QLoRA no Colab e o modelo ajustado no Ollama</h3>
+          <div class="badges">
+            <span class="badge b-ess">laboratório · meio dia</span>
+            <span class="badge b-prof">fine-tuning</span>
+          </div>
+        </div>
+
+        <div class="caso">
+          <b>Cenário hipotético</b>
+          <p>Um modelo pequeno precisa extrair dados de e-mails de clientes sempre no mesmo JSON (nome do produto, tipo de problema, urgência). Com prompt, ele erra o formato em parte dos casos. Uma GPU de 6 GB não basta para treinar com folga, mas a GPU gratuita do Google Colab (uma T4 de 16 GB, quando disponível) basta para um QLoRA num modelo de 0,5B a 1,5B.</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> o ciclo completo de um fine-tuning barato: gerar o dataset em Java, treinar um adaptador QLoRA no Colab, juntar e converter para GGUF, rodar no Ollama e medir antes e depois no mesmo conjunto de teste. Põe em prática <a href="#t2b-treino">2B.7</a> e <a href="#t2b-lora">2B.8</a>.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> é treinar um estagiário com cem exemplos de formulário bem preenchido e depois aplicar a mesma prova de antes do treino para ver se ele melhorou.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Missão e setup</h4>
+            <p>Ajustar o Qwen2.5 0.5B Instruct para devolver sempre o JSON certo. Ambiente: Colab com GPU, bibliotecas <code>transformers</code>, <code>peft</code>, <code>trl</code>, <code>bitsandbytes</code> e <code>datasets</code>. Separe 80% dos exemplos para treino e 20% para teste antes de começar.</p>
+          </div>
+          <div class="o">
+            <h4>Desafio extra</h4>
+            <p>Compare com o modelo base usando só few-shot (três exemplos no prompt). Se o few-shot chegar perto, o fine-tuning não se pagou: escreva isso no README. Saber dizer "não precisou" também conta.</p>
+          </div>
+        </div>
+
+        <h4>Passo a passo</h4>
+        <ol>
+          <li><b>Java:</b> gere de 300 a 1000 exemplos no formato <code>messages</code> em JSONL (como em 2B.7), revisados, e separe treino e teste.</li>
+          <li><b>Linha de base:</b> rode o modelo base no conjunto de teste e meça formato válido e campos corretos.</li>
+          <li><b>Colab:</b> treine o QLoRA com o código abaixo; acompanhe a perda caindo.</li>
+          <li><b>Exportar:</b> junte o adaptador ao modelo, converta para GGUF com o <code>convert_hf_to_gguf.py</code> do llama.cpp e quantize para Q8_0 ou Q4_K_M.</li>
+          <li><b>Ollama:</b> crie o modelo com um Modelfile e rode o mesmo teste da linha de base com o código Java do Lab 2B.1.</li>
+        </ol>
+
+        <pre><code># Colab (Python). Os nomes de parâmetros mudam entre versões do trl: confira a doc da versão instalada.
+import torch
+from datasets import load_dataset
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from peft import LoraConfig
+from trl import SFTTrainer, SFTConfig
+
+base = "Qwen/Qwen2.5-0.5B-Instruct"
+quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                           bnb_4bit_compute_dtype=torch.float16)
+modelo = AutoModelForCausalLM.from_pretrained(base, quantization_config=quant, device_map="auto")
+tokenizer = AutoTokenizer.from_pretrained(base)
+
+dados = load_dataset("json", data_files={"train": "treino.jsonl"})
+lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
+                  target_modules="all-linear", task_type="CAUSAL_LM")
+
+trainer = SFTTrainer(model=modelo, train_dataset=dados["train"], peft_config=lora,
+                     processing_class=tokenizer,
+                     args=SFTConfig(output_dir="saida", num_train_epochs=2,
+                                    per_device_train_batch_size=4, learning_rate=2e-4,
+                                    logging_steps=10))
+trainer.train()
+trainer.save_model("adaptador")   # alguns MB: só as matrizes A e B</code></pre>
+
+        <pre><code># Modelfile, depois de converter para GGUF
+FROM ./extrator-0.5b-q8_0.gguf
+PARAMETER temperature 0
+
+# terminal
+ollama create extrator -f Modelfile</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Testar com dados do treino:</b> o resultado sai otimista. O conjunto de teste é separado antes de treinar e não é tocado.</li>
+            <li><b>Template de conversa diferente:</b> treinar com um template e rodar com outro derruba o resultado. Ao converter, confira que o GGUF manteve o template do modelo base.</li>
+            <li><b>Sessão do Colab cair:</b> salve o adaptador no Google Drive ao fim do treino; a GPU gratuita tem tempo limitado e pode não estar disponível.</li>
+          </ul>
+        </div>
+
+        <div class="projeto">
+          <div class="pj-h"><span class="pj-tag">Pronto quando</span><span class="pj-onde">projeto de portfólio com antes e depois</span></div>
+          <p>o modelo ajustado roda no Ollama e você tem a tabela de formato válido e campos corretos do base com prompt, do base com few-shot e do ajustado, com tamanho do adaptador e tempo de treino. É esse antes e depois medido que um avaliador procura.</p>
+        </div>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> <a href="#t2b-treino">2B.7 Treinamento</a>, <a href="#t2b-lora">2B.8 LoRA e QLoRA</a> e <a href="#t6-golden">6.8 Golden set</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">QLoRA de ponta a ponta</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Dados primeiro</b><p>Exemplos revisados em JSONL, com teste separado antes do treino.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Treino barato</b><p>Base em 4 bits NF4 e adaptador LoRA: cabe numa GPU gratuita.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Prova</b><p>Mesmo teste antes e depois, comparado também com few-shot.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-ia-lab-2b-qlora" data-exp="40">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O modelo ajustado acerta 98% no teste, contra 70% do base. O que precisa ser verdade para esse número valer?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A perda de treino mostra que o modelo aprendeu os exemplos, não que generaliza.">A perda de treino precisa ter caído até perto de zero, mostrando que o modelo aprendeu todos os exemplos.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Aumentar o rank não valida o resultado; a validação depende de como o teste foi montado.">O rank do LoRA precisa ser alto, porque ranks baixos só funcionam em tarefas muito simples de formato.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Só um teste separado antes do treino e igual para os dois modelos mede generalização.">O conjunto de teste foi separado antes do treino e é o mesmo usado para medir o modelo base.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Quais são as etapas para levar um QLoRA treinado no Colab até o Ollama?</p>
+                <span class="tf-hint">Dica: juntar, converter, quantizar, criar →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Juntar o adaptador ao modelo base em 16 bits, converter para GGUF com o script do llama.cpp, quantizar (Q8_0 ou Q4_K_M), escrever um Modelfile com FROM apontando para o arquivo e rodar ollama create.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="done" type="button" data-k="lab-2b-qlora">marcar dominado</button>
+      </article>
     </section>
 
     <!-- ===================== NÍVEL 3 ===================== -->

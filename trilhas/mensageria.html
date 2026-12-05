@@ -496,6 +496,32 @@ table.vmap td.vp{width:104px;font:700 .72rem/1.4 "Inter",sans-serif;letter-spaci
   color: var(--ink, #f8f8f2);
 }
 
+
+/* Chassi didatico da trilha de IA, portado em 2026-12-05 */
+.caso{margin:18px 0 0;padding:14px 18px;border-radius:12px;background:color-mix(in srgb,var(--cyan) 10%,transparent);border:1px solid var(--cyan)}
+.caso b{color:var(--cyan);font:700 .72rem/1 "Inter",sans-serif;letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:5px}
+.caso p{margin:0!important;font-size:.95rem;color:var(--ink2)}
+.caso p+p{margin-top:.6rem!important}
+.duo>div{min-width:0}
+.duo pre{overflow-x:auto;max-width:100%}
+.vs .conteudo{padding:12px 14px;font-size:.92rem;color:var(--ink2)}
+table.didatica{width:100%;border-collapse:collapse;margin:18px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+table.didatica th{background:var(--bg2);text-align:left;padding:12px 16px;font:700 .7rem/1 "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--brand);border-bottom:2px solid var(--line2)}
+table.didatica td{padding:12px 16px;border-top:1px solid var(--line);font-size:.92rem;color:var(--ink2);vertical-align:top}
+details.alem{margin:18px 0 0;border:1px dashed var(--line2);border-radius:12px;background:var(--card);overflow:hidden;break-inside:avoid}
+details.alem>summary{list-style:none;cursor:pointer;padding:12px 17px;display:flex;flex-wrap:wrap;gap:9px;align-items:baseline}
+details.alem>summary::-webkit-details-marker{display:none}
+details.alem>summary::after{content:"+";margin-left:auto;color:var(--soft);font:700 1rem/1 "Inter",sans-serif}
+details.alem[open]>summary::after{content:"–"}
+details.alem>summary:hover{background:var(--bg2)}
+.alem-tag{color:var(--brand);font:700 .68rem/1 "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.alem-opt{color:var(--soft);font:400 .78rem/1.4 Georgia,serif}
+.alem-body{padding:2px 17px 15px;font-size:.9rem;color:var(--muted);min-width:0}
+.alem-body>p{margin:0 0 10px}
+.alem-src{display:block;margin-top:4px;font:400 .78rem/1.5 Georgia,serif;color:var(--soft)}
+.vg-nota{font-size:.82rem;color:var(--muted);margin:.7rem 0 0}
+.ver{margin:18px 0 0;font-size:.9rem;color:var(--muted)}
+@media (max-width:760px){table.didatica{display:block;overflow-x:auto}}
 </style>
 
 <link rel="stylesheet" id="img-modal-styles" href="../assets/css/img-modal.css">
@@ -861,752 +887,406 @@ table.vmap td.vp{width:104px;font:700 .72rem/1.4 "Inter",sans-serif;letter-spaci
       <!-- a1 -->
             <!-- a1 -->
       <article class="topic" id="a1">
-        <div class="th"><h3>O problema é o acoplamento no tempo</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos & amqp</span></div></div>
+        <div class="th"><h3>O problema é o acoplamento no tempo</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um fluxo de checkout síncrono disparava 4 chamadas HTTP em sequência: pagamento, reserva de estoque, emissão de nota fiscal e envio de e-mail de confirmação. Durante um pico na Black Friday, a API do provedor de e-mail sofreu instabilidade e passou a demorar 4 segundos por requisição. Todas as 2.400 compras simultâneas travaram com timeout, esgotando as threads do servidor e gerando perda de R$ 390.000 em vendas. A substituição do e-mail e nota fiscal por eventos assíncronos postados em fila liberou o usuário em 22 milissegundos e desacoplou a disponibilidade dos serviços.</p>
+          <b>Caso hipotético</b>
+          <p>Um checkout faz quatro chamadas HTTP em sequência: pagamento, estoque, nota fiscal e e-mail de confirmação. Numa promoção, o provedor de e-mail passa a responder em vários segundos. As threads do servidor ficam presas esperando o e-mail, o pool se esgota e o checkout inteiro para, embora pagamento e estoque estejam saudáveis. O e-mail nem precisava acontecer naquela hora.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p><strong>Acoplamento no Tempo (Temporal Coupling)</strong> é a dependência síncrona onde o remetente de uma informação é obrigado a ficar bloqueado esperando que o destinatário receba, processe e responda no mesmo instante físico. Se o destinatário estiver lento, ocupado ou temporariamente fora do ar, o remetente falha imediatamente.</p>
+        <div class="direto">
+          <b>O que é:</b> Acoplamento no tempo é quando quem envia precisa que o destinatário esteja disponível, rápido e saudável no mesmo instante, porque fica esperando a resposta. Mensageria quebra esse acoplamento: o remetente entrega a mensagem a um broker, que a guarda, e o destinatário processa quando puder.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Uma ligação telefônica tradicional é acoplada no tempo: ambos os interlocutores precisam estar disponíveis no mesmo segundo para falar. O e-mail ou WhatsApp é <strong>desacoplado no tempo</strong>: você envia a mensagem quando quiser, o destinatário lê quando estiver livre e o diálogo flui sem que você fique segurando o telefone no ouvido por 40 minutos.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Uma ligação telefônica exige os dois disponíveis ao mesmo tempo; se o outro não atende, você não consegue falar. Uma mensagem de texto fica guardada até a pessoa ler, e você segue com o seu dia.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>A mensageria assíncrona quebra esse acoplamento: o serviço de checkout registra a venda e responde ao cliente em 30 milissegundos, colocando um evento na fila para que emissão de nota fiscal, análise de crédito e envio de e-mails ocorram em paralelo no seu próprio ritmo.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Numa chamada síncrona, a thread do chamador fica bloqueada até a resposta ou o timeout, e a latência total é a soma das chamadas do caminho. Com um broker no meio, o produtor só espera o broker confirmar que guardou a mensagem. A fila funciona como amortecedor: se chegam mais mensagens do que os consumidores processam, elas acumulam e são consumidas no ritmo que o consumidor aguenta.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-          <p>Para uma cadeia síncrona, a chance de sucesso pode ser aproximada pelo produto das disponibilidades dos componentes <strong>se</strong> as falhas forem independentes e cada componente for necessário para responder. Na prática, falhas podem ser correlacionadas, há retries, timeouts e dependências opcionais; portanto, 10 serviços com 99% não implicam automaticamente 90,4% de sucesso ponta a ponta. Modele o caminho crítico e valide com dados e orçamento de erro.</p>
+          <div class="o">
+            <h4>Disponibilidade em cadeia</h4>
+            <p>Se todos os serviços de uma cadeia síncrona precisam responder e as falhas são independentes, a disponibilidade do conjunto fica próxima do produto das disponibilidades: cada dependência obrigatória a mais a reduz. Na prática há retries, timeouts e falhas correlacionadas, então meça o caminho crítico; mas a direção vale: menos dependências síncronas, menos pontos de parada.</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: tudo na mesma requisição</div>
+            <div class="conteudo">O usuário espera a soma de todas as chamadas, e qualquer serviço lento ou fora do ar derruba a operação inteira, inclusive o que não era urgente.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Identifique na sua arquitetura onde a resposta imediata <strong>NÃO É estritamente necessária para o usuário final</strong>:</p>
-          <pre><code class="language-java">// RUIM: Acoplamento temporal síncrono (se um falhar, o checkout cai):
-@PostMapping("/checkout")
-public ResponseEntity&lt;Void&gt; checkoutRuim(@RequestBody PedidoDTO pedido) {
-    banco.salvar(pedido);
-    pagamentoClient.cobrar(pedido);         // HTTP síncrono (espera 2s)
-    emailClient.enviarConfirmacao(pedido);   // HTTP síncrono (espera 1s)
-    notaFiscalClient.emitir(pedido);        // HTTP síncrono (se falhar, aborta a venda!)
-    return ResponseEntity.ok().build();     // Usuário esperou 3.5 segundos na tela
+          <div class="depois">
+            <div class="lab">Depois: o urgente síncrono, o resto em evento</div>
+            <div class="conteudo">O checkout grava o pedido, publica um evento e responde. Nota fiscal e e-mail são processados por consumidores no próprio ritmo, e uma falha neles gera atraso, não erro para o cliente.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Tirar do caminho da requisição o trabalho que não precisa de resposta imediata, absorver picos de carga sem derrubar o banco e permitir que um serviço fique fora do ar por um tempo sem afetar quem depende dele.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>É o motivo de existir de toda a trilha. Cada padrão que vem depois (ack, retry, DLQ, outbox, idempotência) existe para pagar o custo dessa troca: consistência eventual, duplicidade e mais uma peça para operar.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: separar o síncrono do assíncrono</h4>
+        <pre><code class="language-java">@PostMapping("/checkout")
+ResponseEntity&lt;PedidoCriado&gt; checkout(@RequestBody @Valid NovoPedido req) {
+    var pedido = pedidos.criarEPagar(req);            // o que o cliente precisa saber agora
+    eventos.publicar(new PedidoCriadoEvent(pedido.id(), pedido.total(), Instant.now()));
+    return ResponseEntity.accepted().body(new PedidoCriado(pedido.id()));   // nota e e-mail depois
 }
 
-// BOM: Desacoplamento temporal com Mensageria:
-@PostMapping("/checkout")
-public ResponseEntity&lt;Void&gt; checkoutBom(@RequestBody PedidoDTO pedido) {
-    banco.salvar(pedido);
-    filaProducer.publicar("pedido.criado", new PedidoCriadoEvent(pedido.getId()));
-    return ResponseEntity.accepted().build(); // Usuário liberado em 25 milissegundos!
-}</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O broker de mensageria (RabbitMQ) atua como um <strong>Buffer Persistente de Absorção de Choque</strong>. Durante picos de tráfego (Black Friday), o produtor injeta 10.000 mensagens por segundo na fila. Os consumidores continuam processando tranquilamente na sua velocidade máxima segura de 1.000 por segundo, sem que nenhum servidor sofra sobrecarga de CPU ou estouro de memória.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Publicação não-bloqueante no Spring Boot com RabbitTemplate
-@Service
-public class CheckoutAsyncService {
-    private final RabbitTemplate rabbit;
+@RabbitListener(queues = "fiscal.emitir-nota")
+void emitirNota(PedidoCriadoEvent e) { notas.emitir(e.pedidoId()); }    // no ritmo do consumidor</code></pre>
+        <p class="vg-nota">Publicar depois de gravar no banco tem uma janela de falha entre as duas operações; o padrão que resolve isso é o Transactional Outbox (g2).</p>
 
-    public CheckoutAsyncService(RabbitTemplate rabbit) {
-        this.rabbit = rabbit;
-    }
-
-    public void registrarPedido(Long pedidoId) {
-        // Envio assíncrono para exchange de eventos
-        rabbit.convertAndSend("amq.topic", "pedido.criado", new PedidoCriadoEvent(pedidoId));
-    }
-}</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Falsa sensação de sucesso (Fire and Forget Ingênuo):</strong> Responder HTTP 200 para o cliente antes de o evento estar seguramente gravado no disco do broker. Se a conexão cair no meio do caminho, o evento evapora e o pedido nunca será entregue.</li>
-            <li><strong>Latência percebida em fluxos que exigem resposta síncrona:</strong> Tentar usar mensageria para fluxos onde o usuário PRECISA do dado imediatamente na tela (ex: validar senha ou consultar saldo disponível na tela do caixa eletrônico) gera complexidade desnecessária com polling ou WebSockets.</li>
+            <li><b>Achar que fila deixa mais rápido:</b> uma operação isolada fica mais lenta (serialização, rede, broker). O ganho é resiliência e absorção de picos, não latência.</li>
+            <li><b>Responder antes de o broker guardar:</b> sem publisher confirms (d2), a mensagem pode se perder depois de o cliente receber "ok".</li>
+            <li><b>Fila onde o usuário precisa do resultado:</b> ver o saldo ou validar a senha exige resposta imediata; fila aí só cria polling e complexidade (a4).</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Acoplamento no Tempo (A Razão de Existir das Filas)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Acoplamento Temporal Síncrono</b>
-                    <p>Em chamadas HTTP síncronas, o serviço A e o serviço B precisam estar disponíveis, com threads livres e rede estável no exato mesmo milissegundo.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Desacoplamento no Espaço e no Tempo</b>
-                    <p>Espaço: o produtor não conhece o endereço IP ou a porta do consumidor. Tempo: o produtor publica a mensagem agora; o consumidor pode processar daqui a 100 milissegundos ou daqui a 2 horas após uma janela de manutenção.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Nivelamento de Picos de Carga (Load Leveling)</b>
-                    <p>Se um pico de 50.000 requisições chegar em 1 segundo, o broker retém as mensagens na fila e os consumidores continuam processando no seu ritmo constante seguro (ex: 2.000/s) sem estourar o banco de dados.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> quando não usar fila em <a href="#a4">a4</a>; publicação confiável em <a href="#d2">d2</a>; outbox em <a href="#g2">g2</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Confundir Fila com 'Fazer Mais Rápido':</b>
-                    <p>Mensageria NÃO torna uma operação individual mais rápida! Uma requisição síncrona direta leva 50ms; passar por uma fila adiciona latência de serialização e rede do broker (leva 80ms). O benefício da mensageria é <strong>vazão de pico, resiliência e desacoplamento temporal</strong>, não latência sub-milissegundo.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Pense na fila como a caixa de correio da sua casa: o carteiro não precisa que você esteja na sala para entregar a encomenda; ele deixa na caixa e você recolhe quando for conveniente.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">Acoplamento no tempo</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>O problema</b><p>Quem chama depende de o outro estar disponível e rápido agora.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>A solução</b><p>O broker guarda a mensagem; o consumidor processa no próprio ritmo.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>O custo</b><p>Consistência eventual, duplicidade e mais infraestrutura.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-a1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #a1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Um e-commerce de passagens de cinema abre as vendas para o show mais aguardado do ano. 100.000 fãs clicam em 'Comprar' nos primeiros 10 segundos. O banco de dados suporta no máximo 800 gravações concorrentes por segundo.</p>
-                
-                <p class="te-instrucao">Como a mensageria atua para proteger o banco de dados e evitar a queda do site?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Replicação síncrona adiciona overhead de consenso bidirecional na rede e piora a contenção de locks durante picos de escrita.">
-                    <span class="te-letter">A</span> Configurar replicação multi-master síncrona no PostgreSQL para distribuir as transações de escrita entre 50 instâncias de banco em tempo real.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="A fila atua como uma represa amortecedora de vazão (buffer), acumulando o choque do pico de tráfego e liberando o fluxo de forma controlada dentro da capacidade do armazenamento persistente.">
-                    <span class="te-letter">B</span> Padrão Load Leveling: publicar mensagens em fila durável e consumir a uma taxa estável de 700 req/s, amortecendo o pico de tráfego.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Descartar compras legítimas de clientes gera perda direta de receita comercial em momentos críticos de alta demanda.">
-                    <span class="te-letter">C</span> Rejeitar requisições excedentes via circuit breaker no gateway descartando pagamentos que excederem a capacidade imediata do banco.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que é 'Acoplamento no Tempo' (Temporal Coupling) e como a mensageria o elimina?</p>
-                  <span class="tf-hint">Dica: Pense na exigência de disponibilidade simultânea de ambos os serviços no mesmo instante →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">É a dependência obrigatória de que <strong>o emissor e o receptor estejam simultaneamente online, saudáveis e com recursos disponíveis no mesmo instante</strong> para que uma operação ocorra. A mensageria elimina esse acoplamento introduzindo um <strong>buffer intermediário (a fila)</strong>, permitindo que a mensagem seja enviada mesmo se o receptor estiver fora do ar ou ocupado.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-a1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Uma venda de ingressos recebe num minuto muito mais pedidos do que o banco consegue gravar por segundo. Como a fila protege o banco?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Fila não acelera o banco; ela só controla o ritmo em que o trabalho chega até ele.">Ela grava os pedidos no banco mais rápido, porque usa um protocolo binário mais leve que o HTTP.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A fila acumula o excesso e os consumidores gravam num ritmo que o banco suporta.">Os pedidos acumulam na fila e os consumidores gravam no ritmo que o banco aguenta.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Descartar pedidos é o que se quer evitar; a fila guarda o excesso em vez de rejeitá-lo.">Ela descarta os pedidos que passam da capacidade do banco e avisa o cliente para tentar depois.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">O que é acoplamento no tempo e o que a mensageria troca para eliminá-lo?</p><span class="tf-hint">Dica: disponível ao mesmo tempo →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">É depender de o destinatário estar disponível e rápido no mesmo instante. A mensageria guarda a mensagem num broker para o destinatário processar depois; em troca, o sistema passa a lidar com consistência eventual, duplicidade e mais uma peça para operar.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="a1">marcar dominado</button>
       </article>
 
       <!-- a2 -->
       <article class="topic" id="a2">
-        <div class="th"><h3>Comando, evento e documento: três coisas que a gente chama de "mensagem"</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos & amqp</span></div></div>
+        <div class="th"><h3>Comando, evento e documento: três coisas que a gente chama de "mensagem"</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um microsserviço de pedidos publicou uma mensagem chamada `PedidoCriadoEvent`, mas colocou dentro dela a instrução de cobrar o cartão de crédito do cliente. Quando o time de inteligência de dados criou um novo consumidor para alimentar o data lake lendo os mesmos eventos, a rotina de dados reexecutou a cobrança indevidamente para 8.000 clientes. A falha forçou o time a diferenciar formalmente Comando (intenção dirigida a um único destinatário com efeito colateral) de Evento de Domínio (fato passado imutável de difusão aberta).</p>
+          <b>Caso hipotético</b>
+          <p>O serviço de pedidos publica <code>PedidoCriadoEvent</code>, e o serviço de pagamentos, ao receber, cobra o cartão. Meses depois, o time de dados liga uma fila à mesma exchange para alimentar o data lake, e um reprocessamento de eventos antigos dispara cobranças de novo. O problema: a mensagem tinha nome de evento, mas era usada como ordem.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>Nem tudo o que trafega em uma fila tem a mesma semântica arquitetural. Existem três tipos essenciais de mensagens:</p>
-            <ul>
-              <li><strong>Comando (Command):</strong> Uma intenção ou ordem imperativa para que uma ação específica seja executada por um destinatário conhecido (ex: <code>EmitirFaturaCommand</code>). Possui apenas 1 consumidor lógico esperado.</li>
-              <li><strong>Evento (Domain Event):</strong> A notificação imutável de algo relevante que <strong>já aconteceu no passado</strong> dentro do domínio de negócio (ex: <code>PedidoPagoEvent</code>). O emissor não sabe e não se importa com quem vai escutar (Publish/Subscribe broadcast).</li>
-              <li><strong>Documento (Document / Data Message):</strong> O transporte de uma foto de dados ou catálogo sem intenção imperativa (ex: <code>AtualizacaoCatalogoProdutosPayload</code>).</li>
-            </ul>
+        <div class="direto">
+          <b>O que é:</b> Três tipos de mensagem com semânticas diferentes. <b>Comando</b> é uma ordem para um destinatário específico fazer algo (<code>EmitirNotaFiscal</code>); pode ser recusado. <b>Evento</b> é um fato que já aconteceu (<code>PedidoPago</code>); é imutável e pode ter zero ou muitos interessados, que o emissor não conhece. <b>Documento</b> transporta dados sem intenção de ação (um catálogo atualizado, um snapshot de cadastro).
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Comando é dizer: "João, feche a porta!". Evento é anunciar na rádio: "A porta principal foi trancada às 18:00". Documento é enviar o catálogo em PDF da loja de móveis por correspondência.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Comando é dizer a uma pessoa "feche a porta". Evento é anunciar no alto-falante "a porta foi fechada às 18h"; quem se importar reage. Documento é entregar a planta da casa.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Diferenciar esses tipos impede erros conceituais graves: se você nomear um evento com verbo no imperativo (ex: <code>CriarUsuario</code> em vez de <code>UsuarioCriado</code>), você cria acoplamento psicológico e arquitetural entre sistemas que deveriam ser independentes.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O broker não sabe a diferença: tudo é bytes com propriedades. A semântica está no nome, no contrato e na topologia. Comandos costumam ir por uma exchange direct para uma fila de um único serviço. Eventos vão para uma exchange topic ou fanout, e cada serviço interessado liga a própria fila a ela.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Eventos permitem <strong>Evolutividade sem Alterar o Produtor</strong>: se amanhã o time de Marketing quiser enviar cupons de desconto toda vez que um <code>PedidoPagoEvent</code> acontecer, basta criar uma nova fila ligada à mesma exchange. O serviço de checkout não precisa mudar uma única linha de código!</p>
+          <div class="o">
+            <h4>Como nomear</h4>
+            <p>Comando no imperativo: <code>ProcessarEstorno</code>. Evento no particípio, no passado: <code>EstornoProcessado</code>. Inclua um identificador único (<code>eventId</code> ou <code>commandId</code>) e o instante em que aconteceu. Um evento chamado <code>EnviarEmail</code> é um comando disfarçado.</p>
           </div>
         </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Modele eventos como <strong>Java Records no pretérito perfeito</strong>, imutáveis e auto-suficientes:</p>
-          <pre><code class="language-java">// Evento: Notificação do passado imutável
-public record PedidoPagoEvent(
-    UUID eventId,
-    Long pedidoId,
-    BigDecimal valor,
-    Instant ocorridoEm
-) {}
 
-// Comando: Ordem imperativa para um serviço específico
-public record ProcessarEstornoCommand(
-    UUID commandId,
-    Long pedidoId,
-    String motivo
-) {}</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>No RabbitMQ, comandos geralmente são direcionados para <strong>Direct Exchanges</strong> com filas dedicadas de destino único. Eventos de domínio são publicados em <strong>Fanout ou Topic Exchanges</strong> onde múltiplos microsserviços conectam suas próprias filas privadas de escuta.</p>
-        </div>
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: "mensagem" para tudo</div>
+            <div class="conteudo">Ordens e fatos misturados. Um novo consumidor de um "evento" pode repetir uma ação que só deveria acontecer uma vez.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: semântica explícita</div>
+            <div class="conteudo">Comandos têm um dono e um efeito; eventos podem ter qualquer número de ouvintes que só reagem ao fato. Ligar um ouvinte novo não muda o produtor nem repete ações.</div>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Roteando com base na semântica da chave AMQP
-// Comandos usam prefixo 'cmd.', eventos usam verbo no passado 'evt.'
-rabbitTemplate.convertAndSend("amq.topic", "evt.v1.pedido.pago", event);
-rabbitTemplate.convertAndSend("amq.direct", "cmd.fiscal.emitir-danfe", command);</code></pre>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Decidir a topologia (quem recebe), o contrato (que dados vão) e o tratamento de falha (comando pode ser rejeitado; evento não pode ser "desfeito", só compensado por outro evento).</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Eventos permitem acrescentar consumidores sem mexer no produtor, que é a maior vantagem de uma arquitetura orientada a eventos. Confundir os tipos devolve o acoplamento que a mensageria deveria tirar.</p>
+          </div>
         </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <h4>Como usar: records imutáveis e roteamento por tipo</h4>
+        <pre><code class="language-java">public record PedidoPagoEvent(UUID eventId, long pedidoId, BigDecimal valor, Instant ocorridoEm) {}
+public record ProcessarEstornoCommand(UUID commandId, long pedidoId, String motivo) {}
+
+rabbit.convertAndSend("pedidos.events", "pedido.pago", evento);       // topic: quem quiser ouve
+rabbit.convertAndSend("fiscal.commands", "estorno.processar", cmd);   // direct: um destinatário</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Eventos "vazios" forçando queries em cascata:</strong> Publicar apenas <code>{"pedidoId": 123}</code> sem os dados essenciais obriga todos os 10 microsserviços ouvintes a fazerem uma chamada HTTP síncrona de volta ao serviço de pedidos para buscar detalhes, gerando um bombardeio de requisições simultâneas (*Thundering Herd*) sobre o banco de dados. Envie payloads auto-contidos (*Event-Carried State Transfer*).</li>
-            <li><strong>Comando com múltiplos consumidores concorrentes executando a mesma ação:</strong> Se dois serviços consumirem o mesmo <code>DebitarContaCommand</code> por erro de binding, a conta do cliente será debitada duas vezes!</li>
+            <li><b>Evento vazio:</b> publicar só <code>{"pedidoId": 123}</code> obriga cada consumidor a chamar o produtor de volta para buscar dados. Leve no evento o que os consumidores precisam (event-carried state transfer).</li>
+            <li><b>Comando com dois consumidores:</b> um binding a mais e o débito acontece duas vezes. Comando deve ter um único consumidor lógico.</li>
+            <li><b>Evento no imperativo:</b> o nome induz consumidores a tratá-lo como ordem.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Comando, Evento e Documento (Os Três Tipos de Mensagem)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Comando (Command)</b>
-                    <p>Uma intenção direcionada a um destinatário específico com expectativa de ação: 'ProcesseEstePagamentoCommand'. Pode ser rejeitado se as regras falharem.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Evento de Domínio (Domain Event)</b>
-                    <p>Um fato consumado no passado: 'PedidoPagoEvent'. Não pode ser cancelado (já aconteceu); múltiplos sistemas desconhecidos podem reagir a ele.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Documento (Document Message)</b>
-                    <p>Transporte puro de dados estruturados sem intenção imperativa (ex: sincronização de catálogo de produtos com payload completo da ficha técnica).</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> exchanges e roteamento em <a href="#c1">c1</a>; contratos de eventos em <a href="#kf7">kf7</a>; event sourcing em <a href="#kf10">kf10</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Nomear Eventos no Imperativo:</b>
-                    <p>Nomear um evento como <code>EnviarEmailParaCliente</code> é uma armadilha semântica! Isso é um COMANDO. Se for um evento, o nome DEVE estar no pretérito perfeito: <code>ClienteCadastrado</code>. Quem decide enviar e-mail é o serviço de notificações ao reagir ao evento.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Comandos têm 1 destinatário claro e verbo imperativo. Eventos têm 0 a N ouvintes desconhecidos e verbo no passado.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">Comando, evento e documento</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Comando</b><p>Ordem no imperativo, um destinatário, pode ser recusada.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Evento</b><p>Fato no passado, zero ou muitos ouvintes, imutável.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Documento</b><p>Dados sem intenção de ação.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-a2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #a2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja duas mensagens transitando no broker:<br>Mensagem 1: 'DebitarSaldoDaConta'<br>Mensagem 2: 'SaldoDebitadoComSucesso'</p>
-                
-                <p class="te-instrucao">Qual é a classificação correta dessas mensagens na arquitetura orientada a eventos?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="DebitarSaldoDaConta expressa intenção imperativa de alteração de estado, caracterizando um comando e não uma notificação passiva.">
-                    <span class="te-letter">A</span> Mensagem 1 é uma Notificação reativa de auditoria e Mensagem 2 é um Documento canônico persistido em banco NoSQL.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="SaldoDebitadoComSucesso é um evento de domínio que comunica um fato passado imutável, e não uma instrução de comando pendente.">
-                    <span class="te-letter">B</span> Ambas representam Comandos de orquestração assíncrona, diferindo apenas pelo código de status HTTP retornado pelo serviço.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Comandos expressam intenção de mudança de estado; eventos anunciam fatos que já aconteceram e que são imutáveis na linha do tempo do negócio.">
-                    <span class="te-letter">C</span> Mensagem 1 é um Comando (ordem direcionada a um executor específico que pode falhar); Mensagem 2 é um Evento (fato consumado e imutável que informa que a ação ocorreu).
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual a diferença conceitual e arquitetural entre um 'Comando' e um 'Evento de Domínio'?</p>
-                  <span class="tf-hint">Dica: Pense em 'intenção futura com 1 destinatário' vs 'fato passado com múltiplos ouvintes' →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">1. <strong>Comando:</strong> é uma ordem imperativa no presente/futuro (ex: <code>CobrarCartao</code>) enviada para <strong>um destinatário específico</strong> que pode recusar a ação.<br>2. <strong>Evento:</strong> é um fato histórico consumado no passado (ex: <code>CartaoCobrado</code>), publicado para o ecossistema <strong>sem saber quem são os ouvintes</strong>, sendo imutável e irrevogável.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-a2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Duas mensagens circulam no broker: <code>DebitarSaldo</code> e <code>SaldoDebitado</code>. Como classificá-las?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O nome no imperativo indica ordem; no passado, fato. Não são do mesmo tipo.">As duas são eventos de domínio, porque ambas trafegam pelo broker de forma assíncrona e durável.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Imperativo e destinatário definido: comando. Passado e imutável: evento.">A primeira é comando, uma ordem a um destinatário; a segunda é evento, um fato ocorrido.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Documento transporta dados sem intenção; nenhuma das duas é isso.">A primeira é documento com dados de saldo; a segunda é comando para notificar o cliente.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">Qual a diferença entre comando e evento?</p><span class="tf-hint">Dica: um dono ou muitos ouvintes →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">Comando é uma ordem no imperativo para um destinatário específico, que pode recusá-la. Evento é um fato no passado, imutável, publicado sem saber quem vai reagir; pode ter zero ou muitos consumidores.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="a2">marcar dominado</button>
       </article>
 
       <!-- a3 -->
       <article class="topic" id="a3">
-        <div class="th"><h3>Garantias de entrega e o mito do exactly-once</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos & amqp</span></div></div>
+        <div class="th"><h3>Garantias de entrega e o mito do exactly-once</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p><b>Cenário hipotético:</b> um consumidor grava um crédito no banco e cai antes de confirmar a mensagem ao RabbitMQ. Como o broker não recebeu o ack de processamento, pode entregar a mensagem novamente. Se o consumidor não reconhecer a mesma operação, pode duplicar o efeito. O número de mensagens e o prejuízo dependem do sistema; a lição é projetar idempotência e confirmar somente depois de concluir o trabalho necessário.</p>
+          <b>Caso hipotético</b>
+          <p>Um consumidor grava um crédito no banco e cai antes de enviar o ack ao RabbitMQ. O broker não sabe se o trabalho foi feito, então entrega a mensagem de novo a outro consumidor, que grava o crédito outra vez. O broker funcionou como prometido; o que faltou foi o consumidor reconhecer que aquela operação já tinha acontecido.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>Os três níveis formais de garantia de entrega em redes de computadores:</p>
-            <ul>
-              <li><strong>At-Most-Once (No Máximo Uma Vez):</strong> A mensagem pode ser entregue 0 ou 1 vez. Não há retransmissão em caso de erro (pode haver perda de dados, mas nunca duplicidade).</li>
-              <li><strong>At-Least-Once (Pelo Menos Uma Vez):</strong> A mensagem é garantida de ser entregue 1 ou mais vezes. O broker e o produtor tentam novamente até receber confirmação. <strong>Pode haver mensagens duplicadas!</strong></li>
-              <li><strong>Exactly-once:</strong> descreve uma garantia dentro de um escopo definido por uma tecnologia ou transação. Não significa que qualquer efeito externo (como atualizar um banco e enviar um e-mail) ocorrerá uma só vez em todos os cenários. Em consumidores, use chave de idempotência, deduplicação ou transação/outbox conforme o limite que precisa proteger.</li>
-            </ul>
+        <div class="direto">
+          <b>O que é:</b> Três níveis de garantia. <b>At-most-once:</b> entrega zero ou uma vez; pode perder, nunca duplica. <b>At-least-once:</b> entrega uma ou mais vezes; não perde, pode duplicar. <b>Exactly-once:</b> o efeito acontece uma vez só, mas apenas dentro de um escopo definido (uma transação do Kafka, por exemplo). Entre um broker e efeitos externos (banco, e-mail, cobrança), o que se obtém na prática é at-least-once com consumidor idempotente.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> em at-most-once, você tenta uma vez e aceita a possibilidade de perda; em at-least-once, repete até obter confirmação e aceita que uma tentativa anterior talvez já tenha produzido efeito. Para que a repetição não duplique o resultado, o destinatário reconhece a chave da operação. A garantia precisa sempre indicar até onde a confirmação e a deduplicação se estendem.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Você manda uma carta registrada e não recebe o aviso de recebimento. Não dá para saber se a carta se perdeu ou se só o aviso se perdeu. Para não arriscar, você manda de novo; o destinatário precisa perceber que já recebeu aquele pedido.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>RabbitMQ pode redeliver uma mensagem não confirmada quando a conexão ou o canal fecha; publisher confirms e consumer acknowledgements protegem trechos diferentes do fluxo. A aplicação deve tolerar redelivery. Idempotência evita duplicar efeitos observáveis, mas não substitui confirmar a mensagem no momento correto nem resolve sozinha uma transação entre broker, banco e serviços externos.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Toda confirmação viaja por rede e pode se perder. Se o consumidor processou e o ack não chegou, o broker só vê a ausência do ack e precisa escolher: reentregar (arrisca duplicar) ou descartar (arrisca perder). O RabbitMQ reentrega mensagens não confirmadas quando o canal cai. Não existe protocolo que resolva isso sem coordenação entre as duas pontas, e é por isso que a deduplicação fica no consumidor.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Se você confiar cegamente que o broker "nunca duplica", no primeiro flap de rede na nuvem o consumidor processará o pagamento, o ACK de rede falhará, o RabbitMQ reenviará a mensagem e o cliente será cobrado duas vezes pelo mesmo pedido.</p>
+          <div class="o">
+            <h4>Qual garantia escolher</h4>
+            <p><b>At-most-once:</b> métricas e telemetria em que perder uma amostra não importa. <b>At-least-once:</b> o padrão para dados de negócio, com consumidor idempotente. <b>Exactly-once de escopo:</b> quando lê e escreve no mesmo sistema que oferece a garantia (Kafka para Kafka, kf4).</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: confiar que o broker não duplica</div>
+            <div class="conteudo">O consumidor executa a cobrança a cada entrega. Uma oscilação de rede e o cliente paga duas vezes.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Projete seu consumidor assumindo que <strong>mensagens duplicadas VÃO CHEGAR</strong> cedo ou tarde devido a retransmissões de rede:</p>
-          <pre><code class="language-java">@Component
-public class PagamentoConsumer {
-    private final ProcessedMessageRepository idempotencyRepo;
+          <div class="depois">
+            <div class="lab">Depois: at-least-once e idempotência</div>
+            <div class="conteudo">O broker pode reentregar à vontade; o consumidor grava a chave da operação na mesma transação do efeito e ignora repetições.</div>
+          </div>
+        </div>
 
-    @RabbitListener(queues = "pagamentos.processar")
-    @Transactional
-    public void processar(PagamentoMsg msg) {
-        // Trava atômica no banco relacional via chave primária:
-        if (idempotencyRepo.existsById(msg.transactionId())) {
-            log.warn("Mensagem duplicada detectada e descartada com segurança: {}", msg.transactionId());
-            return; // ACK silencioso sem re-executar a cobrança!
-        }
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Escolher conscientemente entre perder e duplicar em cada fluxo, e saber onde colocar a deduplicação.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>"Exactly-once" é uma das promessas mais mal entendidas de sistemas distribuídos e aparece em entrevista quase sempre. Quem projeta o consumidor achando que não haverá duplicata produz cobranças, estoques e e-mails em dobro.</p>
+          </div>
+        </div>
 
-        // Executa a cobrança real
-        executarCobranca(msg);
-
-        // Registra a chave processada na mesma transação
-        idempotencyRepo.save(new ProcessedMessage(msg.transactionId(), Instant.now()));
-    }
+        <h4>Como usar: deduplicação na mesma transação do efeito</h4>
+        <pre><code class="language-java">@RabbitListener(queues = "creditos.processar")
+@Transactional
+void processar(CreditoMsg msg) {
+    int inseridas = jdbc.update(
+        "INSERT INTO mensagens_processadas (message_id, processado_em) VALUES (?, now()) ON CONFLICT DO NOTHING",
+        msg.messageId());
+    if (inseridas == 0) return;              // já processada: só confirma
+    contas.creditar(msg.contaId(), msg.valor());   // mesmo commit da chave
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O <em>Problema dos Dois Generais</em> é um modelo teórico sobre obter conhecimento comum por um canal sujeito a perda de mensagens. Ele ajuda a discutir limites de confirmação, mas não é uma explicação completa de garantias de brokers nem torna idempotência o único mecanismo possível. Em sistemas reais, examine o protocolo, o escopo da transação e o tratamento de falhas entre participantes.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-sql">-- Tabela padrão de controle de idempotência no PostgreSQL
-CREATE TABLE mensagens_processadas (
-    message_id VARCHAR(64) PRIMARY KEY,
-    processado_em TIMESTAMP WITH TIME ZONE NOT NULL
-);</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Checar idempotência em memória local (ex: num <code>HashSet</code> Java):</strong> Se a sua aplicação reiniciar ou tiver 3 pods rodando no Kubernetes, a memória local é perdida ou não compartilhada, permitindo que pods diferentes processem a mesma mensagem duplicada. A checagem DEVE ser feita em banco relacional com restrição UNIQUE ou Redis com TTL.</li>
+            <li><b>Deduplicar em memória:</b> um <code>HashSet</code> some no restart e não é compartilhado entre instâncias. Use uma restrição UNIQUE no banco.</li>
+            <li><b>Chave fora da transação:</b> gravar a chave e o efeito em transações separadas reabre a janela de duplicidade.</li>
+            <li><b>Ler marketing como garantia:</b> confira o escopo exato de qualquer "exactly-once" anunciado.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Garantias de Entrega e o Mito do 'Exactly-Once'</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>At-Most-Once (No Máximo Uma Vez)</b>
-                    <p>Fire-and-forget: envia a mensagem e não espera confirmação. Rápido, mas se a rede oscilar, a mensagem é perdida para sempre. Usado apenas para métricas de telemetria não-críticas.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>At-Least-Once (Pelo Menos Uma Vez - O Padrão)</b>
-                    <p>Garante que nenhuma mensagem seja perdida. Se houver falha de rede no envio do ACK, a mensagem é reentregue. Como consequência inevitável, duplicidades VÃO acontecer!</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>O Mito do 'Exactly-Once' Puro de Rede</b>
-                    <p>Redes não oferecem, por si sós, uma transação atômica entre broker e qualquer efeito externo. Algumas tecnologias oferecem garantias exactly-once dentro de limites específicos; para efeitos fora desse limite, como gravar em outro banco ou cobrar um pagamento, combine idempotência, deduplicação e coordenação transacional conforme o caso.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> ack manual em <a href="#e1">e1</a>; as formas de idempotência em <a href="#g1">g1</a>; garantias no Kafka em <a href="#kf4">kf4</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Acreditar em 'Exactly-Once' Mágico do Broker:</b>
-                    <p>Muitos desenvolvedores leem marketing de ferramentas e não programam idempotência nos consumidores. Quando a rede sofre instabilidade e o broker retransmite a mensagem, o consumidor cobra o cliente duas vezes ou duplica pedidos!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Assuma como verdade absoluta: <strong>em sistemas distribuídos, toda mensagem será duplicada em algum momento</strong>. Trate deduplicação por chave única como requisito obrigatório de código.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">Garantias de entrega</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Os três níveis</b><p>No máximo uma, pelo menos uma, exatamente uma dentro de um escopo.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Por que duplica</b><p>O ack pode se perder; reentregar é a escolha segura.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>A prática</b><p>At-least-once com consumidor idempotente.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-a3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #a3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Um consumidor de pagamentos debita R$ 100 da conta do cliente e em seguida tenta enviar o ACK de confirmação para o RabbitMQ. A conexão TCP cai antes do pacote do ACK chegar ao broker.</p>
-                
-                <p class="te-instrucao">O que o broker fará quando o timeout de conexão expirar e como o consumidor deve estar preparado?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Em garantias At-Least-Once, a perda do pacote de ACK na rede gera reenvio legítimo pelo broker. O consumidor precisa se defender contra duplicações através de travas de idempotência.">
-                    <span class="te-letter">A</span> O broker reentrega a mensagem ao reconectar; o consumidor deve ser idempotente para evitar cobranças duplicadas.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Brokers de mensageria operam desacoplados da camada de persistência e não possuem capacidade de coordenar rollbacks em bancos de terceiros.">
-                    <span class="te-letter">B</span> O RabbitMQ detecta a perda do socket e desfaz automaticamente a transação de débito no banco relacional da aplicação consumidora.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Sem o recebimento do ACK, a mensagem retorna ao estado Ready no broker e será reencaminhada para outro consumidor disponível.">
-                    <span class="te-letter">C</span> A mensagem é descartada pelo broker ao expirar o handshake TCP, exigindo que o cliente web reenvie o pagamento manualmente.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que uma confirmação do broker não basta para garantir que todo efeito do consumidor ocorreu exatamente uma vez?</p>
-                  <span class="tf-hint">Dica: Pense na falha do pacote de confirmação (ACK) voltando pelo cabo de rede →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque se o consumidor processar a mensagem com sucesso, mas o <strong>pacote de rede contendo o ACK de confirmação for perdido ou demorar</strong>, o broker não tem como saber se a mensagem foi executada ou se o nó morreu. Para não perder dados, ele é obrigado a <strong>retransmitir a mensagem</strong>, tornando a duplicidade inevitável.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-a3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O consumidor debita a conta e a conexão cai antes de o ack chegar ao broker. O que acontece e como o consumidor deve estar preparado?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Sem ack, o broker reentrega; só a idempotência evita o débito duplicado.">O broker reentrega a mensagem; o consumidor precisa ser idempotente para não debitar de novo.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O broker não tem acesso ao banco do consumidor e não desfaz nada nele.">O broker percebe a queda e desfaz o débito no banco do consumidor antes de reentregar a mensagem.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Mensagens sem ack voltam para a fila; o broker não as descarta.">O broker descarta a mensagem e o cliente precisa repetir a operação manualmente pelo aplicativo.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">Por que at-least-once mais idempotência é o padrão para dados de negócio?</p><span class="tf-hint">Dica: o ack também se perde →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">Porque a confirmação pode se perder na rede, e o broker não sabe se o trabalho foi feito. Reentregar evita perda, mas duplica; o consumidor idempotente reconhece a operação repetida e não aplica o efeito de novo.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="a3">marcar dominado</button>
       </article>
 
       <!-- a4 -->
       <article class="topic" id="a4">
-        <div class="th"><h3>Quando NÃO usar fila</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos & amqp</span></div></div>
+        <div class="th"><h3>Quando NÃO usar fila</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">fundamentos</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma equipe colocou uma fila de mensageria no meio do fluxo de autenticação de usuários: ao digitar o login e senha, o frontend enviava o comando para uma fila e ficava fazendo polling a cada 200ms aguardando uma resposta assíncrona. A latência média do login subiu de 35ms para 1.900ms, degradando a experiência do usuário. O time precisou aprender que autenticações síncronas que exigem resposta imediata do chamador devem permanecer em HTTP/gRPC determinístico.</p>
+          <b>Caso hipotético</b>
+          <p>Uma equipe coloca o login atrás de uma fila: o frontend publica as credenciais e consulta a cada 200 ms se a resposta chegou. O login, que respondia em dezenas de milissegundos, passa a levar segundos, e agora há correlação de mensagens, timeouts e uma fila de respostas para operar. O usuário precisava da resposta na hora; não havia nada para desacoplar.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>É o critério de discernimento de engenharia de software para identificar quando introduzir um message broker na arquitetura é um <strong>Antipadrão de Complexidade Acidental</strong> que trará mais problemas operacionais do que soluções.</p>
+        <div class="direto">
+          <b>O que é:</b> O critério para não pôr um broker no caminho. Fila é a escolha errada quando quem chama precisa do resultado para continuar, quando o volume é baixo e uma chamada síncrona com timeout resolve, quando uma transação no banco já garante o que se precisa, ou quando o time não tem como operar e monitorar o broker.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Usar uma retroescavadeira industrial para plantar uma rosa no vaso da janela. A máquina é poderosa e impressionante, mas você destruirá o parapeito, gastará diesel à toa e fará uma bagunça desnecessária.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Mandar uma carta para perguntar as horas a quem está do seu lado. Funciona, mas a resposta chega tarde e você ainda precisa de um carteiro.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Evita over-engineering (arquitetura excessivamente complexa). Permite manter o sistema simples, fácil de debugar e de baixo custo de infraestrutura enquanto a aplicação não tiver requisitos reais de assincronismo.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Trocar uma chamada direta por mensageria troca consistência imediata por consistência eventual: o dado gravado pelo consumidor aparece depois, e a tela que recarrega na hora pode não vê-lo. Também acrescenta serialização, um salto de rede a mais, monitoramento de filas, DLQ, ordenação e duplicidade. Cada um desses custos precisa ser pago por um benefício real.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Adicionar RabbitMQ ou Kafka traz custos ocultos gigantescos: serialização/desserialização JSON, rastreamento de bugs distribuídos com traces, reconciliação de dados em inconsistência eventual, manutenção de clusters e complexidade de deploy.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p><strong>NÃO use mensageria quando:</strong></p>
-          <ul>
-            <li>O cliente precisa do resultado na mesma requisição (ex: autenticação, cálculo de taxas em tela).</li>
-            <li>O volume de requisições é baixo (&lt; 10 req/s) e chamadas síncronas HTTP com timeout resolvem perfeitamente.</li>
-            <li>Você está apenas fazendo CRUD simples onde uma transação ACID em um banco PostgreSQL é mais rápida e garantida.</li>
-            <li>O time não possui capacidade operacional para monitorar brokers, gerenciar clusters, DLQs e métricas.</li>
-          </ul>
-          <p><strong>USE mensageria quando:</strong></p>
-          <ul>
-            <li>Processamento demorado em background (geração de relatórios pesados, compressão de vídeo, IA).</li>
-            <li>Picos violentos de tráfego com necessidade de amortecimento (*Peak Shaving*).</li>
-            <li>Comunicação Publish/Subscribe entre múltiplos sistemas heterogêneos desacoplados.</li>
-          </ul>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>Ao substituir uma chamada HTTP direta por mensageria, você troca um modelo de <strong>Consistência Imediata (ACID)</strong> por um modelo de <strong>Consistência Eventual (BASE)</strong>. Se o usuário salvar uma alteração e recarregar a tela imediatamente, o dado pode ainda não ter sido processado pelo consumidor, exigindo mudanças complexas na UX do frontend.</p>
-        </div>
+          <div class="o">
+            <h4>Use fila quando</h4>
+            <p>O trabalho é demorado e não precisa terminar na requisição (relatórios, vídeo, IA); há picos que o destino não aguenta; vários serviços precisam reagir ao mesmo fato; ou o destino pode ficar indisponível sem que isso deva parar quem envia.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Quando uma simples chamada síncrona HTTP é 10x melhor que mensageria:
-@RestController
-public class CepController {
-    private final ViaCepClient viaCep;
 
-    public CepController(ViaCepClient viaCep) { this.viaCep = viaCep; }
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: fila por padrão</div>
+            <div class="conteudo">Consultas, validações e CRUD simples passando por broker. Mais latência, mais peças e bugs de consistência sem ganho.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: fila por motivo</div>
+            <div class="conteudo">Chamadas síncronas onde o usuário espera a resposta; mensageria só para trabalho de fundo, picos e difusão de eventos.</div>
+          </div>
+        </div>
 
-    // O usuário digitou o CEP no formulário e quer ver a rua preenchida na hora!
-    // Usar fila aqui obrigaria criar WebSockets, correlacionar IDs e complicar tudo.
-    @GetMapping("/cep/{cep}")
-    public EnderecoDTO buscar(@PathVariable String cep) {
-        return viaCep.buscar(cep); // Chamada síncrona direta com timeout de 2s!
-    }
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Evitar complexidade acidental e manter o sistema fácil de depurar enquanto não houver um requisito real de assincronismo.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Saber recusar uma fila é tão valioso quanto saber configurá-la. Em revisão de arquitetura e entrevista, justificar por que algo é síncrono mostra o mesmo julgamento que justificar por que é assíncrono.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: o síncrono continua síncrono</h4>
+        <pre><code class="language-java">@GetMapping("/cep/{cep}")
+EnderecoDTO buscar(@PathVariable String cep) {
+    return viaCep.buscar(cep);    // o usuário espera o endereço na tela: chamada direta com timeout
+}
+
+@PostMapping("/relatorios")
+ResponseEntity&lt;Void&gt; gerar(@RequestBody PedidoRelatorio req) {
+    rabbit.convertAndSend("relatorios.commands", "gerar", req);   // pesado e não urgente: fila
+    return ResponseEntity.accepted().build();
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Emular RPC síncrono sobre RabbitMQ (Request/Reply com Reply-To):</strong> Criar uma fila temporária de resposta para simular uma chamada síncrona HTTP sobre o RabbitMQ une o pior dos dois mundos: toda a complexidade de mensageria com todo o bloqueio e fragilidade de chamadas síncronas.</li>
+            <li><b>RPC sobre fila:</b> publicar e ficar esperando a resposta numa fila de retorno junta a latência do síncrono com a complexidade do assíncrono.</li>
+            <li><b>Leitura logo após a escrita:</b> com consistência eventual, a tela pode mostrar o dado antigo; a UX precisa prever isso.</li>
+            <li><b>Broker sem dono:</b> fila sem monitoramento de profundidade e DLQ vira um depósito de mensagens esquecidas.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Quando NÃO Usar Mensageria (A Navalha do Arquiteto)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Mensageria Não é Bala de Prata</b>
-                    <p>Adicionar brokers adiciona: nova infraestrutura para manter (clustering, patching), complexidade de consistência eventual e dificuldade severa de depuração de erros.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Quando Usar HTTP Síncrono Puro</b>
-                    <p>1. Consultas de leitura imediata (queries); 2. Operações onde o cliente precisa da resposta em milissegundos para renderizar a próxima tela; 3. Autenticação e login de usuários.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Quando a Fila é Complexidade Acidental</b>
-                    <p>Colocar uma fila entre dois serviços síncronos que precisam responder um para o outro em modelo Request-Reply (RPC sobre fila) geralmente é um antipadrão que junta o pior dos dois mundos.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> o motivo de existir da fila em <a href="#a1">a1</a>; os números que mostram se a fila está saudável em <a href="#i2">i2</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>RPC Sobre Mensageria (Request-Reply em Filas):</b>
-                    <p>Publicar uma mensagem em uma fila e ficar bloqueado esperando a resposta em uma fila de retorno temporária com timeout elimina todo o benefício do desacoplamento assíncrono e adiciona 3x mais latência que uma chamada gRPC direta!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Precisa de dados para exibir na tela agora? Use REST/gRPC. Precisa disparar um efeito colateral ou processar uma tarefa pesada de fundo? Use Fila.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">Quando não usar fila</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Síncrono</b><p>O usuário precisa do resultado para continuar.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Assíncrono</b><p>Trabalho de fundo, picos, vários interessados.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Custo</b><p>Consistência eventual e uma peça a mais para operar.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-a4">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #a4</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Um desenvolvedor propõe que o endpoint de login de usuários na tela inicial envie as credenciais para uma fila RabbitMQ e espere a resposta do serviço de autenticação para liberar o acesso.</p>
-                
-                <p class="te-instrucao">Qual é a crítica técnica a essa proposta arquitetural?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Brokers AMQP suportam qualquer carga útil binária com criptografia de transporte via TLS.">
-                    <span class="te-letter">A</span> O RabbitMQ não suporta tráfego de dados confidenciais ou tokens criptografados sem habilitação prévia do plugin de mascaramento de payloads.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Operações de leitura e autenticação de interface síncrona devem usar chamadas diretas REST ou gRPC. Mensageria é voltada para desacoplamento e tarefas assíncronas.">
-                    <span class="te-letter">B</span> Inadequado para fluxos síncronos; a autenticação requer resposta imediata via HTTP/gRPC sem mensageria.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O AMQP opera com latências em sub-milissegundos; o problema é a complexidade arquitetural desnecessária para um fluxo inerentemente request-reply síncrono.">
-                    <span class="te-letter">C</span> O protocolo AMQP impõe uma latência de tráfego de rede mínima de 500ms por mensagem que inviabiliza autenticações de baixa latência.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Em quais cenários arquiteturais o uso de mensageria é fortemente DESRECOMENDADO?</p>
-                  <span class="tf-hint">Dica: Pense em consultas imediatas de tela e operações síncronas de leitura →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">1. <strong>Consultas de leitura imediata (Queries):</strong> onde o usuário espera o dado na tela em frações de segundo.<br>2. <strong>Autenticação síncrona:</strong> validação de login e credenciais.<br>3. <strong>CRUDs de baixa concorrência:</strong> onde a complexidade de manter brokers e consistência eventual não se paga.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-a4" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Propõem que o login envie as credenciais para uma fila e espere a resposta do serviço de autenticação. Qual a crítica?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O RabbitMQ transporta qualquer payload; o problema não é confidencialidade do broker.">O RabbitMQ não pode transportar dados sensíveis sem um plugin de criptografia de mensagens.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Não há latência mínima fixa de 500 ms; o problema é o modelo, não um número do protocolo.">O protocolo AMQP impõe uma latência mínima de meio segundo por mensagem trafegada.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O usuário precisa da resposta para continuar; a fila só acrescenta espera e complexidade.">O login precisa de resposta imediata; uma chamada síncrona resolve sem fila no meio.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">Em que situações a fila é a escolha errada?</p><span class="tf-hint">Dica: quatro sinais →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">Quando quem chama precisa do resultado para continuar; quando o volume é baixo e uma chamada com timeout resolve; quando uma transação no banco já garante o necessário; e quando ninguém vai operar e monitorar o broker.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="a4">marcar dominado</button>
       </article>
@@ -1621,725 +1301,424 @@ public class CepController {
       <!-- b1 -->
             <!-- b1 -->
       <article class="topic" id="b1">
-        <div class="th"><h3>A regra que muda tudo: o produtor nunca publica numa fila</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">topologia & exchanges</span></div></div>
+        <div class="th"><h3>A regra que muda tudo: o produtor nunca publica numa fila</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">modelo AMQP</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um microsserviço produtor publicava mensagens acoplado diretamente ao nome da fila física `fila_pagamentos_v1`. Quando a equipe de segurança exigiu conectar um novo serviço de auditoria para receber uma cópia de todos os pagamentos em tempo real, foi necessário alterar o código-fonte do produtor e fazer deploy emergencial. O problema foi corrigido desacoplando o produtor através de uma Exchange intermediária com routing keys, permitindo conectar novos consumidores sem tocar no produtor.</p>
+          <b>Caso hipotético</b>
+          <p>Um produtor publica direto na fila <code>pagamentos</code>. A auditoria pede uma cópia de cada pagamento. Como a fila é uma só, a cópia exige mudar o código do produtor para publicar duas vezes, com deploy. Se ele publicasse numa exchange, bastaria ligar uma fila de auditoria nela.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O princípio basilar do protocolo <strong>AMQP (Advanced Message Queuing Protocol)</strong>: produtores de mensagens <strong>NUNCA conhecem, nunca acessam e nunca publicam diretamente em uma fila</strong>. Toda publicação é obrigatoriamente despachada para uma <strong>Exchange (Roteador Lógico)</strong> acompanhada de uma chave de roteamento (<em>Routing Key</em>).</p>
+        <div class="direto">
+          <b>O que é:</b> No AMQP 0-9-1, o modelo do RabbitMQ, o produtor publica numa <b>exchange</b> com uma <b>routing key</b>. A exchange compara a chave com os <b>bindings</b> (regras que ligam exchanges a filas) e decide em quais filas a mensagem entra: nenhuma, uma ou várias. O produtor não sabe quais filas existem.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Pense em uma caixa de correios em uma esquina de Nova York. Você não joga a carta dentro do caminhão do carteiro específico que vai para o Brooklyn. Você joga na fenda da caixa de correios geral (a Exchange). A triagem interna lê o CEP e decide para qual caminhão ou van aquela carta deve ir.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Você não põe a carta no caminhão que vai para o bairro certo; põe na caixa do correio. A triagem lê o CEP (routing key) e o mapa de rotas (bindings) e decide o caminho. Abrir uma rota nova não muda o jeito de postar.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Garante o desacoplamento total entre o emissor e os receptores. O produtor só precisa saber: <em>"Aconteceu uma venda, estou avisando a exchange de pedidos"</em>. Se existem 0, 1 ou 10 filas escutando esse evento, isso é um detalhe de configuração da topologia que não afeta o produtor.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>A exchange não guarda mensagens: só roteia. Cada tipo (direct, topic, fanout, headers) tem uma regra de comparação (c1). Quando parece que você publica "direto na fila", está usando a <b>default exchange</b> (nome vazio <code>""</code>), uma direct pré-criada em que toda fila tem um binding automático com o próprio nome. Se nenhum binding casa, a mensagem é descartada em silêncio, a menos que haja <code>mandatory</code> ou uma alternate exchange (c2).</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Em brokers antigos (como JMS com filas ponto-a-ponto), o produtor publicava na fila <code>fila_pedidos</code>. Se mais tarde o time de logística precisasse dos mesmos dados, você era obrigado a alterar o código do produtor para fazer duas publicações separadas. No AMQP, basta conectar uma nova fila à mesma exchange via binding!</p>
+          <div class="o">
+            <h4>A tríade</h4>
+            <p><b>Exchange:</b> recebe e roteia. <b>Binding:</b> regra que liga exchange a fila (com uma chave ou padrão). <b>Queue:</b> guarda as mensagens até um consumidor confirmar. O produtor conhece a exchange; o consumidor conhece a fila; o binding é o contrato entre os dois.</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: publicar no nome da fila</div>
+            <div class="conteudo">Cada novo interessado exige mudar o produtor. O produtor conhece todos os consumidores.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <pre><code class="language-java">// Publicando no RabbitTemplate apontando para Exchange + Routing Key
+          <div class="depois">
+            <div class="lab">Depois: exchange e bindings</div>
+            <div class="conteudo">O produtor publica um fato numa exchange; cada consumidor cria a própria fila e o próprio binding, sem que o produtor saiba.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Acrescentar, remover e trocar consumidores sem mexer no produtor, e rotear a mesma mensagem para vários destinos.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>É o conceito central do RabbitMQ. Quase todo problema de "a mensagem sumiu" vem de um binding que não existe ou de uma chave que não casa, e entender a exchange é o que permite diagnosticar.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: publicar na exchange com routing key</h4>
+        <pre><code class="language-java">@Bean TopicExchange fiscalEvents() { return new TopicExchange("fiscal.events", true, false); }
+
 @Service
-public class FaturamentoProducer {
+class NotaProducer {
     private final RabbitTemplate rabbit;
+    NotaProducer(RabbitTemplate r) { this.rabbit = r; }
 
-    public FaturamentoProducer(RabbitTemplate rabbit) { this.rabbit = rabbit; }
-
-    public void publicarNotaEmitida(NotaFiscalDTO nf) {
-        // 1º param: Nome da Exchange
-        // 2º param: Routing Key
-        // 3º param: Payload que será convertido para JSON
-        rabbit.convertAndSend("fiscal.events", "nf.emitida.sp", nf);
+    void notaEmitida(NotaEmitidaEvent e) {
+        rabbit.convertAndSend("fiscal.events", "nota.emitida." + e.uf(), e);   // exchange, chave, corpo
     }
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>Mesmo quando você acha que está publicando "direto em uma fila" no Spring (usando <code>rabbitTemplate.convertAndSend("minha_fila", payload)</code>), o Spring está na verdade publicando na <strong>Default Exchange (Exchange Anônima "")</strong>, que é uma Direct Exchange nativa pré-criada pelo broker que roteia automaticamente para a fila cujo nome seja exatamente igual à routing key!</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Criando topologia limpa desacoplada
-@Bean
-public TopicExchange fiscalExchange() {
-    return ExchangeBuilder.topicExchange("fiscal.events").durable(true).build();
-}</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Publicar em Exchange Inexistente:</strong> Se o nome da exchange estiver errado no código Java, o canal AMQP fecha abruptamente com erro de protocolo <code>404 NOT_FOUND - no exchange 'fiscal.events' in vhost '/'</code>, derrubando a thread produtora.</li>
+            <li><b>Exchange sem binding:</b> a mensagem é descartada sem erro. Use <code>mandatory</code> com returns ou uma alternate exchange (c2).</li>
+            <li><b>Exchange inexistente:</b> o broker fecha o canal com <code>404 NOT_FOUND</code>. Declare a exchange antes de publicar (b4).</li>
+            <li><b>Abusar da default exchange:</b> publicar pelo nome da fila prende o produtor ao consumidor de novo.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: O Modelo AMQP 0-9-1 (Produtores Nunca Falam com Filas)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>A Regra de Ouro do RabbitMQ</b>
-                    <p>No modelo AMQP 0-9-1, <strong>o produtor NUNCA publica uma mensagem diretamente em uma fila</strong>! O produtor publica exclusivamente em uma <strong>Exchange</strong>.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>A Tríade Fundamental</b>
-                    <p><strong>Exchange:</strong> o centro de distribuição que recebe mensagens e decide para onde mandar.<br><strong>Binding:</strong> a ponte ou regra de amarração entre a Exchange e a Fila.<br><strong>Queue:</strong> a caixa postal no disco/memória que armazena mensagens para os consumidores.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>A 'Default Exchange' (A Armadilha de Quem Não Sabe)</b>
-                    <p>Quando você faz <code>basicPublish('', 'minha-fila')</code>, você não está publicando na fila diretamente: está usando a Exchange vazia padrão (Direct Exchange oculta) onde a routing key casa com o nome da fila.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> tipos de exchange em <a href="#c1">c1</a>; mensagem sem destino em <a href="#c2">c2</a>; quem declara a topologia em <a href="#b4">b4</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Publicar sem Binding Configurado (A Mensagem no Vácuo):</b>
-                    <p>Se você publicar uma mensagem em uma Exchange que não possui nenhuma fila amarrada a ela por um Binding, o RabbitMQ <strong>descarta a mensagem silenciosamente no lixo</strong>! Para evitar isso, ative a flag <code>mandatory: true</code> ou configure Alternate Exchanges.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Exchange é a agência dos correios com a esteira de triagem; Routing Key é o CEP impresso na etiqueta; Binding é o mapa rodoviário que liga a triagem ao caminhão de destino.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">O produtor e a exchange</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A regra</b><p>Publica-se na exchange, com routing key; nunca na fila.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Default exchange</b><p>A direct sem nome que liga cada fila ao próprio nome.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Sem binding</b><p>A mensagem é descartada em silêncio.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-b1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #b1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Um desenvolvedor novato insiste em dizer: 'Eu não preciso de Exchanges no RabbitMQ, eu sempre envio mensagens direto para a fila pagamentos-queue'.</p>
-                
-                <p class="te-instrucao">O que está acontecendo tecnicamente sob o capô do protocolo AMQP?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A comunicação continua ocorrendo via protocolo AMQP sobre TCP através do broker RabbitMQ.">
-                    <span class="te-letter">A</span> O driver amqp detecta a ausência de exchanges e estabelece uma comunicação ponto a ponto direta por meio de sockets Unix locais do sistema operacional.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A especificação AMQP é mantida estritamente; a publicação utiliza a exchange padrão implícita com string vazia.">
-                    <span class="te-letter">B</span> O RabbitMQ desabilita as regras formais do protocolo AMQP e opera em modo compatível com tópicos simples de memória do Redis.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="No AMQP é fisicamente impossível publicar sem passar por uma Exchange. A string vazia usa a Default Exchange, que roteia mensagens para a fila com nome idêntico à routing key.">
-                    <span class="te-letter">C</span> Está usando a Default Exchange (Direct anônima), onde o broker cria binding automático direcionando routing keys com o nome exato da fila.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que no RabbitMQ (AMQP 0-9-1) dizemos que 'o produtor nunca publica mensagens em uma fila'?</p>
-                  <span class="tf-hint">Dica: Pense no componente intermediário obrigatório que recebe as mensagens do produtor →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque pela especificação do protocolo AMQP, o produtor <strong>sempre publica para uma Exchange (trocador)</strong>. A Exchange é quem avalia a <strong>Routing Key e os Bindings existentes</strong> para decidir se a mensagem deve ser descartada, entregue em uma fila específica ou duplicada para dezenas de filas diferentes.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-b1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Alguém diz: "eu não uso exchange, publico direto na fila <code>pagamentos</code>". O que acontece de fato?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Não há modo ponto a ponto fora do modelo de exchanges no AMQP 0-9-1.">O cliente abre um canal ponto a ponto com a fila, sem passar pelo roteamento do broker.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Toda fila tem binding automático na default exchange com o próprio nome.">Ele usa a default exchange, que entrega na fila cujo nome é igual à routing key.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O broker não muda de protocolo; o roteamento continua sendo por exchange.">O broker desliga o roteamento AMQP e trata a fila como uma lista simples em memória.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">Qual o papel de exchange, binding e fila?</p><span class="tf-hint">Dica: rotear, ligar, guardar →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">A exchange recebe a mensagem e roteia pela routing key; o binding é a regra que liga uma exchange a uma fila; a fila guarda as mensagens até um consumidor confirmar. O produtor só conhece a exchange.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="b1">marcar dominado</button>
       </article>
 
       <!-- b2 -->
       <article class="topic" id="b2">
-        <div class="th"><h3>Connection e channel: o erro de performance mais comum</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">topologia & exchanges</span></div></div>
+        <div class="th"><h3>Connection e channel: o erro de performance mais comum</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">modelo AMQP</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um serviço abria uma nova conexão TCP (`Connection`) com negociação TLS e autenticação no RabbitMQ a cada mensagem enviada. Sob carga de 2.500 mensagens por segundo, a CPU do broker bateu 100% apenas processando handshakes criptográficos de rede e o servidor travou. A refatoração manteve uma única conexão TCP persistente e passou a abrir e fechar apenas `Channels` lógicos multiplexados, derrubando o uso de CPU do broker para 7%.</p>
+          <b>Caso hipotético</b>
+          <p>Um serviço abre uma conexão nova com o RabbitMQ a cada mensagem, com TLS e autenticação, e a fecha logo depois. Em carga, a CPU do broker vai quase toda para handshakes, o sistema operacional acumula sockets em <code>TIME_WAIT</code> e as publicações começam a falhar. Uma conexão reaproveitada, com canais leves dentro dela, resolve.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>A separação fundamental entre duas camadas de conexão no AMQP:</p>
-            <ul>
-              <li><strong>Connection:</strong> É a conexão física real de rede <strong>TCP/IP</strong> entre a sua aplicação e o servidor do RabbitMQ, incluindo autenticação de credenciais e negociação SSL/TLS. É extremamente pesada e cara para criar e manter.</li>
-              <li><strong>Channel:</strong> É uma conexão lógica virtual e ultraleve multiplexada dentro de uma única Connection TCP física.</li>
-            </ul>
+        <div class="direto">
+          <b>O que é:</b> Duas camadas. <b>Connection</b> é a conexão TCP real com o broker, com autenticação e, se houver, TLS: cara de abrir e feita para durar. <b>Channel</b> é uma conexão lógica dentro da connection: barata, multiplexada, e é por ela que se publica e consome. Uma aplicação deve ter poucas connections, de vida longa, e usar vários channels.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> A <strong>Connection</strong> é a rodovia de fibra óptica ou o cabo físico subterrâneo ligando as duas cidades. Os <strong>Channels</strong> são as centenas de pistas de carros ou faixas de tráfego que passam simultaneamente pelo mesmo cabo sem precisar cavar uma nova vala na terra para cada carro.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> A connection é a estrada entre duas cidades; channels são as faixas. Ninguém constrói uma estrada nova para cada carro.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite que uma única aplicação Java com centenas de threads concorrentes publique e consuma mensagens ao mesmo tempo usando <strong>uma única Connection TCP física</strong>, abrindo e fechando Canais lógicos em microssegundos sem sobrecarregar o sistema operacional.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cada frame AMQP carrega o número do canal, e o broker mantém um processo leve por canal. Um erro de protocolo fecha só o canal em que aconteceu, não a conexão. Há um limite de canais por conexão (<code>channel_max</code>, negociado no início). No cliente Java, um <code>Channel</code> não deve ser usado por várias threads ao mesmo tempo.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>O erro mais comum de desenvolvedores que usam a biblioteca oficial <code>amqp-client</code> pura: abrir um <code>connectionFactory.newConnection()</code> a cada mensagem publicada. Isso abre e fecha centenas de sockets TCP por segundo, esgotando portas efêmeras do Linux (<em>TIME_WAIT socket exhaustion</em>) e travando a máquina inteira.</p>
+          <div class="o">
+            <h4>O que o Spring faz por você</h4>
+            <p>A <code>CachingConnectionFactory</code> mantém uma conexão e um cache de canais; o <code>RabbitTemplate</code> pega um canal, usa e devolve. O cuidado é dimensionar o cache de canais para a concorrência de publicação e, em carga alta, separar a conexão de publicação da de consumo.</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: uma conexão por mensagem</div>
+            <div class="conteudo">Handshake TCP e TLS a cada envio, broker ocupado com conexões e o sistema operacional sem portas livres.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Utilize a <code>CachingConnectionFactory</code> padrão do Spring AMQP e <strong>NUNCA compartilhe o mesmo Channel entre threads diferentes</strong>:</p>
-          <pre><code class="language-yaml"># Configuração profissional do pool de conexões e canais no Spring Boot
-spring:
+          <div class="depois">
+            <div class="lab">Depois: conexão longa e canais em cache</div>
+            <div class="conteudo">Uma conexão aberta no início da aplicação, canais reaproveitados por thread, e o broker gastando CPU com mensagens.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Publicar e consumir com alta concorrência sem custo de conexão, e isolar falhas por canal.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>É uma das causas mais frequentes de lentidão com RabbitMQ, e aparece em todo cliente que não usa a abstração do framework. Saber a diferença também explica erros como canal fechado por <code>PRECONDITION_FAILED</code> sem a conexão cair.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: cache de canais e conexões separadas</h4>
+        <pre><code class="language-yaml">spring:
   rabbitmq:
     cache:
       channel:
-        size: 25 # Quantidade de canais mantidos em cache prontos para reuso
-        checkout-timeout: 3000ms
+        size: 25                  # canais mantidos em cache para reuso
+        checkout-timeout: 3s      # espera por um canal livre em vez de abrir sem limite
       connection:
-        mode: channel # Reutiliza uma Connection única com múltiplos canais</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O frame AMQP transporta um identificador numérico de canal (<code>channel_id</code> de 2 bytes). O processo Erlang do RabbitMQ cria um processo leve de memória para cada canal, garantindo isolamento total: se um canal lançar um erro de sintaxe, <strong>apenas aquele canal é fechado</strong>, mantendo a conexão TCP física e todos os outros canais intactos.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// O Spring AMQP gerencia canais automaticamente por thread
-// Cada invocação do rabbitTemplate reutiliza um canal do cache da thread:
-rabbitTemplate.execute(channel -> {
-    // Acesso direto ao channel nativo se necessário:
-    channel.basicPublish("exchange", "key", null, "bytes".getBytes());
-    return null;
-});</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        mode: channel             # uma conexão, vários canais</code></pre>
+        <pre><code class="language-java">@Bean
+RabbitTemplate rabbitTemplate(CachingConnectionFactory cf) {
+    var t = new RabbitTemplate(cf);
+    t.setUsePublisherConnection(true);   // publica por outra conexão: um bloqueio de publicação não trava o consumo
+    return t;
+}</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Channel Concurrency Bug:</strong> Compartilhar o mesmo objeto <code>com.rabbitmq.client.Channel</code> entre duas threads Java concorrentes sem sincronização corrompe os frames de rede AMQP, fechando a conexão abruptamente com erro <code>Channel closure: unexpected frame</code>.</li>
-            <li><strong>Connection Leaks por falta de cache:</strong> Esquecer de fechar canais abertos manualmente faz a aplicação atingir o limite <code>channel-max</code> do broker (padrão 2047 por conexão), recusando novas mensagens.</li>
+            <li><b>Connection churn:</b> abrir e fechar conexões a cada operação esgota recursos do broker e do sistema operacional.</li>
+            <li><b>Canal compartilhado entre threads:</b> no cliente Java puro, isso intercala frames e derruba o canal.</li>
+            <li><b>Mesma conexão para publicar e consumir:</b> quando o broker bloqueia publicações por alarme de memória, o consumo daquela conexão também para (d3).</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Connection vs Channel (O Maior Gargalo de Performance)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Connection (Conexão TCP Real)</b>
-                    <p>Uma conexão de rede física pesada entre a aplicação e o broker. Envolve handshake TCP, negociação SSL/TLS e autenticação de credenciais. Cara em tempo e memória.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Channel (Canal Lógico Multiplexado)</b>
-                    <p>Uma conexão lógica e leve que viaja DENTRO de uma única Connection TCP física. Criar e fechar um Channel leva microssegundos e quase zero de RAM.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>A Regra de Ouro da Conexão</b>
-                    <p>Uma aplicação deve ter <strong>uma única Connection TCP</strong> (ou um pool minúsculo) compartilhada por todo o processo, e abrir <strong>Channels dedicados por thread de execução</strong>.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> backpressure e alarmes em <a href="#d3">d3</a>; a configuração mínima em <a href="#h1">h1</a>; diagnóstico em <a href="#i2">i2</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Abrir uma Connection TCP para Cada Mensagem Enviada:</b>
-                    <p>Abrir e fechar <code>connection = factory.newConnection()</code> a cada requisição HTTP destrói a performance do RabbitMQ: esgota descritores de arquivos (File Descriptors) no Linux, satura portas TCP em TIME_WAIT e derruba o broker!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Channels NÃO são thread-safe no driver Java nativo do RabbitMQ! Nunca compartilhe a mesma instância de Channel entre múltiplas threads concorrentes. Use 1 Channel por thread (o Spring CachingConnectionFactory gerencia isso sozinho).</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">Connection e channel</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Connection</b><p>TCP real, cara, de vida longa.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Channel</b><p>Lógico, barato, um por thread.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Separar</b><p>Conexão de publicação diferente da de consumo.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-b2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #b2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Uma API em Node.js publica 500 mensagens por segundo. A cada requisição, o código executa: 'const conn = await amqp.connect(url); const ch = await conn.createChannel(); ch.publish(...); await conn.close()'. O servidor RabbitMQ travou por falta de File Descriptors.</p>
-                
-                <p class="te-instrucao">Qual é o erro arquitetural evidente e como reestruturar o código?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Conexões TCP no AMQP foram desenhadas para serem persistentes e duradouras. Multiplexar canais sobre uma única conexão física é a arquitetura ideal.">
-                    <span class="te-letter">A</span> Connection Churn; abrir e fechar conexões TCP esgota file descriptors e satura o broker. A solução é manter uma Connection durável e reutilizar canais multiplexados.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O travamento ocorreu no servidor RabbitMQ pelo consumo excessivo de descritores de arquivos, não por falta de memória na aplicação cliente.">
-                    <span class="te-letter">B</span> Esgotamento do heap do Node.js causado pelo acúmulo de promises não resolvidas no driver assíncrono da biblioteca amqplib.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Embora sockets entrem em TIME_WAIT, o gargalo principal reportado é o esgotamento de descritores do Erlang no servidor RabbitMQ devido ao churn contínuo.">
-                    <span class="te-letter">C</span> Bloqueio de portas de saída gerado pelo firewall do sistema operacional que impede a reutilização de sockets TCP em TIME_WAIT.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual a diferença arquitetural e de custo entre uma Connection e um Channel no RabbitMQ?</p>
-                  <span class="tf-hint">Dica: Pense em socket TCP pesado do SO versus canal lógico virtual multiplexado →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">A <strong>Connection</strong> é uma conexão de rede <strong>TCP física real</strong> entre a aplicação e o broker (pesada, consome sockets do SO, handshake SSL e autenticação). O <strong>Channel</strong> é uma <strong>conexão lógica virtual e ultraleve</strong> multiplexada dentro da mesma Connection TCP física, permitindo paralelismo seguro sem a sobrecarga de abrir novas conexões de rede.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-b2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um serviço abre e fecha uma conexão com o RabbitMQ a cada mensagem, e o broker fica sem recursos em carga. O que mudar?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Mais memória não resolve o custo de abrir conexões a cada operação.">Aumentar a memória do broker para que ele suporte mais conexões simultâneas de curta duração.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Uma conexão por thread ainda é cara; o certo é canais dentro de poucas conexões.">Abrir uma conexão TCP fixa por thread da aplicação e manter todas abertas durante o processo.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Conexão é cara e deve durar; canais são baratos e reaproveitáveis.">Manter uma conexão de vida longa e reaproveitar canais dentro dela, com cache.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">Qual a diferença de custo entre connection e channel?</p><span class="tf-hint">Dica: estrada e faixa →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">Connection é a conexão TCP com autenticação e TLS: cara de abrir, feita para durar. Channel é uma conexão lógica dentro dela: barata, multiplexada, e é por onde se publica e consome. Poucas connections, muitos channels, e um channel por thread.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="b2">marcar dominado</button>
       </article>
 
       <!-- b3 -->
       <article class="topic" id="b3">
-        <div class="th"><h3>Anatomia da mensagem: envelope, propriedades e corpo</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">topologia & exchanges</span></div></div>
+        <div class="th"><h3>Anatomia da mensagem: envelope, propriedades e corpo</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">modelo AMQP</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um consumidor de mensagens em produção parou de processar eventos e passou a lançar exceções de deserialização porque o produtor começou a enviar payloads compactados com GZIP sem preencher a propriedade `content-encoding` no cabeçalho da mensagem. O preenchimento correto de metadados padrão do AMQP (`content-type: application/json`, `correlation-id` e `message-id`) normalizou a interoperabilidade entre sistemas.</p>
+          <b>Caso hipotético</b>
+          <p>O produtor passa a compactar o corpo com GZIP, mas não preenche <code>content-encoding</code>. Os consumidores tentam ler JSON, falham na desserialização e as mensagens vão parar na DLQ. Outro dia, um erro em produção não consegue ser ligado a nenhuma requisição do usuário, porque nenhuma mensagem leva <code>correlation-id</code>. Os metadados existiam no protocolo; ninguém os preenchia.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>No protocolo AMQP, uma mensagem não é apenas um punhado de texto: ela é estruturada rigorosamente em três seções bem definidas:</p>
-            <ul>
-              <li><strong>Envelope:</strong> Metadados de transporte fornecidos pelo broker na entrega (Delivery Tag, Exchange de origem, Routing Key e flag <code>redelivered</code>).</li>
-              <li><strong>Propriedades (BasicProperties):</strong> Cabeçalhos padronizados do protocolo (Content-Type, Correlation ID, Message ID, Expiration/TTL, Priority, Reply-To) e cabeçalhos customizados chave-valor (<code>headers</code>).</li>
-              <li><strong>Corpo (Payload / Body):</strong> O array de bytes brutos (<code>byte[]</code>) contendo o dado de negócio (normalmente um JSON serializado).</li>
-            </ul>
+        <div class="direto">
+          <b>O que é:</b> Uma mensagem AMQP tem três partes. <b>Envelope:</b> dados da entrega, preenchidos pelo broker (exchange, routing key, <code>deliveryTag</code>, <code>redelivered</code>). <b>Propriedades:</b> metadados padronizados (<code>content-type</code>, <code>content-encoding</code>, <code>message-id</code>, <code>correlation-id</code>, <code>delivery-mode</code>, <code>expiration</code>, <code>priority</code>, <code>reply-to</code>) e um mapa livre de headers. <b>Corpo:</b> os bytes do conteúdo, em geral JSON.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Pense em uma encomenda de Sedex. O <strong>Envelope</strong> é o carimbo de data e o código de rastreio dos Correios colado por fora. As <strong>Propriedades</strong> são as etiquetas de "Frágil", "Urgente" e dados do remetente. O <strong>Corpo</strong> é o produto real embalado dentro da caixa de papelão.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Uma encomenda. O envelope é o código de rastreio colado pelos Correios; as propriedades são as etiquetas de "frágil" e os dados do remetente; o corpo é o que está dentro da caixa.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite que roteamentos avançados, auditorias, telemetria (Tracing) e decisões de descarte sejam executados pelos intermediários apenas lendo os cabeçalhos das propriedades <strong>sem precisar gastar CPU desserializando o JSON do corpo</strong>.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>No protocolo, as propriedades viajam num frame de cabeçalho separado dos frames do corpo. O broker e os consumidores podem ler cabeçalhos sem desserializar o corpo: a exchange headers roteia por eles, o Spring escolhe o conversor pelo <code>content-type</code>, e ferramentas de tracing propagam contexto pelos headers.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Se você não configurar o <strong>Correlation ID</strong> nas propriedades, rastrear um erro distribuído entre 5 microsserviços se torna impossível: você terá milhões de mensagens na fila e nenhum jeito de saber qual mensagem correspondeu a qual clique do cliente no site.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Utilize um <code>MessagePostProcessor</code> no <code>RabbitTemplate</code> para injetar Correlation ID e metadados em todas as mensagens automaticamente:</p>
-          <pre><code class="language-java">rabbitTemplate.convertAndSend("pedidos.events", "pedido.criado", payload, message -> {
-    MessageProperties props = message.getMessageProperties();
-    props.setContentType(MessageProperties.CONTENT_TYPE_JSON);
-    props.setCorrelationId(MDC.get("correlationId")); // Propagação de Trace ID
-    props.setMessageId(UUID.randomUUID().toString());  // ID único para Idempotência
-    props.setDeliveryMode(MessageDeliveryMode.PERSISTENT); // Salva no disco do broker
-    props.setHeader("app-origem", "checkout-service");
-    return message;
-});</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O frame AMQP envia as propriedades em um cabeçalho compacto binário (<em>Content Header Frame</em>) antes de transmitir os frames com os bytes do corpo (<em>Content Body Frame</em>). O broker lê os headers para decidir a exchange e, se o corpo for grande, faz o streaming dos blocos de bytes diretamente.</p>
-        </div>
+          <div class="o">
+            <h4>As que sempre valem preencher</h4>
+            <p><code>message-id</code> único (base da idempotência, g1); <code>content-type</code> e, se houver compactação, <code>content-encoding</code>; <code>correlation-id</code> para ligar a mensagem à requisição de origem; <code>delivery-mode</code> persistente para dados de negócio (d1); e um header de versão do contrato.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Lendo cabeçalhos diretamente no @RabbitListener
-@RabbitListener(queues = "pedidos.processar")
-public void consumir(
-        @Payload PedidoDTO pedido,
-        @Header(AmqpHeaders.CORRELATION_ID) String correlationId,
-        @Header(AmqpHeaders.RECEIVED_ROUTING_KEY) String routingKey) {
-    
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: tudo no JSON</div>
+            <div class="conteudo">Trace, tentativas e versão misturados com os dados de domínio, ou simplesmente ausentes. Consumidores adivinham o formato e erros não têm rastro.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: metadados nas propriedades</div>
+            <div class="conteudo">O corpo carrega só o domínio; formato, identidade, correlação e versão ficam nas propriedades e headers, onde intermediários conseguem ler.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Desserializar corretamente, deduplicar, rastrear uma mensagem por vários serviços e rotear ou descartar sem abrir o corpo.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Sem <code>message-id</code> não há idempotência confiável, e sem <code>correlation-id</code> não há como investigar um incidente que atravessa filas. São dois campos que custam uma linha e economizam dias.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: preencher propriedades na publicação e ler no consumo</h4>
+        <pre><code class="language-java">rabbit.convertAndSend("pedidos.events", "pedido.criado", evento, m -&gt; {
+    var p = m.getMessageProperties();
+    p.setMessageId(evento.eventId().toString());
+    p.setCorrelationId(MDC.get("correlationId"));
+    p.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+    p.setHeader("schema-version", "1");
+    return m;
+});
+
+@RabbitListener(queues = "logistica.separar")
+void consumir(@Payload PedidoCriadoEvent e,
+              @Header(AmqpHeaders.MESSAGE_ID) String messageId,
+              @Header(AmqpHeaders.CORRELATION_ID) String correlationId) {
     MDC.put("correlationId", correlationId);
-    log.info("Recebido pedido {} via routing key {}", pedido.id(), routingKey);
+    separacao.iniciar(messageId, e);
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Mensagens com payloads gigantescos (&gt; 10MB):</strong> Filas de mensageria foram feitas para mensagens leves (&lt; 100KB). Trafegar arquivos de PDF ou fotos inteiras dentro do corpo da mensagem consome a memória RAM do cluster RabbitMQ e derruba o throughput. Use o padrão <strong>Claim Check Pattern</strong>: salve o arquivo no AWS S3 / MinIO e trafegue na mensagem apenas a URL do arquivo para download!</li>
+            <li><b>Corpo grande:</b> filas são feitas para mensagens pequenas. Arquivos e imagens vão para um armazenamento (S3, MinIO), e a mensagem leva só a referência (padrão claim check).</li>
+            <li><b>Metadados no JSON de domínio:</b> trace e contagem de tentativas pertencem aos headers.</li>
+            <li><b>Mudar o formato sem sinalizar:</b> compactação ou versão nova sem <code>content-encoding</code> ou header de versão quebra consumidores antigos.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Anatomia da Mensagem (Payload, Headers e Propriedades)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Envelope AMQP</b>
-                    <p>Toda mensagem é composta por: 1. Metadados de entrega (Exchange, Routing Key, Delivery Tag); 2. Propriedades básicas (BasicProperties); 3. Corpo (Payload em bytes).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Propriedades Nativas Cruciais</b>
-                    <p><code>deliveryMode: 2</code> (Persistent: grava no disco); <code>correlationId</code> (vincula requisições e respostas); <code>contentType</code> (ex: 'application/json'); <code>messageId</code> (UUID único para idempotência); <code>expiration</code> (TTL da mensagem).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Headers Customizados</b>
-                    <p>Dicionário chave-valor (Map) livre para transportar dados de infraestrutura sem sujar o JSON de domínio (ex: Trace ID do OpenTelemetry, número de tentativas de retry, tenantId).</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> persistência em <a href="#d1">d1</a>; idempotência em <a href="#g1">g1</a>; contratos de eventos em <a href="#kf7">kf7</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Poluir o Payload de Negócio com Metadados de Transporte:</b>
-                    <p>Colocar <code>trace_id</code>, <code>retry_count</code> ou <code>timestamp_envio</code> dentro do JSON da entidade Pedido viola a separação de preocupações. Use sempre os <strong>Headers AMQP</strong> para metadados de telemetria e mantenha o payload restrito ao domínio.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Sempre preencha <code>message_id</code> com um UUID único e <code>content_type: application/json</code>. Isso viabiliza deserialização padronizada e controle de idempotência imediato.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">Anatomia da mensagem</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Três partes</b><p>Envelope do broker, propriedades e headers, corpo em bytes.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Sempre preencha</b><p>message-id, content-type, correlation-id e delivery-mode.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Corpo pequeno</b><p>Arquivo grande vai por referência.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-b3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #b3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Você precisa que as mensagens enviadas para a fila sobrevivam caso o servidor do RabbitMQ seja reiniciado.</p>
-                
-                <p class="te-instrucao">Quais são as DUAS condições obrigatórias que devem ser satisfeitas simultaneamente?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Se a mensagem não for publicada como persistente (deliveryMode: 2), a fila ainda pode descartá-la em reinicializações da memória.">
-                    <span class="te-letter">A</span> Declarar a fila com quorum replication ativada, independentemente do modo de persistência das mensagens atribuído pelo publicador.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Se a fila for durável mas a mensagem for não-persistente, as mensagens somem no reboot. Se a mensagem for persistente mas a fila for transitória, a fila inteira é destruída no reboot. Ambas são indispensáveis.">
-                    <span class="te-letter">B</span> Fila declarada como durável (durable: true) e mensagens publicadas com entrega persistente (deliveryMode: 2 / PERSISTENT).
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Snapshots periódicos não garantem a durabilidade imediata das mensagens transacionadas sem as propriedades nativas de durabilidade e persistência.">
-                    <span class="te-letter">C</span> Configurar políticas de mirroring automático com salvamento de snapshots em disco a cada intervalo de 30 segundos no cluster.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que acontece se uma mensagem for publicada com deliveryMode=2 (Persistent), mas a Fila for declarada com durable=false?</p>
-                  <span class="tf-hint">Dica: Pense no destino da fila durante uma reinicialização do broker RabbitMQ →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Durante a reinicialização do broker, a fila (por não ser durável) <strong>será completamente destruída e apagada da memória</strong> e, consequentemente, <strong>todas as mensagens contidas nela serão perdidas</strong>, mesmo que tenham sido marcadas individualmente como persistentes.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-b3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Onde colocar o identificador de rastreamento (trace) que acompanha a mensagem entre serviços?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Misturar metadados de transporte com o domínio acopla o contrato à infraestrutura.">Num campo do JSON do corpo, junto com os dados do pedido, para ele chegar a todos os consumidores.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Propriedades e headers carregam metadados que intermediários e frameworks leem sem tocar no corpo.">No correlation-id ou num header da mensagem, separado do corpo com os dados de domínio.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A routing key serve para roteamento; usá-la para trace quebra os bindings.">Na routing key, concatenado ao nome do evento, para aparecer nos bindings e no painel do broker.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">Quais propriedades toda mensagem de negócio deveria ter, e por quê?</p><span class="tf-hint">Dica: identidade, formato, rastro, durabilidade →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">message-id único, para idempotência; content-type (e content-encoding, se compactado), para desserializar; correlation-id, para rastrear entre serviços; delivery-mode persistente, para sobreviver a um restart do broker.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="b3">marcar dominado</button>
       </article>
 
       <!-- b4 -->
       <article class="topic" id="b4">
-        <div class="th"><h3>Declaração de topologia: quem cria o quê</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">topologia & exchanges</span></div></div>
+        <div class="th"><h3>Declaração de topologia: quem cria o quê</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">modelo AMQP</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um microsserviço produtor entrou no ar e publicou 35.000 mensagens de pedidos antes que o serviço consumidor fosse implantado. Como o produtor publicou na exchange mas o binding com a fila ainda não havia sido criado pelo consumidor, todas as 35.000 mensagens foram descartadas no limbo pelo broker sem deixar rastros. A equipe implementou um script de infraestrutura que pré-declara a topologia completa antes de liberar o tráfego dos produtores.</p>
+          <b>Caso hipotético</b>
+          <p>O serviço de pedidos entra no ar antes do de logística e publica milhares de mensagens na exchange. A fila da logística e o binding só serão criados quando ela subir, então até lá não há para onde rotear, e as mensagens são descartadas em silêncio. Quando a logística sobe, a fila começa vazia.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>É a definição da responsabilidade arquitetural de <strong>Provisionamento da Infraestrutura AMQP</strong>: definir se as Exchanges, Filas e Bindings devem ser criadas pelos microsserviços produtores, pelos microsserviços consumidores ou de forma centralizada via esteira de automação (IaC - Terraform/Ansible).</p>
+        <div class="direto">
+          <b>O que é:</b> A decisão de quem declara exchanges, filas e bindings. A convenção mais usada: o <b>produtor</b> declara a exchange em que publica; o <b>consumidor</b> declara a própria fila e o binding dela; recursos compartilhados e configurações de produção (políticas, limites, DLX) ficam em infraestrutura como código ou em políticas do broker. Declarar é idempotente: redeclarar com os mesmos argumentos não muda nada.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Pense em quem instala a tomada na parede de uma casa. O fabricante da geladeira não invade a sua cozinha para chumbar os fios na parede. A construtora da casa instala a tomada padrão (a infraestrutura central). O dono da geladeira apenas pluga o cabo (o binding de consumo).</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> A construtora instala a tomada (exchange); cada morador pluga o próprio aparelho (fila e binding). O fabricante da geladeira não abre a parede da sua casa.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Evita disputas de corrida no startup de microsserviços (onde um consumidor tenta escutar uma fila que ainda não foi criada pelo produtor) e padroniza argumentos críticos (tamanho de fila, Quorum Queues, TTL) sem inconsistências.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>No Spring AMQP, o <code>RabbitAdmin</code> encontra os beans <code>Exchange</code>, <code>Queue</code> e <code>Binding</code> e os declara no broker quando a conexão é aberta, e de novo após uma reconexão. Se o recurso já existe com os mesmos argumentos, nada muda. Se existe com argumentos diferentes (durabilidade, tipo, TTL), o broker recusa com <code>406 PRECONDITION_FAILED</code> e fecha o canal: argumentos de fila não podem ser alterados depois de criados.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Se o produtor tentasse criar a fila do consumidor, haveria acoplamento inverso: o checkout teria que saber o nome das filas do fiscal, do marketing e da logística. Declarando a fila no consumidor, novos consumidores podem entrar no sistema a qualquer momento de forma 100% autônoma.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>A regra de ouro da indústria para microsserviços com RabbitMQ:</p>
-          <ul>
-            <li><strong>O Produtor declara a Exchange:</strong> Quem gera o evento é responsável por garantir que a sua Exchange de saída exista.</li>
-            <li><strong>O Consumidor declara a sua própria Fila e o Binding:</strong> O serviço que deseja consumir é quem sabe o nome da sua fila privada, seu prefetch e com qual exchange ele deseja se conectar.</li>
-          </ul>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>No Spring AMQP, o componente <code>RabbitAdmin</code> implementa <code>ApplicationListener&lt;ContextRefreshedEvent&gt;</code>. Ao subir a aplicação, ele descobre todos os beans do tipo <code>Exchange</code>, <code>Queue</code> e <code>Binding</code> registrados no contexto e executa comandos idempotentes <code>exchange.declare</code> e <code>queue.declare</code> no broker. Se o recurso já existir com as mesmas configurações, o broker não faz nada.</p>
-        </div>
+          <div class="o">
+            <h4>Argumentos ou políticas</h4>
+            <p>TTL, tamanho máximo e dead letter exchange podem ser definidos como argumentos na declaração (imutáveis) ou por <b>políticas</b> do broker, aplicadas por padrão de nome e alteráveis a qualquer momento. Para o que muda com a operação, prefira políticas; deixe na declaração só o que define a fila (nome, durabilidade, tipo).</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Configuração no lado do Consumidor de Logística:
-@Configuration
-public class LogisticaConsumerTopologyConfig {
 
-    @Bean
-    public Queue logisticaQueue() {
-        return QueueBuilder.durable("logistica.v1.separar-estoque")
-            .withArgument("x-max-length", 50000) // Proteção contra estouro de disco
-            .build();
-    }
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: cada serviço cria o que precisa quando precisa</div>
+            <div class="conteudo">Mensagens perdidas na ordem errada de deploy e erros 406 quando dois serviços declaram a mesma fila de jeitos diferentes.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: responsabilidades definidas</div>
+            <div class="conteudo">Produtor declara a exchange, consumidor declara a fila e o binding, políticas cuidam do que muda, e a topologia existe antes do primeiro tráfego.</div>
+          </div>
+        </div>
 
-    @Bean
-    public Binding logisticaBinding(Queue logisticaQueue) {
-        return BindingBuilder.bind(logisticaQueue)
-            .to(new TopicExchange("pedidos.events"))
-            .with("pedido.pago");
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Evitar perda de mensagens na subida dos serviços, permitir que novos consumidores entrem sozinhos e mudar parâmetros operacionais sem recriar filas.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>O 406 é um dos erros mais comuns ao mexer em filas em produção, e a mensagem descartada por falta de binding é um dos mais difíceis de notar. Os dois somem com uma convenção clara.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: o consumidor declara a fila e o binding</h4>
+        <pre><code class="language-java">@Configuration
+class LogisticaTopologia {
+    @Bean Queue separar() { return QueueBuilder.durable("logistica.separar-estoque").quorum().build(); }
+
+    @Bean Binding separarBinding(Queue separar) {
+        return BindingBuilder.bind(separar).to(new TopicExchange("pedidos.events")).with("pedido.pago");
     }
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <pre><code class="language-bash"># TTL e limite por política: alteráveis sem recriar a fila
+rabbitmqctl set_policy logistica-limites "^logistica\." \
+  '{"max-length":50000,"dead-letter-exchange":"logistica.dlx"}' --apply-to queues</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>InequivalentArgException (406 PRECONDITION_FAILED):</strong> O erro mais temido no RabbitMQ! Acontece quando dois serviços tentam declarar a MESMA fila com argumentos diferentes (ex: o serviço A declara <code>durable=true</code> e o serviço B tenta declarar <code>durable=false</code>, ou um muda o tipo para Quorum Queue). O broker rejeita a conexão com erro 406 e mata o canal. Uma vez criada com um argumento, a fila precisa ser deletada manualmente para mudar suas propriedades estruturais.</li>
+            <li><b>Mudar argumento de fila existente:</b> gera 406. Use política, ou crie uma fila nova e migre o consumo.</li>
+            <li><b>Produtor antes do binding:</b> mensagens publicadas sem fila ligada se perdem. Garanta a topologia antes do tráfego ou use alternate exchange (c2).</li>
+            <li><b>Dois donos da mesma fila:</b> se dois serviços declaram a mesma fila, os argumentos precisam ser idênticos; melhor ter um dono só.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Declaração de Topologia (Quem Cria o Quê?)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Dilema do Ciclo de Vida da Topologia</b>
-                    <p>Quem deve declarar as Exchanges, Filas e Bindings? O Produtor, o Consumidor ou uma ferramenta externa de provisionamento (IaC/Terraform)?</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>A Regra de Ouro Pragmática</b>
-                    <p>O <strong>Consumidor declara a Fila</strong> (porque é ele quem sabe como quer consumir e qual a durabilidade/DLQ necessária). O <strong>Produtor declara a Exchange</strong> (onde ele publica). O Consumidor declara o <strong>Binding</strong> unindo sua fila à Exchange.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Topologia Declarativa no Spring AMQP</b>
-                    <p>Beans do tipo <code>Exchange</code>, <code>Queue</code> e <code>Binding</code> são declarados e o <code>RabbitAdmin</code> os cria automaticamente no broker na subida da aplicação de forma idempotente.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> exchange e binding em <a href="#b1">b1</a>; quorum queues em <a href="#i1">i1</a>; Declarables no Spring em <a href="#h2">h2</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Erro 406 PRECONDITION_FAILED:</b>
-                    <p>Se uma fila já existir no RabbitMQ como <code>durable: false</code> e seu código tentar declará-la com <code>durable: true</code>, o RabbitMQ aborta a conexão do canal com erro AMQP 406! O broker proíbe alteração de parâmetros em filas existentes.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em ambientes corporativos maduros, declare Exchanges centrais compartilhadas via scripts de infraestrutura (Terraform/Helm), e permita que os microsserviços declarem apenas suas próprias filas e bindings de consumo.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header"><span class="tr-badge">Recapitulando</span><h4 class="tr-title">Quem declara a topologia</h4></div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Convenção</b><p>Produtor declara a exchange; consumidor, a fila e o binding.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Idempotente</b><p>Redeclarar igual não muda nada; diferente dá 406.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Políticas</b><p>O que muda com a operação vai em política, não em argumento.</p></div></div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-b4">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #b4</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Um microsserviço de relatórios sobe pela primeira vez e declara uma fila com TTL de 60 segundos. No dia seguinte, o desenvolvedor altera o código para TTL de 120 segundos. Ao subir, a aplicação quebra na inicialização com:</p>
-                <pre class="te-code"><code>Shutdown Signal: channel error; protocol method: #method<channel.close>(reply-code=406, reply-text=PRECONDITION_FAILED - inequivalent arg 'x-message-ttl' for queue 'relatorios' in vhost '/': received '120000' but current is '60000')</code></pre>
-                <p class="te-instrucao">Por que esse erro ocorreu e como resolvê-lo?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O erro PRECONDITION_FAILED ocorre mesmo sem consumidores ativos porque os metadados da fila gravada no broker diferem dos novos argumentos.">
-                    <span class="te-letter">A</span> O cluster RabbitMQ impede alterações em parâmetros de tempo de vida enquanto houver consumidores conectados em qualquer nó do cluster de produção.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Reiniciar o broker não altera os metadados da fila persistida no Mnesia; a incompatibilidade continuará ocorrendo.">
-                    <span class="te-letter">B</span> O driver do Spring AMQP exige reinicialização prévia do broker para sincronizar alterações em anotações de configuração declarativa.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Filas no RabbitMQ não suportam mutação dinâmica de argumentos (como TTL ou DLX). Se os parâmetros diferirem da fila viva no broker, a chamada queueDeclare falha com PRECONDITION_FAILED.">
-                    <span class="te-letter">C</span> Argumentos de filas são imutáveis após declarados; alterar TTL exige excluir a fila antiga no broker ou criar uma nova fila com outro nome.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que causa o infame erro AMQP '406 PRECONDITION_FAILED' ao tentar declarar uma fila no RabbitMQ?</p>
-                  <span class="tf-hint">Dica: Pense em tentar redeclarar uma fila já existente com parâmetros diferentes dos originais →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Ocorre quando a aplicação tenta declarar uma fila que <strong>já existe no broker, mas fornecendo parâmetros incompatíveis com a definição original</strong> (como tentar mudar <code>durable</code>, <code>exclusive</code>, <code>autoDelete</code> ou argumentos como <code>x-message-ttl</code> e <code>x-dead-letter-exchange</code>). O RabbitMQ rejeita a operação para evitar inconsistência de estado.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
+          <div class="topico-exercicio" data-exercise-id="ex-msg-b4" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O TTL de uma fila foi declarado como 60 s. Ao mudar o código para 120 s, a aplicação falha com <code>406 PRECONDITION_FAILED - inequivalent arg 'x-message-ttl'</code>. Como resolver?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Consumidores conectados não são a causa; o argumento é imutável de qualquer forma.">Desconectar todos os consumidores da fila antes de subir a aplicação com o novo valor de TTL.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Argumentos de fila são imutáveis; política permite mudar sem recriar.">Definir o TTL por política do broker, ou recriar a fila, já que argumentos não mudam.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Reiniciar o broker não altera os argumentos de uma fila durável existente.">Reiniciar o broker para que ele releia as anotações de configuração da aplicação na subida.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+          <div class="topico-flashcard"><div class="tf-card">
+            <div class="tf-face tf-front"><div class="tf-tag">Flashcard · toque para virar</div><p class="tf-pergunta">O que causa o 406 PRECONDITION_FAILED ao declarar uma fila?</p><span class="tf-hint">Dica: mesma fila, outros argumentos →</span></div>
+            <div class="tf-face tf-back"><div class="tf-tag ok">Resposta</div><p class="tf-resposta">Redeclarar uma fila que já existe com argumentos diferentes (durabilidade, tipo, TTL, DLX). Argumentos são imutáveis: use políticas do broker para o que muda, ou crie uma fila nova e migre.<span class="tf-hint">← Toque para voltar à pergunta</span></p></div>
+          </div></div>
         </div>
         <button class="done" type="button" data-k="b4">marcar dominado</button>
       </article>
@@ -3312,190 +2691,133 @@ public class RabbitBlockedConnectionListener implements ConnectionListener {
       <!-- e1 -->
             <!-- e1 -->
       <article class="topic" id="e1">
-        <div class="th"><h3>Ack manual e a janela entre o commit e a confirmação</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">concorrência & prefetch</span></div></div>
+        <div class="th"><h3>Ack manual e a janela entre o commit e a confirmação</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">consumo confiável</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um consumidor configurado com auto-ack automático confirmava a mensagem no momento em que o broker a entregava no socket de rede. Durante o processamento em Java, ocorreu uma falha de conexão com o banco de dados e a transação abortou. Como o RabbitMQ já havia deletado a mensagem da fila no momento do envio, a mensagem foi perdida para sempre. A adoção de confirmação manual (`basicAck`) estritamente após o commit no banco garantiu a resiliência.</p>
+          <b>Caso hipotético</b>
+          <p>Um consumidor de pagamentos roda com o ack automático do broker (<code>NONE</code> no Spring AMQP): o RabbitMQ considera a mensagem entregue assim que a envia pela rede. O serviço recebe o pagamento, o banco de dados cai no meio da transação e o pod reinicia. A mensagem já não existe na fila, e o pagamento nunca é registrado. Ninguém vê erro no broker; só o cliente percebe.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O mecanismo de <strong>Acknowledgment (ACK)</strong> manual é o controle explícito que o consumidor tem de avisar ao broker RabbitMQ o momento exato em que a mensagem foi concluída com sucesso (<code>basic.ack</code>) ou deve ser rejeitada (<code>basic.nack</code> com <code>requeue = false</code> para mandar para a DLQ ou <code>requeue = true</code> para tentar de novo).</p>
+        <div class="direto">
+          <b>O que é:</b> Ack (acknowledgment) é a confirmação que o consumidor envia ao RabbitMQ dizendo o que fazer com uma mensagem entregue: <code>basic.ack</code> (processada, pode remover), <code>basic.nack</code> ou <code>basic.reject</code> com <code>requeue=true</code> (devolva para a fila) ou <code>requeue=false</code> (descarte ou mande para a dead letter exchange, se houver). No <b>ack manual</b>, é o seu código que decide o momento de enviar a confirmação, normalmente depois do commit no banco.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o canhoto da entrega assinado pelo porteiro. Se o entregador jogar o pacote pela janela e sair correndo sem colher assinatura (ack automático), e um cachorro morder o pacote, a loja nunca saberá que o cliente não recebeu a mercadoria.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> É o canhoto de entrega assinado. Com ack automático, o entregador deixa o pacote na portaria e vai embora sem assinatura; se o pacote sumir, a loja acha que entregou. Com ack manual, o canhoto só é assinado depois que o morador abriu e conferiu o pacote.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Garante que a mensagem <strong>só saia da fila física do broker DEPOIS</strong> que a sua transação no banco de dados local da aplicação consumidora tenha sido confirmada com sucesso (<code>commit</code>).</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Ao entregar, o broker marca a mensagem como <b>unacked</b> e a mantém guardada, associada ao canal do consumidor e a um <code>deliveryTag</code>. Ela não vai para outro consumidor enquanto estiver assim. Se o ack chega, ela é removida. Se o canal ou a conexão caem antes, o broker devolve todas as mensagens unacked daquele canal para o estado <b>ready</b>, e elas são reentregues com a flag <code>redelivered</code>. O <code>prefetch</code> limita quantas unacked cada consumidor pode ter ao mesmo tempo.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>A <strong>Janela de Falha entre o Commit e o Ack</strong> é a realidade dos sistemas distribuídos: se o seu código der commit no banco e o servidor perder a rede 1 milissegundo <em>antes</em> de enviar o <code>basicAck</code> para o RabbitMQ, o broker reenviará a mesma mensagem para outro consumidor. O consumidor DEVE ser <strong>idempotente</strong> para não cobrar o cliente novamente!</p>
+          <div class="o">
+            <h4>Os três modos no Spring AMQP</h4>
+            <p><b>NONE:</b> ack automático do broker na entrega; rápido, perde mensagem se o consumidor falhar. <b>AUTO</b> (padrão): o container envia o ack quando o método do listener termina sem exceção, e rejeita se lançar. <b>MANUAL:</b> o seu código chama <code>basicAck</code> ou <code>basicNack</code>; útil quando a confirmação depende de algo fora do método, como um processamento assíncrono.</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: ack na entrega</div>
+            <div class="conteudo">A mensagem sai da fila assim que chega ao consumidor. Qualquer falha entre a entrega e o commit, do banco fora do ar ao pod derrubado, perde a mensagem.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Utilize <code>AcknowledgeMode.MANUAL</code> quando você precisa de controle absoluto do ciclo de vida da mensagem:</p>
-          <pre><code class="language-java">@Component
-public class PagamentoManualAckConsumer {
+          <div class="depois">
+            <div class="lab">Depois: ack depois do commit</div>
+            <div class="conteudo">A mensagem só sai da fila quando o efeito está gravado. A falha passa a gerar reentrega, não perda, e o consumidor precisa tratar a duplicidade.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Garantir entrega pelo menos uma vez (at-least-once) do lado do consumidor: nenhuma mensagem é descartada antes de o efeito dela estar persistido.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Sempre existe uma janela entre o commit e o ack: se o processo cair depois do commit e antes do ack, o broker reentrega a mensagem e o efeito acontece duas vezes. Ack depois do commit troca perda por duplicidade, e duplicidade se resolve com consumidor idempotente (g1). É o par de decisões que define se um sistema de mensageria perde ou repete dados.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: ack manual com caminhos de falha</h4>
+        <pre><code class="language-java">@Component
+class PagamentoConsumer {
+    private final PagamentoService pagamentos;
+    PagamentoConsumer(PagamentoService p) { this.pagamentos = p; }
 
     @RabbitListener(queues = "pagamentos.processar", ackMode = "MANUAL")
-    public void processar(PagamentoDTO dto, Channel channel, @Header(AmqpHeaders.DELIVERY_TAG) long tag) throws IOException {
+    void processar(PagamentoDTO dto, Channel channel,
+                   @Header(AmqpHeaders.DELIVERY_TAG) long tag) throws IOException {
         try {
-            // 1. Processa a regra de negócio e comita no banco
-            servicoPagamento.executarDebito(dto);
-
-            // 2. Confirmação positiva para o RabbitMQ deletar a mensagem da fila:
-            channel.basicAck(tag, false); // multiple = false
-        } catch (FalhaNegocioPermanenteException ex) {
-            // 3. Erro de negócio permanente (não adianta retentar): envia para DLQ sem requeue:
-            channel.basicNack(tag, false, false); // requeue = false -> vai para DLX
-        } catch (Exception ex) {
-            // 4. Erro transitório de rede: manda retentar
-            channel.basicNack(tag, false, true);  // requeue = true
+            pagamentos.registrar(dto);                 // @Transactional: commit acontece aqui dentro
+            channel.basicAck(tag, false);              // só depois do commit
+        } catch (PagamentoInvalidoException e) {
+            channel.basicNack(tag, false, false);      // erro permanente: vai para a DLX, sem requeue
+        } catch (Exception e) {
+            channel.basicNack(tag, false, true);       // erro transitório: devolve para a fila
         }
     }
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>Quando o broker entrega a mensagem ao consumidor, ela entra no estado <strong>Unacknowledged (Unacked)</strong>. A mensagem continua ocupando memória no broker. Se a conexão TCP do consumidor cair (ou o Pod morrer), o broker detecta a perda do socket e move automaticamente todas as mensagens Unacked de volta para o estado <strong>Ready</strong> da fila.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-yaml"># Modo AUTO no Spring AMQP: o Spring envia o ACK sozinho se o método não lançar exceção!
-spring:
-  rabbitmq:
-    listener:
-      simple:
-        acknowledge-mode: auto # confirma ao entregar; uma falha antes do processamento pode perder o trabalho</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">Com <code>acknowledge-mode: auto</code> (o padrão), o mesmo efeito vem de graça: o container confirma quando o método retorna e rejeita quando ele lança exceção. Use MANUAL só quando precisar controlar o momento do ack.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Esquecer de chamar o ACK no modo MANUAL:</strong> O erro clássico de novatos: esquecer de chamar <code>channel.basicAck()</code> em algum branch condicional do código (ex: num <code>if/else</code>). A mensagem fica eternamente presa como <em>Unacked</em>. Quando o limite do prefetch é atingido, o consumidor para de receber novas mensagens e <strong>trava a fila inteira</strong>!</li>
-            <li><strong>Chamar ACK duas vezes com a mesma DeliveryTag:</strong> Lança erro fatal no canal AMQP <code>PRECONDITION_FAILED - unknown delivery tag</code>, matando o canal.</li>
+            <li><b>Esquecer o ack num caminho do código:</b> a mensagem fica unacked para sempre; quando o prefetch se esgota, o consumidor para de receber e a fila trava.</li>
+            <li><b>Requeue infinito:</b> <code>basicNack</code> com <code>requeue=true</code> numa mensagem que sempre falha cria um laço que consome CPU e bloqueia as outras. Limite as tentativas e mande para a DLQ (f1).</li>
+            <li><b>Ack duas vezes ou em outro canal:</b> o broker fecha o canal com <code>PRECONDITION_FAILED - unknown delivery tag</code>. O <code>deliveryTag</code> só vale no canal que recebeu a mensagem.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Ack Manual e a Janela Entre Commit e Confirmação</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>AcknowledgeModes no Consumidor</b>
-                    <p><strong>None/Auto (Inseguro):</strong> o broker remove a mensagem da fila no instante em que a envia pelo socket TCP. Se o consumidor cair no milissegundo seguinte, a mensagem se perdeu para sempre.<br><strong>Manual:</strong> o consumidor só envia o ACK após processar a regra e commitar no banco.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Os Três Comandos de Resposta</b>
-                    <p><code>basicAck(deliveryTag, multiple)</code>: sucesso, remova da fila.<br><code>basicNack(deliveryTag, multiple, requeue)</code>: erro, rejeite (com ou sem devolução para a fila).<br><code>basicReject(deliveryTag, requeue)</code>: igual ao nack para 1 mensagem.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>A Ordem Sagrada: Commit Primeiro, ACK Depois</b>
-                    <p>Sempre faça o commit da transação no banco de dados PRIMEIRO. Somente após a confirmação com sucesso do banco você dispara o <code>basicAck</code> para o RabbitMQ!</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Ack em lote e o campo redelivered <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p><code>basicAck(tag, true)</code> confirma de uma vez todas as mensagens do canal até aquele <code>deliveryTag</code>, o que reduz tráfego quando o consumidor processa em lote. A flag <code>redelivered</code> indica que a mensagem já foi entregue antes: serve de alerta para checar duplicidade, mas não prova que o processamento anterior aconteceu.</p>
+            <span class="alem-src">Fontes: documentação do RabbitMQ, "Consumer Acknowledgements and Publisher Confirms"; documentação do Spring AMQP, "Message Listener Container Configuration" (acknowledgeMode).</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Dar ACK Antes do Commit do Banco de Dados:</b>
-                    <p>Se você der <code>channel.basicAck()</code> e na linha seguinte o <code>banco.commit()</code> falhar por erro de chave duplicada ou queda de conexão, a mensagem já foi removida da fila do broker e os dados foram perdidos para sempre!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em caso de falha transitória: faça Nack com <code>requeue: false</code> direcionando para uma Dead Letter Queue (DLQ) com retentativa planejada, nunca devolva cegamente para a mesma fila.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> prefetch em <a href="#e2">e2</a>; retry e DLQ em <a href="#f1">f1</a>; consumidor idempotente em <a href="#g1">g1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Ack manual</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Unacked</b><p>Entregue e guardada no broker até o ack; volta para a fila se o canal cair.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>A ordem</b><p>Commit primeiro, ack depois: falha vira reentrega, não perda.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>O preço</b><p>Reentrega gera duplicidade; o consumidor precisa ser idempotente.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-e1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um listener em modo MANUAL chama <code>channel.basicAck(tag, false)</code> e, na linha seguinte, <code>pedidoService.salvar(msg)</code>, que lança exceção porque o banco caiu. O que acontece com a mensagem?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Depois do ack, o broker já removeu a mensagem; ele não vê a exceção do consumidor.">O RabbitMQ detecta a exceção no consumidor e devolve a mensagem para o início da fila original.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Só um nack ou reject sem requeue leva à DLX; aqui houve ack.">A mensagem vai para a dead letter queue, porque a transação do consumidor terminou em rollback.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O ack veio antes do commit; quando o banco falhou, a mensagem já tinha saído da fila.">Ela se perde: o ack já tirou a mensagem da fila antes de o pedido ser gravado.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Qual a ordem certa entre commit e ack, e qual o efeito colateral dela?</p>
+                <span class="tf-hint">Dica: perda ou duplicidade →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Commit no banco primeiro, ack depois. Se o processo cair entre os dois, o broker reentrega e o efeito pode acontecer duas vezes; por isso o consumidor precisa ser idempotente.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-e1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #e1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja o método de consumo abaixo implementado em um listener:</p>
-                <pre class="te-code"><code>@RabbitListener(queues = "pedidos.queue", ackMode = "MANUAL")
-public void processar(PedidoMsg msg, Channel channel, @Header(AmqpHeaders.DELIVERY_TAG) long tag) throws Exception {
-    channel.basicAck(tag, false); // Linha 1: Deu ACK!
-    pedidoService.salvarNoBanco(msg); // Linha 2: O banco caiu e lançou DataAccessException!
-}</code></pre>
-                <p class="te-instrucao">Qual a consequência trágica da ordem das instruções executadas nesse código?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Uma vez confirmado o ACK, a mensagem é imediatamente desalocada do broker; o RabbitMQ não sabe o que ocorre depois no código do consumidor.">
-                    <span class="te-letter">A</span> O RabbitMQ intercepta a exceção lançada na aplicação consumidora e reinjeta a mensagem no início da fila original com status de reentrega.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Como o ACK foi emitido com sucesso, não há rejeição (NACK) para acionar a Dead Letter Queue.">
-                    <span class="te-letter">B</span> A mensagem é transferida automaticamente para a Dead Letter Queue após o rollback transacional da sessão do Spring AMQP.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O ACK confirma o término seguro. Emiti-lo antes de consolidar a persistência no banco de dados cria uma janela de perda de dados irreversível em caso de falhas posteriores.">
-                    <span class="te-letter">C</span> Perda definitiva de dados; o ACK já instruiu o broker a expurgar a mensagem da fila antes da confirmação da gravação no banco de dados.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual deve ser a sequência estrita entre a persistência no banco de dados e o envio do ACK em um consumidor confiável?</p>
-                  <span class="tf-hint">Dica: Pense no que acontece se a transação do banco falhar após o ACK ter sido enviado →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">A sequência obrigatória é: <strong>1. Executar as regras de negócio e realizar o COMMIT com sucesso no banco de dados</strong>; e somente depois <strong>2. Enviar o <code>basicAck</code> para o broker</strong>. Isso garante que, se o banco falhar, o ACK não é enviado e o broker pode reentregar a mensagem em segurança.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="e1">marcar dominado</button>

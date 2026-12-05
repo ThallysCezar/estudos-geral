@@ -2865,186 +2865,138 @@ void aplicar(MovimentoConta mov) { extratoService.aplicar(mov); }
       <!-- f1 -->
             <!-- f1 -->
       <article class="topic" id="f1">
-        <div class="th"><h3>Taxonomia da falha: transitória, permanente e de contrato</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">dlq & poison pills</span></div></div>
+        <div class="th"><h3>Taxonomia da falha: transitória, permanente e de contrato</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">falhas e DLQ</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma falha de quebra de contrato (campo obrigatório ausente em um JSON) foi tratada com a mesma política de retry de falhas de rede transitórias. O consumidor tentou reprocessar a mesma mensagem corrompida 600.000 vezes em 2 horas, consumindo 100% de CPU e gerando R$ 6.500 em faturas de logs de erro no Datadog. A classificação correta entre falha transitória (merece retry) e falha de negócio permanente (vai direto para DLQ) corrigiu o desperdício.</p>
+          <b>Caso hipotético</b>
+          <p>Um produtor passa a enviar pedidos sem um campo obrigatório. O consumidor trata a exceção como qualquer outra: <code>basicNack</code> com requeue. A mesma mensagem volta, falha e volta de novo, milhares de vezes por minuto. A CPU do consumidor vai ao teto, o log de erros explode em custo e os pedidos válidos que estão atrás esperam.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>A classificação taxonômica indispensável das falhas que ocorrem no processamento de mensagens assíncronas em três categorias bem distintas:</p>
-            <ul>
-              <li><strong>Falha Transitória (Transient Failure):</strong> Problema temporário que tende a se resolver sozinho em poucos segundos (ex: timeout de rede momentâneo, banco com pico de conexões, deadlock transacional). Requer <strong>Retry com Backoff</strong>.</li>
-              <li><strong>Falha Permanente de Negócio:</strong> Condição de domínio que nunca passará, independentemente de quantas vezes você tente (ex: cliente cancelado, saldo insuficiente, conta encerrada). Requer <strong>descarte limpo com ACK</strong> e notificação de negócio.</li>
-              <li><strong>Falha de Contrato / Poison Message:</strong> Payload corrompido que quebra a aplicação consumidora (ex: JSON inválido, campo obrigatório ausente que lança <code>NullPointerException</code>, classe incompatível). Requer envio <strong>imediato para Dead Letter Queue (DLQ)</strong> sem retries inúteis!</li>
-            </ul>
+        <div class="direto">
+          <b>O que é:</b> Classificar a falha antes de decidir o que fazer com a mensagem. <b>Transitória:</b> pode dar certo se tentar de novo (timeout, banco sobrecarregado, deadlock) e pede retry com espera. <b>Permanente de negócio:</b> nunca vai mudar (conta encerrada, saldo insuficiente) e pede registro e ack, ou DLQ, sem retry. <b>De contrato</b> (poison message): a mensagem em si é inválida (JSON quebrado, campo ausente, tipo errado) e deve ir direto para a DLQ.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Falha transitória é o farol vermelho fechado (você espera 30 segundos e passa). Falha de negócio é chegar na loja fechada no feriado (não adianta buzinar, precisa voltar outro dia). Falha de contrato é tentar abastecer um carro a diesel com gasolina (se você forçar o motor, o carro quebra para sempre).</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Transitória é o farol vermelho: espere e passe. Permanente é a loja fechada para sempre: não adianta voltar amanhã. Contrato é tentar abastecer carro a diesel com gasolina: insistir só estraga o motor.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Impede o desperdício brutal de recursos computacionais: tentar fazer retry 10 vezes em uma mensagem que tem JSON inválido é queimar CPU do pod à toa, encher os logs de stacktrace e atrasar as mensagens legítimas que estão atrás na fila.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>No Spring AMQP, quando o listener lança exceção, o container rejeita a mensagem. Por padrão (<code>defaultRequeueRejected=true</code>) ela volta para a fila. O <code>ConditionalRejectingErrorHandler</code> verifica se a exceção é fatal (por padrão, erros de conversão e de argumento do método, como <code>MessageConversionException</code>) e, nesse caso, rejeita sem requeue; com DLX configurada, a mensagem vai para lá. Lançar <code>AmqpRejectAndDontRequeueException</code> tem o mesmo efeito.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>A temida <strong>Poison Message (Mensagem Venenosa)</strong>: uma única mensagem mal-formada em uma fila sem tratamento adequado pode travar uma fila inteira com 1 milhão de pedidos, derrubando o SLA de entrega de toda a companhia.</p>
+          <div class="o">
+            <h4>A pergunta que decide</h4>
+            <p>"Se eu tentar de novo daqui a 30 segundos, o resultado pode ser diferente?" Sim para rede, timeout e lock. Não para regra de negócio e payload inválido. Na dúvida, um número limitado de tentativas e depois DLQ: nunca requeue sem limite.</p>
           </div>
         </div>
+
+        <table class="didatica">
+          <thead><tr><th>Tipo</th><th>Exemplo</th><th>O que fazer</th></tr></thead>
+          <tbody>
+            <tr><td>Transitória</td><td>Timeout do banco, 503 de API externa</td><td>Retry limitado com backoff (f2)</td></tr>
+            <tr><td>Permanente de negócio</td><td>Conta encerrada, pedido já cancelado</td><td>Registrar e dar ack, ou DLQ para análise</td></tr>
+            <tr><td>Contrato</td><td>JSON inválido, campo obrigatório ausente</td><td>DLQ na primeira falha (f3)</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: toda exceção é igual</div>
+            <div class="conteudo">Qualquer erro volta para a fila. Uma mensagem inválida vira laço infinito e trava o consumo das outras.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Configure o <code>FatalExceptionStrategy</code> no Spring AMQP para enviar exceções irrecuperáveis direto para a DLQ:</p>
-          <pre><code class="language-java">@Bean
-public ConditionalRejectingErrorHandler errorHandler() {
-    return new ConditionalRejectingErrorHandler(new ConditionalRejectingErrorHandler.DefaultExceptionStrategy() {
-        @Override
-        public boolean isFatal(Throwable t) {
-            // Exceções fatais NÃO sofrem retry e vão direto para a Dead Letter Queue:
-            return t.getCause() instanceof MessageConversionException ||
-                   t.getCause() instanceof MethodArgumentNotValidException ||
-                   t.getCause() instanceof IllegalArgumentException;
-        }
-    });
+          <div class="depois">
+            <div class="lab">Depois: cada falha com seu destino</div>
+            <div class="conteudo">Transitória espera e tenta de novo; permanente é registrada; inválida vai para a DLQ com o motivo no cabeçalho.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Evitar desperdício de CPU, log e tempo com tentativas que não podem dar certo, e manter a fila andando para as mensagens válidas.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Uma única poison message com requeue infinito para uma fila inteira. A classificação é a base de toda a estratégia de retry e DLQ dos próximos tópicos: sem ela, retry e DLQ são aplicados às falhas erradas.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: classificar no consumidor</h4>
+        <pre><code class="language-java">@RabbitListener(queues = "pedidos.processar")
+void processar(@Valid PedidoDTO pedido) {   // payload inválido: o Spring já trata como fatal
+    try {
+        pedidoService.registrar(pedido);
+    } catch (ContaEncerradaException e) {
+        // permanente de negócio: registra e deixa o container dar ack
+        log.warn("Pedido {} recusado: {}", pedido.id(), e.getMessage());
+        eventos.publicarRecusa(pedido, e.getMessage());
+    } catch (DadoInconsistenteException e) {
+        // não adianta repetir: rejeita sem requeue, vai para a DLX
+        throw new AmqpRejectAndDontRequeueException("Dado inconsistente", e);
+    }
+    // TimeoutException, falha de conexão etc. sobem e caem na política de retry (f2)
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O interceptor de erro do Spring (<code>RetryOperationsInterceptor</code>) avalia a exceção capturada contra uma lista de classes configuradas. Se for fatal, ele emite um <code>basic.reject(deliveryTag, false)</code>. O RabbitMQ recebe a rejeição sem requeue e despacha a mensagem para a <code>x-dead-letter-exchange</code>.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Classificando o tratamento dentro do consumidor
-try {
-    processar(evento);
-} catch (ViolacaoRegraNegocioException ex) {
-    // Falha permanente de domínio: loga e dá baixa sem retentar
-    log.warn("Pedido rejeitado por regra de negócio: {}", ex.getMessage());
-} catch (FalhaConexaoTemporariaException ex) {
-    // Transitória: relança para ativar a política de retry
-    throw ex;
-}</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">Para que mensagens rejeitadas não voltem à fila por padrão, use <code>spring.rabbitmq.listener.simple.default-requeue-rejected: false</code> e configure a DLX (f3).</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Tratar todas as exceções como transitórias:</strong> Se você capturar <code>Exception.class</code> e reenviar para a fila principal, qualquer erro de digitação de código travará os consumidores em loop infinito de 100% de CPU.</li>
+            <li><b>Capturar <code>Exception</code> e fazer requeue:</b> qualquer bug de código vira laço infinito com a mesma mensagem.</li>
+            <li><b>Engolir a exceção e salvar dado parcial:</b> o pipeline anda, mas o banco recebe registros errados. Inválido vai para a DLQ, não para o banco.</li>
+            <li><b>Achar que NullPointerException é transitória:</b> se o NPE vem do payload, é contrato; se vem do código, é bug. Nenhum dos dois melhora com retry.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Taxonomia das Falhas (Transitória, Permanente e Contrato)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Falhas Transitórias (Passageiras)</b>
-                    <p>Instabilidade de rede momentânea, timeout de banco sobrecarregado, bloqueio temporário por lock. Trate com <strong>Retentativas com Backoff Exponencial</strong>.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Falhas Permanentes (Sem Esperança)</b>
-                    <p>Registro não encontrado com ID inexistente no banco, saldo insuficiente, conta bancária encerrada. NUNCA retente: registre o erro e envie para a DLQ ou aborte a transação.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Falhas de Contrato (Poison Pills)</b>
-                    <p>JSON quebrado (sintaxe inválida), campo obrigatório ausente, incompatibilidade de versão de DTO. Tentar retentar 1.000 vezes gerará a mesma exceção de deserialização em loop.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Personalizar o que é fatal <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>É possível estender <code>ConditionalRejectingErrorHandler.DefaultExceptionStrategy</code> e sobrescrever <code>isUserCauseFatal</code> para marcar exceções do próprio domínio como fatais, sem precisar lançar <code>AmqpRejectAndDontRequeueException</code> em cada listener.</p>
+            <span class="alem-src">Fontes: documentação do Spring AMQP, "Exception Handling" e "Message Listeners and the Asynchronous Case"; documentação do RabbitMQ, "Dead Letter Exchanges".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Retentar Falha de Contrato (Poison Pill):</b>
-                    <p>Se uma mensagem chegar com um JSON malformado e seu código fizer <code>requeue: true</code>, o consumidor entrará em loop infinito consumindo 100% de CPU, bloqueando a fila para sempre! Falhas de contrato devem ser descartadas ou desviadas para a DLQ no primeiro erro.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Pergunte antes de retentar: 'Se eu tentar novamente daqui a 30 segundos, o resultado computacional PODE ser diferente?'. Se for falha de rede ou timeout, SIM. Se for regra de negócio ou erro de sintaxe, NÃO.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> ack e nack em <a href="#e1">e1</a>; retry com backoff em <a href="#f2">f2</a>; DLQ em <a href="#f3">f3</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Taxonomia da falha</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Transitória</b><p>Pode mudar: retry limitado com espera.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Permanente</b><p>Regra de negócio: registrar, sem retry.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Contrato</b><p>Payload inválido: DLQ na primeira falha.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-f1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Chega a mensagem <code>{ "valor": "CEM_REAIS" }</code>, mas o DTO espera um <code>BigDecimal</code>, e o Jackson lança <code>InvalidFormatException</code>. Como o consumidor deve tratar?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O valor nunca vai virar número; tentar de novo só repete a mesma exceção.">Fazer <code>basicNack</code> com requeue e tentar desserializar de novo depois de alguns segundos de espera.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Desobstrui a fila mas grava dado errado; o problema só muda de lugar.">Ignorar a exceção e gravar o registro com valor nulo para não travar o pipeline de processamento.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="É falha de contrato: rejeitar sem requeue manda para a DLQ, onde alguém pode analisar.">Tratar como falha de contrato e rejeitar sem requeue, mandando para a DLQ.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que uma poison message nunca deve voltar para a fila com requeue?</p>
+                <span class="tf-hint">Dica: a falha é determinística →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque ela falha sempre do mesmo jeito. Com requeue, volta para a fila, é entregue de novo e falha outra vez, num laço que consome CPU e atrasa as mensagens válidas. O destino dela é a DLQ.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-f1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #f1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Um consumidor recebe uma mensagem cujo corpo é: <code>{ "valor": "CEM_REAIS" }</code>. O DTO Java esperava um <code>BigDecimal</code>. A biblioteca Jackson lança <code>InvalidFormatException</code>.</p>
-                
-                <p class="te-instrucao">Como o consumidor deve tratar essa falha para proteger o cluster?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Rejeitar com requeue=true gera loop infinito de consumo, esgotando CPU e impedindo o processamento de outras mensagens legítimas.">
-                    <span class="te-letter">A</span> Executar basicNack com requeue: true para que o consumidor tente deserializar a mensagem novamente após um intervalo de backoff de 5 segundos.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Gravar dados inconsistentes corrompe a integridade da base e mascara falhas graves de validação de payload.">
-                    <span class="te-letter">B</span> Ignorar a exceção silenciosamente e salvar o registro com valor nulo no banco relacional para desobstruir o pipeline de processamento.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Nenhuma quantidade de retentativas transformará a string CEM_REAIS em um BigDecimal válido. Retentar cegamente criaria um loop infinito tóxico.">
-                    <span class="te-letter">C</span> Tratar como Poison Pill (falha não recuperável), rejeitando com requeue: false para desviar a mensagem diretamente para a Dead Letter Queue.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que uma falha de serialização/contrato (Poison Pill) NUNCA deve ser devolvida à fila com requeue=true?</p>
-                  <span class="tf-hint">Dica: Pense no comportamento do consumidor ao receber imediatamente a mesma mensagem de volta →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque como a mensagem possui um formato inválido determinístico, <strong>ela sempre falhará a cada nova tentativa</strong>. Fazer <code>requeue=true</code> coloca a mensagem de volta na cabeça da fila, fazendo o consumidor reprocessá-la e falhar em <strong>loop infinito</strong>, consumindo 100% de CPU e travando o processamento de todas as mensagens saudáveis subsequentes.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="f1">marcar dominado</button>
@@ -3052,191 +3004,137 @@ try {
 
       <!-- f2 -->
       <article class="topic" id="f2">
-        <div class="th"><h3>Retry com backoff: a fila de espera com TTL e DLX</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">dlq & poison pills</span></div></div>
+        <div class="th"><h3>Retry com backoff: a fila de espera com TTL e DLX</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">falhas e DLQ</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um serviço de pagamento enfrentou lentidão transitória e rejeitou requisições por 3 minutos. O consumidor de mensageria reenviou as mensagens com retry imediato sem intervalo de espera (backoff zero), bombardeando a API externa com 20.000 requisições por segundo e impedindo a recuperação do gateway. A implementação de filas de retry com TTL e Dead Letter Exchange com backoff exponencial (10s, 30s, 60s) permitiu a recuperação do tráfego sem sobrecarga.</p>
+          <b>Caso hipotético</b>
+          <p>O gateway de pagamento fica lento por alguns minutos e começa a recusar chamadas. O consumidor devolve cada mensagem que falha direto para a fila, sem espera. As mesmas mensagens voltam em milissegundos e o gateway recebe ainda mais chamadas justamente quando precisava de folga para se recuperar.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O padrão de <strong>Retry Não-Bloqueante com Filas de Espera (Dead Letter Exchange + TTL)</strong>: uma arquitetura no RabbitMQ onde mensagens que falham por instabilidade temporária são enviadas para uma fila intermediária com tempo de vida definido (<strong>TTL - Time To Live</strong>) e sem consumidores. Quando o tempo expira, o próprio RabbitMQ devolve a mensagem automaticamente para a fila principal para uma nova tentativa, sem bloquear a thread da aplicação consumidora.</p>
+        <div class="direto">
+          <b>O que é:</b> Retry com backoff é tentar de novo depois de um intervalo, que cresce a cada falha (por exemplo 1s, 5s, 30s). No RabbitMQ, o jeito clássico de fazer isso sem prender a thread é a <b>fila de espera</b>: uma fila sem consumidores, com <code>x-message-ttl</code> e <code>x-dead-letter-exchange</code> apontando de volta para a fila de trabalho. A mensagem que falhou vai para lá, espera o TTL e o próprio broker a devolve.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É a sala de espera do médico. Se o médico não puder atender você agora porque está em cirurgia de emergência, você não fica em pé na frente da porta trancada impedindo outras pessoas de passarem pelo corredor. Você senta na poltrona da sala de espera por 10 minutos (TTL) e a recepcionista chama você de volta quando o médico liberar.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Sala de espera do médico. Se ele não pode atender agora, você não fica parado na porta bloqueando o corredor: senta na sala de espera e é chamado de volta depois de um tempo. Quem está atrás segue sendo atendido.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite implementar <strong>Backoff Exponencial</strong> (tentativa 1 após 1s, tentativa 2 após 5s, tentativa 3 após 30s) sem manter threads da JVM presas dormindo com <code>Thread.sleep()</code>.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O consumidor rejeita sem requeue (ou republica) para a fila de espera. Lá, quando o TTL vence, a mensagem é morta por expiração e o broker a publica na DLX configurada, com a routing key definida em <code>x-dead-letter-routing-key</code> (ou a original). A cada passagem, o broker atualiza o cabeçalho <code>x-death</code>, que registra fila, motivo e contagem: é por ele que o consumidor sabe em qual tentativa está.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Usar <code>Thread.sleep()</code> dentro de um <code>@RabbitListener</code> para fazer retry segura a thread da JVM e segura a conexão com o broker, bloqueando o consumo de todas as outras mensagens sadias da fila!</p>
+          <div class="o">
+            <h4>Retry em memória do Spring</h4>
+            <p>A alternativa mais simples é o retry do próprio container (<code>spring.rabbitmq.listener.simple.retry.enabled: true</code>, com <code>initial-interval</code>, <code>multiplier</code> e <code>max-attempts</code>). Ele espera dentro da thread do consumidor: é fácil de configurar e serve para esperas curtas, mas segura a mensagem e a thread durante o backoff. Para esperas longas, use a fila de espera.</p>
           </div>
         </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Declare a fila de espera configurando <code>x-message-ttl</code> e apontando a DLX de volta para a fila de trabalho:</p>
-          <pre><code class="language-java">@Configuration
-public class RabbitRetryQueueConfig {
 
-    // Fila de Espera (Wait Queue): NINGUÉM consome dessa fila!
-    @Bean
-    public Queue filaEsperaRetry() {
-        return QueueBuilder.durable("pedidos.processar.retry-wait")
-            .withArgument("x-message-ttl", 10000) // 10 segundos de espera
-            .withArgument("x-dead-letter-exchange", "pedidos.events") // Ao expirar, joga de volta na exchange principal!
-            .withArgument("x-dead-letter-routing-key", "pedido.processar")
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: retry imediato ou <code>Thread.sleep</code></div>
+            <div class="conteudo">Sem espera, as tentativas martelam o serviço que já está com problema. Com <code>sleep</code>, a thread fica presa e as outras mensagens esperam atrás dela.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: espera no broker</div>
+            <div class="conteudo">A mensagem espera numa fila à parte, a thread segue consumindo as outras e o serviço externo ganha tempo para se recuperar.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Absorver falhas transitórias (f1) sem perder a mensagem, sem bloquear o consumo e sem sobrecarregar o serviço que falhou.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Retry sem espera transforma uma instabilidade curta num ataque do próprio sistema contra a dependência. Com espera crescente, limite de tentativas e um destino final (DLQ), a falha transitória se resolve sozinha e a permanente fica visível.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: fila de espera e limite pelo x-death</h4>
+        <pre><code class="language-java">@Bean
+Queue esperaRetry() {
+    return QueueBuilder.durable("pedidos.retry-10s")      // ninguém consome desta fila
+            .ttl(10_000)                                    // x-message-ttl
+            .deadLetterExchange("pedidos.topic")            // ao expirar, volta para a exchange principal
+            .deadLetterRoutingKey("pedido.processar")
             .build();
-    }
-}</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O RabbitMQ avalia o relógio interno das mensagens no topo da fila. Quando o tempo <code>x-message-ttl</code> se esgota, a mensagem é considerada "morta por expiração". O broker invoca a <code>x-dead-letter-exchange</code> configurada nos argumentos da fila e re-injeta a mensagem na exchange principal com o contador de cabeçalho <code>x-death</code> incrementado.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Verificando quantas vezes a mensagem já passou pela fila de retry
+}
+
 @RabbitListener(queues = "pedidos.processar")
-public void consumir(Message msg) {
-    List&lt;Map&lt;String, ?&gt;&gt; xDeath = (List&lt;Map&lt;String, ?&gt;&gt;) msg.getMessageProperties().getHeaders().get("x-death");
-    if (xDeath != null && !xDeath.isEmpty()) {
-        Long count = (Long) xDeath.get(0).get("count");
-        log.warn("Mensagem em tentativa de retry número: {}", count);
-        if (count >= 3) {
-            // Atingiu o limite: envia para o Parking Lot final definitivo!
-            enviarParaParkingLot(msg);
-            return;
+void consumir(PedidoDTO pedido, @Header(name = "x-death", required = false) List&lt;Map&lt;String, ?&gt;&gt; xDeath) {
+    long tentativas = xDeath == null ? 0 : (Long) xDeath.get(0).get("count");
+    try {
+        pedidoService.registrar(pedido);
+    } catch (GatewayIndisponivelException e) {
+        if (tentativas &gt;= 3) {
+            rabbit.convertAndSend("pedidos.dlx", "pedido.processar", pedido);  // desiste: DLQ (f3)
+        } else {
+            rabbit.convertAndSend("", "pedidos.retry-10s", pedido);            // espera e volta
         }
     }
-    processar(msg);
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">Para backoff crescente, crie uma fila de espera por faixa (<code>retry-1s</code>, <code>retry-10s</code>, <code>retry-60s</code>) e escolha a fila pelo número da tentativa.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>TTL por mensagem em vez de TTL na fila:</strong> Se você definir TTL individual por mensagem em vez de configurar o TTL na fila (<code>x-message-ttl</code>), uma mensagem com TTL longo na cabeça da fila <strong>bloqueia a expiração das mensagens com TTL curto atrás dela</strong> (Head-of-Line Blocking do RabbitMQ). SEMPRE configure o TTL na definição da fila!</li>
+            <li><b>TTL por mensagem numa fila compartilhada:</b> a mensagem só expira quando chega à frente da fila. Uma mensagem de TTL longo na frente segura as de TTL curto atrás. Use TTL da fila, uma fila por intervalo.</li>
+            <li><b>Sem limite de tentativas:</b> a fila de espera vira um laço lento, mas infinito. Sempre conte pelo <code>x-death</code> e desista para a DLQ.</li>
+            <li><b>Todas as mensagens voltando juntas:</b> muitas falhas no mesmo segundo expiram no mesmo segundo. Faixas diferentes ou um pouco de variação aleatória (jitter) espalham a volta.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Retry com Backoff Exponencial (Filas de Espera com TTL e DLX)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Perigo do Retry Imediato</b>
-                    <p>Retentar imediatamente em caso de lentidão do banco apenas adiciona mais lenha na fogueira (Thundering Herd) e garante que o banco continue caído.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Backoff Exponencial + Jitter</b>
-                    <p>Aumente o tempo de espera a cada falha (1s → 2s → 4s → 8s) e adicione uma variação aleatória de alguns milissegundos (Jitter) para que as requisições não colidam juntas.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>O Truque das Filas de Espera no RabbitMQ (Retry Queues)</b>
-                    <p>Como o RabbitMQ não tem 'sleep' nativo, cria-se uma fila intermediária de espera sem consumidores, com <code>x-message-ttl</code> (tempo de espera) e <code>x-dead-letter-exchange</code> apontando de volta para a fila principal!</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Delayed message exchange <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O plugin <code>rabbitmq_delayed_message_exchange</code> aceita um cabeçalho <code>x-delay</code> por mensagem, sem filas de espera. É prático, mas guarda as mensagens atrasadas de forma diferente das filas normais e tem limitações documentadas de escala e replicação; avalie antes de usar em produção.</p>
+            <span class="alem-src">Fontes: documentação do RabbitMQ, "Time-To-Live and Expiration" e "Dead Letter Exchanges"; repositório do plugin "rabbitmq-delayed-message-exchange"; documentação do Spring AMQP, "Failures and Retry".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Head-of-Line Blocking em Filas com TTL por Mensagem:</b>
-                    <p>No RabbitMQ clássico, o TTL de fila inteira (<code>x-message-ttl</code>) expira mensagens uniformemente. Mas se você definir TTL por mensagem individual, uma mensagem antiga sem TTL na frente da fila <strong>bloqueia a expiração das mensagens com TTL que estão atrás dela</strong>! Use sempre filas de retry dedicadas por faixa de tempo (ex: retry-1s, retry-5s, retry-30s).</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Desenhe a topologia de retry: Fila Principal → (falha) → Fila Retry-10s (dorme por TTL) → Dead Letter Exchange → Fila Principal. Se esgotar tentativas → Fila DLQ Final.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> tipos de falha em <a href="#f1">f1</a>; DLQ e parking lot em <a href="#f3">f3</a>; idempotência em <a href="#g1">g1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Retry com backoff</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Fila de espera</b><p>Sem consumidor, com TTL e DLX de volta.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>x-death</b><p>Conta as passagens; base do limite de tentativas.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>TTL da fila</b><p>Uma fila por intervalo, não TTL por mensagem.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-f2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> A fila <code>pedidos.retry-5s</code> não tem consumidores e foi declarada com <code>x-message-ttl: 5000</code>, <code>x-dead-letter-exchange: pedidos.exchange</code> e <code>x-dead-letter-routing-key: pedidos.processar</code>. O que acontece com uma mensagem enviada para ela?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Ao expirar, a mensagem é dead-lettered para a exchange configurada com a routing key definida.">Espera cinco segundos e o broker a republica na exchange com <code>pedidos.processar</code>.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A espera acontece no broker; nenhuma thread do consumidor fica presa.">O consumidor segura a thread com sleep por cinco segundos e depois reenvia a mensagem pelo mesmo canal.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Com DLX configurada, expirar não é descartar; o broker não avisa o produtor.">A mensagem é apagada do broker ao expirar e o produtor recebe uma notificação de timeout da operação.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Como fazer um retry com espera no RabbitMQ sem bloquear a thread do consumidor?</p>
+                <span class="tf-hint">Dica: TTL mais DLX →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Mandando a mensagem para uma fila de espera sem consumidores, com <code>x-message-ttl</code> igual à espera e <code>x-dead-letter-exchange</code> apontando para a fila original. Quando o TTL vence, o broker devolve a mensagem, e o cabeçalho <code>x-death</code> conta as tentativas.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-f2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #f2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja o fluxo de retentativa implementado usando filas de espera com Dead Letter Exchange:</p>
-                <pre class="te-code"><code>Fila: pedidos.retry-5s
-Argumentos:
-  x-message-ttl: 5000 (5 segundos de sono)
-  x-dead-letter-exchange: pedidos.exchange
-  x-dead-letter-routing-key: pedidos.processar</code></pre>
-                <p class="te-instrucao">O que acontece tecnicamente quando uma mensagem é enviada para 'pedidos.retry-5s'?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Essa é a forma mais consagrada e resiliente de implementar delay e retentativa não-bloqueante no ecossistema RabbitMQ.">
-                    <span class="te-letter">A</span> A mensagem aguarda o TTL na fila de espera e expira para a DLX com a routing key original.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O atraso ocorre de forma não bloqueante dentro do broker via TTL da fila; threads de aplicação continuam livres para outras tarefas.">
-                    <span class="te-letter">B</span> O consumidor mantém a thread bloqueada com sleep durante 5 segundos e reenvia a mensagem diretamente para o canal TCP da aplicação de backend.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A configuração de x-dead-letter-exchange redireciona mensagens expiradas em vez de destruí-las.">
-                    <span class="te-letter">C</span> A mensagem é expurgada permanentemente do broker e o produtor recebe um webhook informando que a operação foi cancelada por timeout.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Como implementar um delay de retentativa (backoff) no RabbitMQ sem bloquear a thread do consumidor?</p>
-                  <span class="tf-hint">Dica: Pense em uma fila sem consumidores configurada com x-message-ttl e x-dead-letter-exchange →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Enviando a mensagem com falha para uma <strong>fila de espera temporária sem consumidores</strong> configurada com <strong><code>x-message-ttl</code></strong> (o tempo de delay desejado) e com <strong><code>x-dead-letter-exchange</code></strong> apontando de volta para a fila original. Ao expirar o TTL, o broker automaticamente reencaminha a mensagem de volta para reprocessamento.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="f2">marcar dominado</button>
@@ -3244,216 +3142,142 @@ Argumentos:
 
       <!-- f3 -->
       <article class="topic" id="f3">
-        <div class="th"><h3>Dead Letter Queue e parking lot</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">dlq & poison pills</span></div></div>
+        <div class="th"><h3>Dead Letter Queue e parking lot</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">falhas e DLQ</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma mensagem venenosa (poison pill) com caracteres especiais inválidos causou `NullPointerException` na deserialização de uma fila de pedidos, travando todo o processamento de 90.000 clientes. A implementação de uma Dead Letter Queue (DLQ) com limite de 3 tentativas rejeitou a mensagem com `basicNack(requeue = false)` e a isolou em uma fila de quarentena, permitindo que a fila principal continuasse operando em velocidade máxima.</p>
+          <b>Caso hipotético</b>
+          <p>O gateway de cartão fica fora do ar por alguns minutos e um lote de pagamentos esgota as tentativas e cai na DLQ. O gateway volta, mas ninguém percebe: a DLQ não tem alerta. Dias depois, clientes reclamam de compras que nunca foram confirmadas. As mensagens estavam lá o tempo todo, esperando alguém olhar.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>A <strong>DLQ (Dead Letter Queue ou Fila de Mensagens Mortas)</strong> é uma fila dedicada projetada para armazenar mensagens que não puderam ser processadas com sucesso após todas as tentativas de retry. O <strong>Parking Lot (Estacionamento de Quarentena)</strong> é o repositório final de quarentena onde mensagens gravemente corrompidas aguardam intervenção humana dos engenheiros de sustentação.</p>
+        <div class="direto">
+          <b>O que é:</b> <b>Dead letter exchange</b> (DLX) é a exchange para onde o broker publica uma mensagem que "morreu" numa fila; a <b>dead letter queue</b> (DLQ) é a fila ligada a ela, onde essas mensagens ficam guardadas. <b>Parking lot</b> é um passo adiante: uma fila final para mensagens que já passaram pela DLQ (ou por várias tentativas de replay) e precisam de intervenção humana.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o necrotério ou o laboratório de autópsia de dados. Quando um processo não tem salvação na UTI (as filas de retry), o corpo da mensagem é preservado na câmara fria (a DLQ) para que os médicos examinem o que causou a morte sem atrapalhar os outros pacientes vivos no hospital.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Setor de achados e perdidos. O que não pôde ser entregue não vai para o lixo nem fica no meio do corredor: fica guardado, etiquetado com o motivo, até alguém decidir devolver ao fluxo ou descartar.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite que a fila principal continue fluindo limpa para os clientes sadios, enquanto você preserva 100% das informações das mensagens que falharam para auditoria, correção de bugs no código e re-injeção manual futura (*replay*).</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Uma fila com <code>x-dead-letter-exchange</code> publica nela as mensagens que: foram rejeitadas com <code>requeue=false</code>; expiraram por TTL; foram descartadas por <code>x-max-length</code> com overflow padrão; ou, em quorum queues, passaram do limite de entregas (<code>x-delivery-limit</code>). O broker acrescenta o cabeçalho <code>x-death</code> com fila de origem, motivo (<code>rejected</code>, <code>expired</code>, <code>maxlen</code>, <code>delivery_limit</code>) e contagem.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Em um e-commerce que fatura R$ 1 milhão por dia, 50 mensagens na DLQ representam milhares de reais em vendas de clientes reais retidas por uma instabilidade externa. Ter uma DLQ com alertas no Slack/PagerDuty permite que o time corrija o problema e execute o replay das mensagens sem perder nenhuma venda.</p>
+          <div class="o">
+            <h4>Replay</h4>
+            <p>Corrigida a causa, as mensagens da DLQ voltam à fila principal: pela ação "move messages" do painel de administração (que usa o plugin Shovel), por um shovel configurado ou por um consumidor de reprocessamento. O replay deve ser controlado (quantidade, ritmo) e o consumidor precisa ser idempotente (g1).</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: descartar ou repetir para sempre</div>
+            <div class="conteudo">Sem DLX, a mensagem rejeitada some, ou é devolvida em laço e trava a fila.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Configure a Dead Letter Exchange em todas as filas críticas:</p>
-          <pre><code class="language-java">@Configuration
-public class DlxConfig {
+          <div class="depois">
+            <div class="lab">Depois: isolar, alertar, reprocessar</div>
+            <div class="conteudo">A fila principal segue limpa, a mensagem fica guardada com o motivo, um alerta avisa o time e o replay devolve o que foi corrigido.</div>
+          </div>
+        </div>
 
-    public static final String DLX_EXCHANGE = "pedidos.dlx";
-    public static final String DLQ_QUEUE = "pedidos.processar.dlq";
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Separar o que falhou do fluxo normal sem perder a informação, para investigar a causa, corrigir e reprocessar.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>É o destino final de toda a estratégia de falhas (f1, f2). Uma DLQ sem monitoramento só adia a perda: as mensagens estão salvas, mas ninguém age. Profundidade da DLQ maior que zero deve gerar alerta.</p>
+          </div>
+        </div>
 
-    @Bean
-    public FanoutExchange deadLetterExchange() {
-        return new FanoutExchange(DLX_EXCHANGE, true, false);
-    }
+        <h4>Como usar: DLX, DLQ e limite de entregas no Spring</h4>
+        <pre><code class="language-java">@Configuration
+class DlqConfig {
+    @Bean DirectExchange dlx() { return new DirectExchange("pedidos.dlx"); }
+    @Bean Queue dlq() { return QueueBuilder.durable("pedidos.processar.dlq").build(); }
+    @Bean Binding dlqBinding() { return BindingBuilder.bind(dlq()).to(dlx()).with("pedido.processar"); }
 
-    @Bean
-    public Queue deadLetterQueue() {
-        return QueueBuilder.durable(DLQ_QUEUE).build();
-    }
-
-    @Bean
-    public Binding dlqBinding(Queue deadLetterQueue, FanoutExchange deadLetterExchange) {
-        return BindingBuilder.bind(deadLetterQueue).to(deadLetterExchange);
-    }
-
-    // Fila principal apontando para a DLX:
-    @Bean
-    public Queue filaPrincipal() {
+    @Bean Queue pedidos() {
         return QueueBuilder.durable("pedidos.processar")
-            .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
-            .build();
+                .quorum()
+                .deliveryLimit(5)                         // após 5 entregas, vai para a DLX
+                .deadLetterExchange("pedidos.dlx")
+                .deadLetterRoutingKey("pedido.processar")
+                .build();
     }
-}</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>Uma mensagem vira "Dead Letter" no RabbitMQ em 3 situações:</p>
-            <ol>
-              <li>O consumidor rejeita explicitamente com <code>basic.reject(requeue = false)</code> ou <code>basic.nack(requeue = false)</code>.</li>
-              <li>O tempo de vida da mensagem expira (TTL).</li>
-              <li>A fila atinge o tamanho máximo (<code>x-max-length</code>) e descarta mensagens do topo.</li>
-            </ol>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Endpoint de administração para Replay de mensagens da DLQ de volta para a fila principal
-@RestController
-@RequestMapping("/admin/dlq")
-public class DlqReplayController {
-    private final RabbitTemplate rabbit;
+}
 
-    public DlqReplayController(RabbitTemplate rabbit) { this.rabbit = rabbit; }
-
-    @PostMapping("/pedidos/replay")
-    public ResponseEntity&lt;String&gt; replay(@RequestParam int quantidade) {
-        int reprocessadas = 0;
-        for (int i = 0; i < quantidade; i++) {
-            Message msg = rabbit.receive(DlxConfig.DLQ_QUEUE, 1000);
-            if (msg == null) break;
-            
-            // Re-injeta na fila principal limpa:
-            rabbit.send("pedidos.processar", msg);
-            reprocessadas++;
-        }
-        return ResponseEntity.ok("Reenviadas " + reprocessadas + " mensagens para a fila principal.");
+// Replay controlado: move até N mensagens da DLQ de volta
+@PostMapping("/admin/dlq/pedidos/replay")
+int replay(@RequestParam int quantidade) {
+    int movidas = 0;
+    for (; movidas &lt; quantidade; movidas++) {
+        Message m = rabbit.receive("pedidos.processar.dlq");
+        if (m == null) break;
+        rabbit.send("", "pedidos.processar", m);
     }
+    return movidas;
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">O endpoint de replay acima é didático: <code>receive</code> tira a mensagem da DLQ antes do <code>send</code>, e uma queda no meio perde aquela mensagem. Em produção, prefira o "move messages" do painel ou um shovel.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>DLQ sem Alerta e sem Monitoramento:</strong> Uma DLQ sem dashboard de métricas vira um "cemitério esquecido". Se ninguém olhar para a DLQ, falhas silenciosas de integração passam semanas sem serem descobertas até os clientes começarem a processar a empresa judicialmente.</li>
-            <li><strong>DLQ com TTL ativado:</strong> Colocar TTL em uma Dead Letter Queue faz com que mensagens que precisavam de investigação humana sejam automaticamente deletadas após alguns dias, destruindo evidências de falha.</li>
+            <li><b>DLQ sem alerta:</b> vira um cemitério esquecido. Alerte quando a profundidade passar de zero.</li>
+            <li><b>TTL ou limite de tamanho na DLQ:</b> apaga justamente as evidências que alguém precisaria investigar.</li>
+            <li><b>Purge para "limpar o dashboard":</b> apaga vendas e eventos reais. Investigue e faça replay; descarte só o que foi analisado.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Dead Letter Queue (DLQ) e Parking Lot</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Que é uma Dead Letter Queue (DLQ)?</b>
-                    <p>Uma fila cemitério para onde vão mensagens que falharam definitivamente após esgotar todas as retentativas, foram rejeitadas com basicReject(requeue=false) ou expiraram por TTL.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Por Que a DLQ Salva a Operação?</b>
-                    <p>Ela pode separar mensagens que falharam repetidamente da fila principal para inspeção e tratamento. Retenção, durabilidade, política de expiração, limites e risco de perda dependem da topologia e da configuração; DLQ não é backup nem garante preservação eterna.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Parking Lot (Fila de Estacionamento)</b>
-                    <p>Um passo além da DLQ: mensagens corrompidas ou com dados irrecuperáveis que já foram inspecionadas e aguardam intervenção de engenharia ou script de correção.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Dead lettering at-least-once <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Por padrão, o dead lettering é at-most-once: se a DLQ não puder receber, a mensagem se perde. Quorum queues suportam <code>dead-letter-strategy: at-least-once</code> (com <code>overflow: reject-publish</code>), em que o broker só remove a mensagem da origem depois de a DLQ confirmar o recebimento.</p>
+            <span class="alem-src">Fontes: documentação do RabbitMQ, "Dead Letter Exchanges", "Quorum Queues" (poison message handling e at-least-once dead-lettering) e "Shovel Plugin".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>A DLQ Abandonada Que Ninguém Monitora:</b>
-                    <p>Criar uma DLQ e nunca configurar alarmes sobre ela é uma bomba-relógio: erros silenciosos em produção acumulam 50.000 pedidos com falha sem que ninguém do time perceba até o cliente processar a empresa na justiça. Configure alerta no Grafana/PagerDuty para <code>messages_ready > 0</code> na DLQ!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Toda fila principal de negócio DEVE ter sua respectiva DLQ. A rotina do time deve incluir a inspeção, correção de bug e reprocessamento (replay) das mensagens retidas na DLQ.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> tipos de falha em <a href="#f1">f1</a>; filas de espera em <a href="#f2">f2</a>; idempotência no replay em <a href="#g1">g1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">DLQ e parking lot</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Quando morre</b><p>Rejeitada sem requeue, expirada, excesso na fila ou limite de entregas.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>x-death</b><p>Guarda origem, motivo e contagem.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Replay</b><p>Corrigida a causa, move de volta com consumidor idempotente.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-f3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Durante uma instabilidade de poucos minutos no gateway de cartão, 120 pagamentos caíram na DLQ. O gateway já voltou ao normal. Qual o procedimento correto?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Purge apaga pagamentos reais para silenciar um alerta.">Fazer purge da DLQ para zerar o backlog e parar os alertas de erro no painel de operações.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A causa foi resolvida; o replay devolve as mensagens ao fluxo, e o consumidor idempotente evita cobrança dupla.">Fazer replay das mensagens da DLQ para a fila principal de pagamentos.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O broker não move mensagens da DLQ sozinho; alguém precisa fazer o replay.">Esperar o RabbitMQ devolver as mensagens à fila de origem quando perceber que os alertas normalizaram.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Em que situações uma mensagem vai para a dead letter exchange de uma fila?</p>
+                <span class="tf-hint">Dica: rejeição, tempo, tamanho, entregas →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Quando é rejeitada com <code>requeue=false</code>; quando expira por TTL; quando a fila passa de <code>x-max-length</code> e descarta da frente; e, em quorum queues, quando passa do <code>x-delivery-limit</code>.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-f3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #f3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Na Black Friday, 120 mensagens de pagamentos caíram na DLQ devido a uma instabilidade temporária no gateway de cartão que durou 3 minutos. O gateway já voltou a operar normalmente.</p>
-                
-                <p class="te-instrucao">Qual é o procedimento operacional correto para recuperar essas vendas?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Purgar a DLQ apaga definitivamente os pedidos dos clientes gerando prejuízo financeiro.">
-                    <span class="te-letter">A</span> Executar purge na DLQ para zerar o backlog acumulado e evitar que métricas de erro continuem alertando no dashboard de operações.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O plugin RabbitMQ Shovel ou scripts de replay permitem mover mensagens da DLQ de volta para a fila de processamento sem alterar seus payloads ou headers.">
-                    <span class="te-letter">B</span> Executar processo de Replay (via RabbitMQ Shovel ou consumer de reprocessing) movendo as mensagens da DLQ de volta para a fila principal de pagamentos.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Filas de Dead Letter são terminais passivas de retenção; o broker não realiza reprocessamento automático sem ação explícita.">
-                    <span class="te-letter">C</span> Aguardar que o RabbitMQ reenvie automaticamente as mensagens da DLQ para as filas de origem após detectar a normalização dos alertas.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Sob quais três condições específicas uma mensagem é encaminhada para uma Dead Letter Queue (DLQ) no RabbitMQ?</p>
-                  <span class="tf-hint">Dica: Pense em rejeição explícita, estouro de tempo e limite de tamanho de fila →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">1. A mensagem é <strong>rejeitada pelo consumidor</strong> via <code>basicReject</code> ou <code>basicNack</code> com <code>requeue=false</code>;<br>2. A mensagem atinge o <strong>TTL (Time-To-Live)</strong> de expiração na fila sem ter sido consumida;<br>3. A fila atinge o <strong>limite máximo de mensagens (<code>x-max-length</code>)</strong> e descarta as mensagens excedentes da cabeça da fila.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="f3">marcar dominado</button>
@@ -3461,178 +3285,129 @@ public class DlqReplayController {
 
       <!-- f4 -->
       <article class="topic" id="f4">
-        <div class="th"><h3>Desligar sem perder trabalho</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">dlq & poison pills</span></div></div>
+        <div class="th"><h3>Desligar sem perder trabalho</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">falhas e DLQ</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Durante um deploy de release no Kubernetes, os Pods antigos foram terminados no meio do processamento de faturas de 35 segundos. Como o encerramento foi abrupto sem esperar a conclusão dos acks, o RabbitMQ recolocou as mensagens na fila e os novos Pods reprocessaram tudo do zero, emitindo boletos bancários duplicados para 800 clientes. A configuração de Graceful Shutdown cancelando o consumidor e aguardando as mensagens em voo encerrou as duplicidades.</p>
+          <b>Caso hipotético</b>
+          <p>Um deploy no Kubernetes substitui os pods de um consumidor que emite boletos, um processamento de dezenas de segundos. Os pods antigos são mortos no meio do trabalho, antes do ack. O broker devolve as mensagens para a fila e os pods novos emitem de novo: parte dos clientes recebe dois boletos.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O <strong>Graceful Shutdown de Consumidores AMQP</strong>: o procedimento seguro de desligamento onde, ao receber um sinal de encerramento do orquestrador (<code>SIGTERM</code> do Kubernetes ao fazer um novo deploy ou reiniciar um Pod), a aplicação para de consumir novas mensagens do RabbitMQ e aguarda que as mensagens que já estão no meio do processamento pelas threads sejam concluídas e confirmadas com <code>ACK</code> antes de desconectar o socket TCP.</p>
+        <div class="direto">
+          <b>O que é:</b> Graceful shutdown do consumidor é encerrar em ordem ao receber o sinal de parada (SIGTERM): parar de receber mensagens novas, terminar as que estão em processamento, enviar os acks e só então fechar canais e conexão. O que não der tempo de terminar volta para a fila sem ack, e outro consumidor assume.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Pense em um cozinheiro de restaurante recebendo o aviso de fim de expediente. Ele para de pegar novos pedidos da comanda, mas termina de grelhar o bife que já está na frigideira e emprata antes de apagar o fogo e desligar o gás da cozinha.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Cozinheiro no fim do expediente. Ele para de pegar comandas novas, termina o prato que está no fogo, entrega, e só então apaga o fogão. Se o gás for cortado no meio, o prato vai para o lixo e outro cozinheiro começa do zero.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Evita re-entregas duplicadas desnecessárias durante esteiras normais de deploy contínuo (CI/CD): se você matar o pod no meio de um pagamento de 5 segundos, a mensagem voltará para a fila e outro pod tentará cobrar novamente.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Ao parar, o container do Spring AMQP envia <code>basic.cancel</code>, e o broker deixa de entregar para aquele consumidor. O container espera as threads ativas por até <code>shutdownTimeout</code> (5 segundos por padrão). Mensagens já recebidas no buffer do prefetch e ainda não processadas são devolvidas. Se o tempo acaba, o canal é fechado e o broker devolve as unacked para a fila.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Sem shutdown gracioso, se sua empresa faz 20 deploys por dia no Kubernetes, em cada deploy você causará pequenos picos de instabilidade, re-entregas de mensagens em massa e processamentos concorrentes redundantes.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>O Spring Boot e o Spring AMQP suportam desligamento gracioso automaticamente quando configurados no <code>application.yaml</code>:</p>
-          <pre><code class="language-yaml">spring:
-  lifecycle:
-    timeout-per-shutdown-phase: 30s # Aguarda até 30s para as threads consumidoras concluírem
-  rabbitmq:
-    listener:
-      simple:
-        force-close-channel: false # Não derruba o canal à força antes do ACK</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>Ao receber o sinal de parada, o <code>SimpleMessageListenerContainer</code> envia o comando AMQP <code>basic.cancel</code> ao RabbitMQ. O broker para de enviar novas mensagens para aquele canal imediatamente. O container aguarda as threads ativas finalizarem e enviarem os últimos ACKs e, só então, fecha a <code>Connection</code> física TCP.</p>
-        </div>
+          <div class="o">
+            <h4>Três relógios que precisam combinar</h4>
+            <p><b>Kubernetes:</b> <code>terminationGracePeriodSeconds</code> (30 segundos por padrão) antes do SIGKILL. <b>Spring Boot:</b> <code>spring.lifecycle.timeout-per-shutdown-phase</code> (30 segundos por padrão) por fase do desligamento. <b>Container AMQP:</b> <code>shutdownTimeout</code>. A ordem tem que ser: tempo da mensagem mais longa &lt; container &lt; fase do Spring &lt; período do Kubernetes.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Tratando interrupções limpas em tarefas longas
-@RabbitListener(queues = "processamento.pesado")
-public void processar(RelatorioMsg msg) {
-    for (int etapa = 0; etapa < 10; etapa++) {
-        // Checagem proativa de encerramento do Pod:
-        if (Thread.currentThread().isInterrupted()) {
-            log.warn("Desligamento do servidor detectado. Abortando com segurança sem comitar...");
-            throw new AmqpRejectAndDontRequeueException("Pod sendo desligado");
-        }
-        executarEtapa(etapa);
-    }
-}</code></pre>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: desligamento abrupto</div>
+            <div class="conteudo">O pod morre no meio do processamento, sem ack. A mensagem volta e é processada de novo, com efeito duplicado se o consumidor não for idempotente.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: desligamento em ordem</div>
+            <div class="conteudo">O consumidor para de receber, termina o que tem em mãos e confirma. Deploys deixam de gerar reentregas em massa.</div>
+          </div>
         </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Fazer deploys, escalonamentos para baixo e reinícios sem reentregar trabalho que já estava quase pronto.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Em entrega contínua, os pods são substituídos o tempo todo. Sem desligamento em ordem, cada deploy gera um pico de reentregas. O shutdown reduz as duplicatas, mas não as elimina (um SIGKILL ou queda do nó ainda acontece): o consumidor idempotente (g1) continua obrigatório.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: alinhar os tempos no Spring e no Kubernetes</h4>
+        <pre><code class="language-java">// application.yml
+// spring.lifecycle.timeout-per-shutdown-phase: 50s
+
+@Bean
+SimpleRabbitListenerContainerFactory boletosFactory(ConnectionFactory cf) {
+    SimpleRabbitListenerContainerFactory f = new SimpleRabbitListenerContainerFactory();
+    f.setConnectionFactory(cf);
+    f.setPrefetchCount(1);                                       // pouco trabalho preso no buffer
+    f.setContainerCustomizer(c -&gt; c.setShutdownTimeout(45_000)); // espera a mensagem em andamento
+    return f;
+}
+
+// deployment.yaml (Kubernetes)
+// spec.template.spec.terminationGracePeriodSeconds: 60</code></pre>
+        <p class="vg-nota">Os números do exemplo valem para uma mensagem que leva até cerca de 40 segundos. Meça o tempo real de processamento e ajuste os três valores mantendo a ordem.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>TerminationGracePeriodSeconds curto no Kubernetes:</strong> Se o Kubernetes estiver com o padrão de 30 segundos, mas sua tarefa de consumidor demorar 45 segundos, aos 30 segundos o Kubernetes envia um <code>SIGKILL (Kill -9)</code> implacável que mata a JVM sem deixar rastros! Configure <code>terminationGracePeriodSeconds: 60</code> no YAML do Deployment do Kubernetes.</li>
+            <li><b>Período do Kubernetes menor que o processamento:</b> o SIGKILL chega antes do ack e o shutdown gracioso não adianta nada.</li>
+            <li><b>Prefetch alto em trabalho longo:</b> o pod tem dezenas de mensagens no buffer; as que estão em processamento podem não terminar a tempo.</li>
+            <li><b>Achar que <code>server.shutdown=graceful</code> resolve:</b> essa propriedade trata requisições HTTP. O consumidor de mensagens depende do container AMQP e dos tempos acima.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Desligamento Gracioso (Graceful Shutdown Sem Perder Trabalho)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Desafio do Shutdown Abrupto</b>
-                    <p>Se seu consumidor estiver no meio do processamento de um lote de 100 mensagens e o Kubernetes matar o contêiner com SIGKILL, mensagens ficam em estado inconsistente e transações são abortadas.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>O Ciclo do Graceful Shutdown em Consumidores</b>
-                    <p>1. Captura o sinal SIGTERM do SO; 2. Cancela o consumidor no RabbitMQ (<code>basicCancel</code> para parar de receber novas mensagens); 3. Aguarda as mensagens em andamento terminarem de processar e commitar no banco; 4. Envia os ACKs finais; 5. Fecha channels e connections.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Alinhamento com o Kubernetes</b>
-                    <p>O timeout do graceful shutdown da aplicação (ex: Spring <code>timeout-per-shutdown-phase: 30s</code>) DEVE ser menor que o <code>terminationGracePeriodSeconds</code> do Pod (ex: 45s).</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> preStop e readiness <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Um hook <code>preStop</code> com uma pequena espera dá tempo para o pod sair dos endpoints de serviço antes de o SIGTERM chegar, o que importa para a parte HTTP. Para consumidores puros, o essencial é o alinhamento dos três tempos e um prefetch compatível com a duração do trabalho.</p>
+            <span class="alem-src">Fontes: documentação do Spring AMQP, "Message Listener Container Configuration" (shutdownTimeout); documentação do Spring Boot, "Graceful Shutdown"; documentação do Kubernetes, "Pod Lifecycle" (termination of Pods).</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>SIGTERM Ignorado que Vira SIGKILL aos 30 Segundos:</b>
-                    <p>Se o contêiner demorar mais que o tempo de tolerância do orquestrador para fechar suas conexões, o Kubernetes enviará um SIGKILL impiedoso, cortando a execução pela raiz no meio de uma gravação de banco de dados.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>No Spring Boot, basta configurar <code>server.shutdown=graceful</code> e usar <code>SimpleMessageListenerContainer</code> com <code>forceCloseChannel=false</code> para garantir encerramento limpo.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> unacked e reentrega em <a href="#e1">e1</a>; prefetch em <a href="#e2">e2</a>; idempotência em <a href="#g1">g1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Graceful shutdown</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Ordem</b><p>Cancelar, terminar, confirmar, fechar.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Tempos</b><p>Mensagem &lt; container &lt; Spring &lt; Kubernetes.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Ainda assim</b><p>Consumidor idempotente para o que escapar.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-f4" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Num deploy, o pod de um consumidor recebe SIGTERM enquanto processa uma mensagem que leva quatro segundos. O que um consumidor bem configurado faz?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Interromper e devolver tudo gera exatamente a reentrega que o shutdown gracioso evita.">Interrompe a JVM na hora e envia nack com requeue para todas as mensagens que estiverem no canal.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Continuar recebendo mensagens novas só aumenta o trabalho perdido no SIGKILL.">Ignora o sinal e continua consumindo até a liveness probe falhar e o contêiner ser encerrado à força.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Parar de receber, terminar o que está em mãos e confirmar é o desligamento em ordem.">Para de receber novas, termina a atual, envia o ack e fecha a conexão.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Quais são as etapas do desligamento gracioso de um consumidor?</p>
+                <span class="tf-hint">Dica: parar, terminar, confirmar, fechar →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Cancelar a inscrição no broker (<code>basic.cancel</code>) para não receber nada novo; terminar o processamento em andamento; enviar os acks; fechar canais e conexão. Tudo dentro do período de tolerância do orquestrador.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-f4">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #f4</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Durante um deploy contínuo no Kubernetes, o pod de um consumidor RabbitMQ recebe o sinal SIGTERM. No exato momento, ele está processando uma mensagem que leva 4 segundos para finalizar.</p>
-                
-                <p class="te-instrucao">O que a biblioteca de mensageria bem configurada deve fazer?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Finalizações abruptas interrompem transações no meio do caminho e podem gerar inconsistências de dados na aplicação.">
-                    <span class="te-letter">A</span> Cancelar imediatamente os processos da JVM e forçar o envio de NACK com requeue=true para todas as mensagens alocadas no socket da conexão ativa.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ignorar SIGTERM resulta em terminação forçada por SIGKILL (137) ao estourar o grace period, cortando operações sem fechamento de conexões.">
-                    <span class="te-letter">B</span> Ignorar o sinal do Kubernetes e continuar consumindo novas mensagens até que o timeout de liveness probe encerre o contêiner forçadamente.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Esse é o protocolo completo de Graceful Shutdown: interrompe a ingestão de novas tarefas, conclui com êxito o trabalho já iniciado e libera conexões ordenadamente.">
-                    <span class="te-letter">C</span> Parar de consumir novas mensagens (cancelar subscrição), concluir o processamento da mensagem ativa, commitar banco, enviar ACK e fechar conexão.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Quais etapas compõem o desligamento gracioso (Graceful Shutdown) de um consumidor de mensageria?</p>
-                  <span class="tf-hint">Dica: Pense em parar de aceitar trabalho novo, terminar o que está fazendo e fechar as portas →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">1. <strong>Interrompe a entrada:</strong> cancela a inscrição no broker (<code>basicCancel</code>) para não receber nenhuma mensagem nova;<br>2. <strong>Conclui o trabalho em voo:</strong> aguarda o processamento e o commit das mensagens que já estavam em execução nas threads;<br>3. <strong>Confirma:</strong> envia os <code>basicAck</code> finais para o broker;<br>4. <strong>Encerra conexões:</strong> fecha ordenadamente Channels e Connections TCP.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="f4">marcar dominado</button>

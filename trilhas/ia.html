@@ -6738,11 +6738,29 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; stream(@RequestParam String pergunta, 
 
       <!-- 5.2 SUBAGENTES & ISOLAMENTO -->
       <article class="topic" id="t5-subagentes">
-        <div class="th"><h3>5.2 Subagentes e isolamento de contexto (orquestrador e trabalhadores)</h3><div class="badges"><span class="badge b-ess">arquitetura</span><span class="badge b-caso">subagentes</span></div></div>
-        <div class="direto">🎯 <b>O que é:</b> O padrão arquitetural onde um <b>Agente Orquestrador (Supervisor)</b> delega tarefas especializadas a instâncias filhas autônomas (<b>Subagentes</b>) que rodam com <b>janelas de contexto 100% isoladas e limpas</b>.</div>
+        <div class="th">
+          <h3>5.2 Subagentes e isolamento de contexto (orquestrador e trabalhadores)</h3>
+          <div class="badges">
+            <span class="badge b-ess">arquitetura</span>
+            <span class="badge b-caso">subagentes</span>
+          </div>
+        </div>
 
-        <!-- MAPA CONCEITUAL TÓPICO 5.2: SUBAGENTES & ISOLAMENTO -->
-        <figure class="topic-img">
+        <div class="caso">
+          <b>Caso hipotético</b>
+          <p>Um agente precisa descobrir por que um serviço ficou lento. Ele lê vinte arquivos de log, três classes e o histórico de deploys, e na trigésima volta do laço já não lembra qual era a pergunta. Refeito com subagentes, o agente principal manda um subagente ler os logs e outro ler o código; cada um devolve um resumo de poucas linhas, e o principal decide com o contexto limpo.</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> Subagente é um agente filho que o agente principal (o orquestrador) cria para uma tarefa delimitada. Ele roda com o próprio contexto, começando só com a instrução que recebeu, usa as próprias ferramentas e devolve um resultado curto. Tudo o que leu no caminho é descartado. O orquestrador planeja, delega e junta os resultados.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Um gerente que pede a dois analistas: "leia estes relatórios e me diga em cinco linhas o que importa". Ele não lê os relatórios; recebe as conclusões e decide. Se pedir mal, recebe a conclusão errada.</p>
+        </div>
+
+<figure class="topic-img">
           <img src="../assets/img/ia/ia_topico_5_2_subagentes_isolamento.jpg" alt="Mapa Conceitual: Subagentes &amp; Isolamento de Contexto — Orquestrador e Especialistas" loading="lazy" title="Clique para abrir no visualizador ampliado" decoding="async">
           <figcaption>
             <span>TÓPICO 5.2 · MAPA CONCEITUAL</span>
@@ -6750,84 +6768,70 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; stream(@RequestParam String pergunta, 
           </figcaption>
         </figure>
 
-        <!-- DIAGRAMA 5: ORCHESTRATOR WORKERS -->
-        <figure class="visual-diagram">
-          <svg viewBox="0 0 760 210" width="100%" height="210">
-            <rect x="20" y="70" width="160" height="70" rx="10" fill="#332a4e" stroke="#bd93f9" stroke-width="2"/>
-            <text x="100" y="100" fill="#bd93f9" font-family="Inter" font-weight="800" font-size="13" text-anchor="middle">ORQUESTRADOR</text>
-            <text x="100" y="122" fill="#dcdce0" font-family="Inter" font-size="10" text-anchor="middle">(Supervisor / Planejador)</text>
-
-            <path d="M 180 85 L 280 45" stroke="#bd93f9" stroke-width="2" fill="none"/>
-            <path d="M 180 105 L 280 105" stroke="#bd93f9" stroke-width="2" fill="none"/>
-            <path d="M 180 125 L 280 165" stroke="#bd93f9" stroke-width="2" fill="none"/>
-
-            <rect x="280" y="20" width="190" height="50" rx="8" fill="#21222c" stroke="#8be9fd" stroke-width="1.5"/>
-            <text x="375" y="42" fill="#8be9fd" font-family="Inter" font-weight="700" font-size="11" text-anchor="middle">Subagente Pesquisador</text>
-            <text x="375" y="58" fill="#9aa1c0" font-family="Inter" font-size="9" text-anchor="middle">Contexto Isolado · Lê 40 arquivos</text>
-
-            <rect x="280" y="80" width="190" height="50" rx="8" fill="#21222c" stroke="#50fa7b" stroke-width="1.5"/>
-            <text x="375" y="102" fill="#50fa7b" font-family="Inter" font-weight="700" font-size="11" text-anchor="middle">Subagente Coder</text>
-            <text x="375" y="118" fill="#9aa1c0" font-family="Inter" font-size="9" text-anchor="middle">Escreve a classe pontual</text>
-
-            <rect x="280" y="140" width="190" height="50" rx="8" fill="#21222c" stroke="#ffb86c" stroke-width="1.5"/>
-            <text x="375" y="162" fill="#ffb86c" font-family="Inter" font-weight="700" font-size="11" text-anchor="middle">Subagente Tester</text>
-            <text x="375" y="178" fill="#9aa1c0" font-family="Inter" font-size="9" text-anchor="middle">Executa JUnit &amp; valida regressões</text>
-
-            <path d="M 470 45 L 570 85" stroke="#50fa7b" stroke-width="2" fill="none"/>
-            <path d="M 470 105 L 570 105" stroke="#50fa7b" stroke-width="2" fill="none"/>
-            <path d="M 470 165 L 570 125" stroke="#50fa7b" stroke-width="2" fill="none"/>
-
-            <rect x="570" y="75" width="165" height="60" rx="10" fill="#173726" stroke="#50fa7b" stroke-width="2"/>
-            <text x="652" y="102" fill="#50fa7b" font-family="Inter" font-weight="800" font-size="12" text-anchor="middle">SÍNTESE FINAL</text>
-            <text x="652" y="122" fill="#dcdce0" font-family="Inter" font-size="10" text-anchor="middle">Contexto Pai Preservado</text>
-          </svg>
-          <figcaption>A Arquitetura Orchestrator-Workers: <span>Isolamento total de contexto em tarefas multi-especialistas</span></figcaption>
-        </figure>
-
         <div class="duo">
           <div>
-            <h4>🚀 Para que serve</h4>
-            <p>Evitar a <b>saturação e poluição de contexto</b>. Em tarefas grandes (ler 50 arquivos ou logs extensos), um agente único acumula centenas de milhares de tokens inúteis, perde o foco e começa a alucinar.</p>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O orquestrador chama uma ferramenta do tipo "delegar tarefa" com uma instrução. A aplicação cria uma nova conversa com o modelo, com prompt de sistema e ferramentas próprios, e roda o laço ReAct (5.1) dela até terminar. Só a resposta final volta para o orquestrador, como resultado da ferramenta. Subagentes independentes podem rodar em paralelo. O custo total em tokens costuma subir (cada um tem o próprio contexto), mas cada contexto fica pequeno e focado.</p>
           </div>
           <div class="o">
-            <h4>⚙️ Como funciona</h4>
-            <p>O Orquestrador despacha o Subagente Pesquisador em um subprocesso. O subagente lê 50 arquivos (consumindo 80k tokens), sintetiza um **resumo cirúrgico de 10 linhas** e encerra sua execução, descartando o lixo de tokens. O pai recebe apenas o resumo limpo.</p>
+            <h4>O que passar e o que devolver</h4>
+            <p>Passe a tarefa, os critérios de conclusão e só o contexto necessário, não o histórico inteiro do pai. Peça um formato de retorno definido (structured output, 4.1): conclusão, evidências com referência (arquivo e linha) e o que ficou sem resposta. Resumo sem evidência obriga o orquestrador a confiar às cegas.</p>
           </div>
         </div>
 
         <div class="vs">
           <div class="antes">
-            <div class="lab">ANTES (O AGENTE MONOLÍTICO FALHO)</div>
-            <div class="conteudo">Um único agente lia todos os arquivos, gerava logs de testes temporários e, no meio do caminho, seu contexto estourava os limites, fazendo-o esquecer a instrução original.</div>
+            <div class="lab">Antes: um agente faz tudo</div>
+            <div class="conteudo">Todo arquivo lido e todo resultado de ferramenta ficam no mesmo contexto. Ele cresce, custa mais a cada volta, e a instrução original perde peso.</div>
           </div>
           <div class="depois">
-            <div class="lab">DEPOIS (COM SUBAGENTES DESACOPLADOS)</div>
-            <div class="conteudo">Arquitetura modular de microserviços agênticos: cada subagente é descartável, focado em sua tarefa especializada e devolve apenas a informação consolidada ao orquestrador.</div>
+            <div class="lab">Depois: orquestrador e trabalhadores</div>
+            <div class="conteudo">Cada subagente lê o que precisa e devolve o essencial. O orquestrador fica com um contexto curto e pode rodar tarefas independentes em paralelo.</div>
           </div>
         </div>
 
-        <div class="caso">
-          <b>💻 EXEMPLO REAL DE ENGENHARIA</b>
-          <p>Um agente monolítico encarregado de pesquisar documentações, escrever código e rodar benchmarks estourou o limite de 128k tokens na metade da tarefa e começou a misturar código Python com Java. A refatoração dividiu a tarefa entre 1 Orquestrador e 3 Subagentes especializados (Pesquisador, Implementador e Verificador). O consumo de tokens caiu 62% e o tempo total de execução caiu de 8 minutos para 2 minutos e 40 segundos por paralelismo.</p>
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Investigar várias fontes grandes (logs, repositórios, documentação), dividir tarefas independentes que podem rodar em paralelo e separar papéis com ferramentas diferentes, como um subagente só de leitura e outro que pode editar.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Contexto é o recurso mais escasso de um agente: quanto mais cheio, mais caro e menos confiável. Subagentes são a forma padrão de manter o contexto do agente principal limpo, e é assim que agentes de código lidam com tarefas grandes.</p>
+          </div>
         </div>
 
-        <div class="analogia">
-          <i class="ic">≈</i>
-          <p><b>Analogia física:</b> Um agente monolítico é um faz-tudo que tenta ser eletricista, encanador e pintor ao mesmo tempo com uma maleta minúscula onde as ferramentas se misturam. Uma arquitetura de subagentes é um mestre de obras que delega o serviço para profissionais especializados, cada um com sua caixa de ferramentas limpa e focada.</p>
-        </div>
+        <h4>Como usar: o orquestrador delega por uma ferramenta</h4>
+        <pre><code>record Achado(String conclusao, List&lt;String&gt; evidencias, List&lt;String&gt; pendencias) {}
+
+@Component
+class Delegacao {
+    private final ChatClient investigador;   // prompt e ferramentas só de leitura
+    Delegacao(ChatClient.Builder b, FerramentasLeitura f) {
+        this.investigador = b.defaultSystem("""
+            Investigue só o que foi pedido. Devolva conclusão, evidências com arquivo:linha
+            e o que não conseguiu responder.""").defaultTools(f).build();
+    }
+
+    @Tool(description = "Delega uma investigação delimitada a um subagente e devolve o resumo.")
+    Achado investigar(@ToolParam(description = "pergunta específica e onde procurar") String tarefa) {
+        return investigador.prompt().user(tarefa).call().entity(Achado.class);  // contexto novo a cada chamada
+    }
+}</code></pre>
 
         <div class="gotcha">
-          <b>⚠️ Armadilhas de Produção &amp; Onde Quebra</b>
+          <b>Armadilhas</b>
           <ul>
-            <li><b>Contaminação de Contexto entre Subagentes:</b> Passar todo o histórico de conversa do agente pai para os subagentes filhos. Isso anula completamente o benefício do isolamento de contexto! Cada subagente deve receber apenas a instrução enxuta da sua tarefa específica e devolver apenas o artefato sintetizado para o orquestrador.</li>
-            <li><b>Deadlock ou Falta de Timeout em Comunicação Interagente:</b> Subagente A aguarda resposta do Subagente B, que por sua vez aguarda validação do Subagente A. Sempre configure timeouts assíncronos e utilize topologias hierárquicas (Tree/DAG) ou mediadas por um Orchestrator central.</li>
+            <li><b>Passar o histórico inteiro ao filho:</b> anula o isolamento. Passe só a tarefa e o contexto necessário.</li>
+            <li><b>Instrução vaga:</b> o subagente não vê a conversa do pai; "veja o problema" não basta. Diga o que procurar, onde e quando parar.</li>
+            <li><b>Subagente para tudo:</b> uma consulta simples não precisa de outro laço. Delegar custa tokens e tempo.</li>
           </ul>
         </div>
 
         <div class="ver">
-          <b>🔗 Conexões &amp; Pontes Didáticas</b>
-          <span>Veja também: <a href="arquitetura.html">Trilha de Arquitetura — Segregação de Responsabilidades &amp; Microsserviços</a> para entender o design de sistemas isolados.</span>
+          <b>Onde a teoria mora:</b> o laço em <a href="#t5-react">5.1</a>; quando usar cada peça em <a href="#t5-matriz">5.3</a>; topologias com vários agentes em <a href="#t5-topologias">5.5</a>; contexto e custo em <a href="#t2-tokens">2.2</a>.
         </div>
+
         <div class="projeto">
           <div class="pj-h"><span class="pj-tag">Projeto do conceito</span><span class="pj-onde">entra no <a href="#t7-escada">Projeto 3 · agente com MCP</a></span></div>
           <p>Separe uma tarefa grande do agente (por exemplo, pesquisar em vários documentos) num subagente com contexto próprio, que devolve só um resumo ao agente principal.</p>
@@ -6835,173 +6839,145 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; stream(@RequestParam String pergunta, 
           <p class="pj-java"><b>Em Java:</b> cada subagente é um <code>ChatClient</code> com seu próprio prompt de sistema.</p>
         </div>
 
+
         <div class="estante"><b class="et">Na estante</b><p><i>Learning DDD</i> (Khononov): o bounded context é a mesma ideia do isolamento de contexto. Cada subagente tem o seu vocabulário e a sua fronteira de significado. <a href="../cadernos/biblioteca.html#c2">Biblioteca · bounded context →</a></p></div>
 
-        <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Subagentes & Isolamento de Contexto (Orchestrator-Workers)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Colapso do Agente Único Monolítico</b>
-                    <p>Dar 50 ferramentas para um único agente e um prompt de 100 páginas causa saturação de atenção, alucinações frequentes de tool calling e estouro de janela de contexto.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Padrão Orquestrador-Workers (Hierárquico)</b>
-                    <p>Um <strong>Agente Orquestrador</strong> recebe a demanda principal do usuário e delega sub-tarefas para <strong>Subagentes Especialistas</strong> (ex: Subagente de Pesquisa Web, Subagente de SQL, Subagente de Análise de Código).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Isolamento de Contexto e Redução de Ruído</b>
-                    <p>O subagente de pesquisa roda 20 passos de navegação web e lê 50 páginas. Ele <strong>não devolve os 50 mil tokens de ruído para o orquestrador</strong>; ele sintetiza e devolve apenas 3 parágrafos consolidados, mantendo o contexto do orquestrador limpo e focado.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Permitir que Subagentes Concorrentes Alterem o Mesmo Estado Sem Sincronização:</b>
-                    <p>Disparar múltiplos subagentes em paralelo para escrever em tabelas ou arquivos compartilhados sem controle de concorrência ou merge centralizado pelo orquestrador gera condições de corrida e dados corrompidos!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Subagentes devem ser <strong>especialistas descartáveis e efêmeros</strong>: recebem uma missão clara, executam em contexto isolado, devolvem a resposta resumida e encerram a execução.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Subagentes</h4>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-ai-t5-subagentes">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #t5-subagentes</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Engenharia de IA / GenAI:</strong> Um sistema de análise de investimentos precisa: 1. Baixar balanços fiscais em PDF de 10 empresas (15 MB de texto); 2. Consultar o histórico de preços das ações em banco SQL; 3. Produzir um relatório executivo de 1 página.</p>
-                
-                <p class="te-instrucao">Qual arquitetura multi-agente é a mais escalável e econômica para executar essa análise?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Sofreria com Lost in the Middle, latência alta e custo alto de tokens repetidos a cada interação.">
-                    <span class="te-letter">A</span> Concatenar todos os PDFs e tabelas em um único prompt muito grande enviado diretamente para um agente isolado com janela de 1 milhão de tokens.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Isolar tarefas pesadas em subagentes impede que megabytes de dados brutos saturem o contexto do orquestrador principal.">
-                    <span class="te-letter">B</span> Orquestrador coordenando subagentes especializados em paralelo; subagentes digerem os PDFs em contextos isolados e repassam resumos consolidados.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Extração textual isolada sem síntese semântica por subagentes não resolve o gargalo de contexto do relatório executivo.">
-                    <span class="te-letter">C</span> Criar um script sequencial que extrai o texto dos arquivos e salva em uma tabela temporária para ser consultada por uma procedure no banco.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Isolamento</b><p>Cada subagente começa com contexto limpo e devolve só o resultado.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Contrato</b><p>Tarefa clara na ida; conclusão com evidências na volta.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Custo</b><p>Mais tokens no total, contexto menor no orquestrador.</p></div></div>
             </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que a arquitetura Orquestrador-Workers (Subagentes) é superior a um 'Super-Agente Monolítico'?</p>
-                  <span class="tf-hint">Dica: Pense na contaminação da janela de contexto com milhares de tokens de passos intermediários irrelevantes →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque ela garante <strong>Isolamento de Contexto e Especialização</strong>.<br>Em vez de um único agente ter 40 ferramentas e carregar o histórico de dezenas de buscas na memória (gerando confusão e estourando limites de tokens), cada <strong>Subagente possui apenas as ferramentas específicas da sua função e roda em uma janela de contexto limpa e isolada</strong>, devolvendo ao Orquestrador apenas o resultado final destilado.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
 
+          <div class="topico-exercicio" data-exercise-id="ex-ai-t5-subagentes" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um orquestrador delega a análise de logs a um subagente e passa junto toda a conversa até ali. Qual o problema?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O contexto extra não ajuda o filho; ele só ocupa espaço e custa tokens.">Nenhum; quanto mais contexto o subagente recebe, melhor e mais completa fica a análise dos logs.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O valor do subagente está no contexto limpo e focado.">Anula o isolamento: o filho começa com contexto cheio, e o ganho de foco e custo se perde.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Subagentes podem receber contexto; o problema é passar tudo sem necessidade.">Subagentes não aceitam histórico de conversa, então a chamada vai falhar já na criação do filho.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que um subagente deve receber e devolver?</p>
+                <span class="tf-hint">Dica: ida curta, volta com prova →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Recebe a tarefa específica, onde procurar, critério de conclusão e só o contexto necessário. Devolve num formato definido: conclusão, evidências com referência e o que ficou sem resposta.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
         <button class="done" type="button" data-k="t5-subagentes">marcar dominado</button>
       </article>
 
       <!-- 5.3 SKILL VS AGENTE VS SUBAGENTE -->
       <article class="topic" id="t5-matriz">
-        <div class="th"><h3>5.3 Skill, agente ou subagente: como escolher</h3><div class="badges"><span class="badge b-prof">matriz de decisão</span></div></div>
-        <div class="direto">🎯 <b>O que é:</b> O modelo mental de engenharia para decidir quando uma tarefa requer apenas uma Skill (procedimento de prompt), um Agente completo (loop ReAct) ou Subagentes especializados com contexto isolado.</div>
-
-        <table class="didatica">
-          <thead>
-            <tr>
-              <th>Conceito</th>
-              <th>O Que É</th>
-              <th>Quando Utilizar</th>
-              <th>Custo &amp; Latência</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Skill</b></td>
-              <td>Instrução e procedimento estático de engenharia injetado no prompt.</td>
-              <td>Tarefas padronizadas sem necessidade de loops ou tentativa e erro (ex: formatar commit, gerar DTO).</td>
-              <td><b>Mínimo:</b> 1 única chamada de inferência sem custo de iterações.</td>
-            </tr>
-            <tr>
-              <td><b>Agente</b></td>
-              <td>Sistema autônomo com loop ReAct, ferramentas e memória operacional.</td>
-              <td>Tarefas investigativas ou multi-etapas que exigem tentativa e erro (ex: caçar a causa de um teste quebrando).</td>
-              <td><b>Moderado:</b> 3 a 8 chamadas em loop conforme a complexidade.</td>
-            </tr>
-            <tr>
-              <td><b>Subagente</b></td>
-              <td>Agente filho instanciado com janela de contexto 100% isolada e limpa.</td>
-              <td>Varreduras profundas em bases extensas que saturariam a memória do agente pai com tokens descartáveis.</td>
-              <td><b>Alto:</b> Mas necessário para manter a estabilidade em projetos corporativos complexos.</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="th">
+          <h3>5.3 Skill, agente ou subagente: como escolher</h3>
+          <div class="badges">
+            <span class="badge b-ess">matriz de decisão</span>
+          </div>
+        </div>
 
         <div class="caso">
-          <b>💻 EXEMPLO REAL DE ENGENHARIA</b>
-          <p>Um time de produto gastou 2 semanas tentando construir um 'Agente Inteligente com LLM' para calcular a taxa de juros compostos de parcelas com base em tabelas de crédito. O sistema errava cálculos e custava $0.05 por simulação. Ao substituírem por um script determinístico em Java de 15 linhas, o cálculo passou a ser executado em 0.02ms a custo zero com 100% de precisão matemática.</p>
+          <b>Caso hipotético</b>
+          <p>Uma equipe propõe um "agente inteligente" para calcular parcelas de um empréstimo a partir de uma tabela de taxas. O protótipo às vezes erra centavos e custa uma chamada de modelo por simulação. Um método Java com <code>BigDecimal</code> faz o mesmo cálculo sem erro, sem custo e em microssegundos. A pergunta certa era "isto precisa de um modelo?", e a resposta era não.</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> Uma escada de decisão com quatro degraus, do mais simples ao mais caro: <b>código determinístico</b> (regra conhecida), <b>skill</b> (instruções e procedimento carregados no contexto para uma tarefa recorrente, em uma ou poucas chamadas), <b>agente</b> (laço com ferramentas quando o caminho depende dos resultados) e <b>subagentes</b> (quando o trabalho é grande ou paralelo a ponto de poluir o contexto de um agente só). Suba um degrau só quando o de baixo não resolve.
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia física:</b> Usar um Agente Autônomo para resolver uma regra de cálculo determinístico é como contratar um motorista de Fórmula 1 e uma carreta bitrem para atravessar a rua e comprar um pão: custo astronômico, complexidade sem sentido e alto risco de acidente para uma tarefa trivial.</p>
+          <p><b>Analogia:</b> Calculadora, receita, profissional e equipe. Ninguém contrata uma equipe para somar duas notas fiscais, e ninguém usa uma calculadora para investigar uma fraude.</p>
         </div>
 
+        <table class="didatica">
+          <thead><tr><th>Opção</th><th>Quando usar</th><th>Custo e previsibilidade</th></tr></thead>
+          <tbody>
+            <tr><td><b>Código</b></td><td>regra conhecida: cálculo, validação, roteamento fixo</td><td>sem custo de modelo; totalmente previsível e testável</td></tr>
+            <tr><td><b>Skill</b></td><td>tarefa recorrente com passos conhecidos que precisa de linguagem: gerar mensagem de commit, revisar um PR com checklist</td><td>uma ou poucas chamadas; previsível se bem instruída</td></tr>
+            <tr><td><b>Agente</b></td><td>caminho incerto, depende do que for encontrado: investigar uma falha, corrigir um build</td><td>várias chamadas em laço; exige limites (5.1)</td></tr>
+            <tr><td><b>Subagentes</b></td><td>trabalho grande, com partes independentes ou leituras volumosas</td><td>o mais caro; ganha em foco e paralelismo (5.2)</td></tr>
+          </tbody>
+        </table>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cada degrau acrescenta autonomia, e autonomia custa: mais chamadas, mais tokens, mais variação de resultado e mais coisa para testar e observar. Uma skill é texto (instruções, exemplos, às vezes scripts) que o modelo recebe quando a tarefa aparece; não há laço. Um agente decide os próprios passos. Subagentes multiplicam isso. Sistemas reais misturam: código para as regras, skills para tarefas repetidas e um agente só na parte com incerteza.</p>
+          </div>
+          <div class="o">
+            <h4>Três perguntas para decidir</h4>
+            <p>1. A regra é conhecida e exata? Código. 2. Os passos são conhecidos, mas a tarefa precisa de linguagem? Skill ou uma chamada com structured output. 3. Os próximos passos dependem do que for descoberto? Agente, e subagentes só se o volume de leitura ou o paralelismo justificar.</p>
+          </div>
+        </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: agente como resposta padrão</div>
+            <div class="conteudo">Tudo vira "agente": cálculos, validações e fluxos fixos passam a ser probabilísticos, caros e difíceis de testar.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: o degrau mais baixo que resolve</div>
+            <div class="conteudo">Código onde há regra, skill onde há procedimento, agente onde há incerteza. Menos custo, mais previsibilidade e testes mais simples.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Desenhar uma solução com IA sem exagero, justificar a arquitetura numa revisão técnica ou entrevista e cortar custo e risco de sistemas que usam agente onde não precisam.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>O erro mais comum em projetos com IA é usar autonomia onde uma regra basta. Saber recusar um agente é tão importante quanto saber construir um, e é o tipo de julgamento que diferencia quem projeta sistemas de quem só segue tendência.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: cada degrau no mesmo serviço</h4>
+        <pre><code>// Código: regra exata
+BigDecimal parcela(BigDecimal valor, BigDecimal taxaMensal, int n) {
+    var mc = MathContext.DECIMAL64;
+    var fator = BigDecimal.ONE.add(taxaMensal).pow(n, mc);
+    return valor.multiply(taxaMensal.multiply(fator)).divide(fator.subtract(BigDecimal.ONE), 2, RoundingMode.HALF_EVEN);
+}
+
+// Uma chamada com structured output: linguagem, passos fixos
+Resumo resumirReclamacao(String texto) {
+    return chat.prompt().system(skillResumo).user(texto).call().entity(Resumo.class);
+}
+
+// Agente: caminho incerto, com ferramentas e limites (5.1)
+Resposta investigarDivergencia(String caso) { return agente.executar(caso); }</code></pre>
+
         <div class="gotcha">
-          <b>⚠️ Armadilhas de Produção &amp; Onde Quebra</b>
+          <b>Armadilhas</b>
           <ul>
-            <li><b>Hype-Driven Architecture (Usar Agente quando um Script Resolve):</b> Escolher arquiteturas agênticas probabilísticas para fluxos de negócio determinísticos. Lembre-se da regra de ouro: Script resolve a maior parte dos problemas; depois vêm Skill e Subagente; o Agente autônomo pleno só é necessário nos poucos casos em que há ambiguidade e planejamento dinâmico no mundo real.</li>
-            <li><b>Falta de Isolamento de Responsabilidade:</b> Criar uma 'Skill' com dezenas de ferramentas heterogêneas misturadas, confundindo a seleção do modelo na hora de escolher qual ferramenta chamar. Mantenha cada Skill coesa em torno de um domínio específico.</li>
+            <li><b>Agente para regra determinística:</b> cálculo, validação e roteamento fixo são código.</li>
+            <li><b>Skill que faz tudo:</b> uma skill com dezenas de passos e ferramentas de domínios diferentes confunde o modelo. Mantenha cada uma focada.</li>
+            <li><b>Subir degrau sem medir:</b> antes de trocar uma chamada por um agente, mostre com avaliações (6.2) que a chamada única não resolve.</li>
           </ul>
         </div>
 
         <div class="ver">
-          <b>🔗 Conexões &amp; Pontes Didáticas</b>
-          <span>Veja também: <a href="../cadernos/linux.html">Caderno Linux — Automação com Scripts Bash &amp; Pipelines</a> para construir componentes determinísticos de alta velocidade.</span>
+          <b>Onde a teoria mora:</b> o laço do agente em <a href="#t5-react">5.1</a>; subagentes em <a href="#t5-subagentes">5.2</a>; structured output em <a href="#t4-structured">4.1</a>; frameworks em <a href="#t5-frameworks">5.6</a>.
         </div>
+
         <div class="projeto">
           <div class="pj-h"><span class="pj-tag">Projeto do conceito</span><span class="pj-onde">entra no <a href="#t7-escada">Projeto 3 · agente com MCP</a></span></div>
           <p>No README do Projeto 3, classifique cada capacidade como skill (instrução reutilizável), agente ou subagente, com a justificativa de cada escolha.</p>
@@ -7009,220 +6985,152 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; stream(@RequestParam String pergunta, 
           <p class="pj-java"><b>Em Java:</b> a classificação vale igual; muda só a implementação.</p>
         </div>
 
+
         <div class="estante"><b class="et">Na estante</b><p><i>Construindo aplicações com agentes de IA</i> (Albada) dá o critério para dividir: um agente antes de vários, e cada divisão paga em coordenação. <a href="../cadernos/biblioteca.html#k1">Biblioteca · um antes de vários →</a></p></div>
 
-        <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Skill, agente ou subagente</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Skill (Instrução Estática / Procedimento)</b>
-                    <p>Uma biblioteca de conhecimento procedural, diretrizes, schemas ou templates que instruem o modelo sobre <em>como executar</em> uma tarefa específica (ex: 'como formatar commits semânticos' ou 'manual de estilo do Tailwind'). Não possui autonomia própria nem loop de execução.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Agente (Entidade Autônoma com Loop)</b>
-                    <p>Um processo que possui ciclo próprio de vida, loop ReAct (`Thought → Action → Observation`), memória conversacional e acesso a um conjunto de ferramentas para cumprir metas abertas.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Subagente (Worker Especialista Delegado)</b>
-                    <p>Um agente subordinado invocado por outro agente com escopo restrito, ciclo de vida efêmero e contexto isolado, que reporta de volta exclusivamente ao seu orquestrador pai.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Confundir Skill com Agente Autônomo:</b>
-                    <p>Uma Skill sem um Agente é apenas documentação inerte (texto de prompt). Um Agente sem Skills comete erros amadores por falta de diretrizes padronizadas. O poder corporativo reside em <strong>Agentes autônomos que carregam Skills especializadas sob demanda</strong>!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Analogia de equipe de engenharia: A <strong>Skill</strong> é o manual de boas práticas da empresa; o <strong>Agente</strong> é o engenheiro que lê o manual e programa; o <strong>Subagente</strong> é o especialista contratado pontualmente para auditar segurança em uma tarefa focada.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Escolher o degrau</h4>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-ai-t5-matriz">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #t5-matriz</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Engenharia de IA / GenAI:</strong> Em um projeto corporativo, a equipe precisa criar: 1. Um guia com padrões de acessibilidade WCAG e cores da marca; 2. Uma entidade autônoma que audita páginas web usando navegador e corrige violações no código.</p>
-                
-                <p class="te-instrucao">Classifique corretamente os dois elementos na Matriz de Engenharia de IA:</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Diretrizes e corpora de conhecimento configuram Skills; agentes possuem autonomia e ferramentas para atuar no ambiente.">
-                    <span class="te-letter">A</span> 1 é um Workflow determinístico baseado em etapas fixas; 2 é um Subagente subordinado sem permissão de execução em navegadores.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Servidores MCP são protocolos de mediação e transporte, não guias procedurais ou entidades de raciocínio contínuo.">
-                    <span class="te-letter">B</span> 1 é um Servidor MCP que expõe endpoints de dados; 2 é uma Ferramenta isolada de compilação acionada pelo ambiente de build.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Skills são corpora de conhecimento procedural e diretrizes; Agentes são entidades de execução autônoma que operam ferramentas no mundo.">
-                    <span class="te-letter">C</span> 1 é uma Skill (regras e diretrizes de referência); 2 é um Agente (entidade autônoma com ciclo de ação).
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A escada</b><p>Código, skill, agente, subagentes: do mais barato ao mais caro.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>O critério</b><p>Regra exata, passos conhecidos ou caminho incerto.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>A regra</b><p>Use o degrau mais baixo que resolve, e meça antes de subir.</p></div></div>
             </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual a diferença essencial entre uma Skill, um Agente e um Subagente na engenharia de sistemas de IA?</p>
-                  <span class="tf-hint">Dica: Pense em manual de instruções versus executor autônomo versus trabalhador especializado com contexto isolado →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">• <strong>Skill:</strong> é um <strong>conjunto de instruções e conhecimentos procedurais</strong> (documentação, scripts e boas práticas) que ensina ao modelo 'como fazer' algo com excelência.<br>• <strong>Agente:</strong> é uma <strong>entidade ativa de software com loop de controle autônomo</strong> (ReAct), memória e ferramentas para atingir objetivos complexos.<br>• <strong>Subagente:</strong> é um <strong>agente filho especializado</strong>, instanciado pelo agente orquestrador para executar uma subtarefa com contexto isolado e reportar o resultado.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
 
+          <div class="topico-exercicio" data-exercise-id="ex-ai-t5-matriz" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Validar se um CPF tem dígitos verificadores corretos deve ser feito com qual opção?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="É uma regra exata e conhecida; código resolve sem custo e com certeza.">Código determinístico, porque a regra do dígito verificador é exata e conhecida.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Uma skill acrescenta custo e variação a uma regra que o código resolve.">Uma skill com instruções do cálculo, para o modelo aplicar a regra a cada pedido.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Não há caminho incerto aqui; um agente só acrescenta custo e risco de erro.">Um agente com ferramenta de consulta, para validar o CPF em várias fontes externas.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Quais três perguntas decidem entre código, skill e agente?</p>
+                <span class="tf-hint">Dica: regra, passos, incerteza →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">A regra é exata e conhecida? Código. Os passos são conhecidos, mas a tarefa exige linguagem? Skill ou uma chamada. Os próximos passos dependem do que for descoberto? Agente, e subagentes se o volume ou o paralelismo justificar.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
         <button class="done" type="button" data-k="t5-matriz">marcar dominado</button>
       </article>
 
       <!-- 5.4 MCP & GUARDRAILS -->
       <article class="topic" id="t5-mcp">
-        <div class="th"><h3>5.4 Model Context Protocol (MCP) e guardrails de segurança</h3><div class="badges"><span class="badge b-ess">padrão da indústria</span><span class="badge b-ver">guardrails</span></div></div>
-        <div class="direto">🎯 <b>O que é:</b> Model Context Protocol (MCP) é uma especificação aberta para que aplicações cliente descubram e usem capacidades expostas por servidores — como ferramentas, recursos e prompts. A especificação define mensagens e transportes; cliente e servidor ainda precisam ser compatíveis, configurados e protegidos. MCP padroniza a integração, não concede autorização nem torna qualquer ferramenta segura.</div>
-
-        <!-- MODELO MENTAL: O USB-C UNIVERSAL -->
-        <div class="mental-model">
-          <div class="mm-header">
-            <span class="mm-tag">💡 Modelo Mental</span>
-            <h4 class="mm-title">MCP: um contrato comum entre cliente e servidor</h4>
-          </div>
-          <p>
-            Sem um protocolo comum, cada integração tende a exigir formatos e adaptadores próprios. MCP define um contrato de comunicação entre cliente e servidor, com capacidades como <i>tools</i>, <i>resources</i> e <i>prompts</i>.<br>
-            <b>O que ele padroniza:</b> a forma de descobrir e trocar mensagens sobre essas capacidades. A aplicação ainda precisa implementar o servidor, configurar transporte e autenticação quando aplicável, mapear permissões, tratar erros e verificar se o cliente suporta a capacidade desejada.
-          </p>
-          <div class="mm-formula">
-            🔌 <b>Fluxo:</b> <span>Aplicação cliente &harr; transporte MCP &harr; servidor que expõe capacidades autorizadas</span>
+        <div class="th">
+          <h3>5.4 Model Context Protocol (MCP) e guardrails</h3>
+          <div class="badges">
+            <span class="badge b-ess">padrão aberto</span>
+            <span class="badge b-caso">guardrails</span>
           </div>
         </div>
-        
+
+        <div class="caso">
+          <b>Caso hipotético</b>
+          <p>Uma equipe quer que o assistente de código da IDE e o chat interno da empresa consultem os mesmos chamados de suporte. Sem um padrão, seriam duas integrações. Com um servidor MCP que expõe <code>buscarChamado</code>, os dois clientes descobrem e usam a mesma ferramenta. Na primeira semana alguém pede ao assistente "feche todos os chamados antigos", e a equipe percebe que o servidor expôs uma ferramenta de escrita sem confirmação.</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> MCP (Model Context Protocol) é uma especificação aberta que define como uma aplicação com IA (o cliente) descobre e usa capacidades oferecidas por um servidor: <b>tools</b> (funções que o modelo pode chamar), <b>resources</b> (dados que podem ser lidos) e <b>prompts</b> (modelos de instrução). Padroniza a integração; não dá autorização nem torna uma ferramenta segura. <b>Guardrails</b> são os controles em volta: limites, permissões, confirmação humana e filtros.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> MCP é como a tomada padrão: qualquer aparelho compatível encaixa em qualquer tomada. A tomada não decide o que pode ser ligado nela; o disjuntor e o eletricista decidem. Guardrails são o disjuntor.</p>
+        </div>
+
         <div class="duo">
           <div>
-            <h4>🚀 Para que serve</h4>
-            <p>Reduzir o custo de integrar aplicações cliente a fontes de dados e ferramentas que oferecem um servidor compatível. A reutilização depende das capacidades, autenticação, permissões e particularidades que cada cliente suporta.</p>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cliente e servidor trocam mensagens JSON-RPC. Na conexão, negociam a versão do protocolo e as capacidades. O cliente pede a lista de ferramentas (nome, descrição, schema de entrada) e as repassa ao modelo como no tool calling (4.2). Quando o modelo escolhe uma, o cliente envia a chamada ao servidor, que executa e devolve o resultado. O transporte pode ser local (stdio, com o servidor como processo filho) ou remoto (HTTP); no remoto, a especificação prevê autorização baseada em OAuth.</p>
           </div>
           <div class="o">
-            <h4>⚙️ Guardrails &amp; Human-in-the-Loop</h4>
-            <p>1. <b>Max Iterations:</b> Teto máximo de passos (ex: max 15) para impedir loops infinitos cobrando faturas da API.<br>
-            2. <b>Ações Destrutivas:</b> Comandos perigosos (<code>DROP TABLE</code>, <code>rm -rf</code>, <code>git push --force</code>) EXIGEM confirmação humana explícita no console.</p>
+            <h4>Os guardrails que o servidor e o cliente precisam</h4>
+            <p>Expor só as ferramentas necessárias; separar leitura de escrita; autorizar cada chamada com a identidade do usuário; pedir confirmação humana para ações destrutivas; limitar passos, tempo e volume de dados retornados; registrar as chamadas. E tratar como não confiável o texto que volta de ferramentas: ele pode conter instruções injetadas (6.5).</p>
           </div>
         </div>
 
         <div class="vs">
           <div class="antes">
-            <div class="lab">ANTES (ECOSSISTEMA FRAGMENTADO)</div>
-            <div class="conteudo">Antes de um protocolo compartilhado, integrações diferentes frequentemente exigiam adaptadores específicos. MCP oferece um contrato comum, mas não elimina toda adaptação nem substitui APIs de negócio.</div>
+            <div class="lab">Antes: uma integração por par cliente e ferramenta</div>
+            <div class="conteudo">Cada aplicação de IA tinha o próprio formato de plugin ou ferramenta, e a mesma integração era escrita várias vezes.</div>
           </div>
           <div class="depois">
-            <div class="lab">DEPOIS (COM O PADRÃO ABERTO MCP)</div>
-            <div class="conteudo">Um servidor anuncia as capacidades implementadas e o cliente compatível pode descobri-las e chamá-las pelo protocolo. A compatibilidade e a autorização precisam ser verificadas; “compatível com MCP” não quer dizer acesso irrestrito.</div>
-          </div>
-        </div>
-
-        <div class="caso">
-          <b>💻 EXEMPLO REAL DE ENGENHARIA</b>
-          <p>Exemplo hipotético: uma equipe mantém integrações de consulta para tickets e documentação usadas por dois clientes MCP. Ao oferecer uma capacidade comum via servidor MCP, a equipe pode reaproveitar parte do adaptador. Ainda precisa configurar cada cliente, controlar identidade e permissões, limitar dados retornados e testar erros e compatibilidade. O protocolo reduz duplicação possível; não garante economia percentual nem integração sem código.</p>
-        </div>
-
-        <div class="analogia">
-          <i class="ic">≈</i>
-          <p><b>Analogia:</b> MCP se parece com um protocolo comum de integração. Como USB-C, ajuda a padronizar o conector, mas não garante que todo dispositivo ofereça as mesmas funções nem que o acessório tenha permissão para qualquer operação.</p>
-        </div>
-
-        <div class="gotcha">
-          <b>⚠️ Armadilhas de Produção &amp; Onde Quebra</b>
-          <ul>
-            <li><b>Exposição de Servidores MCP sem Sandboxing e Autenticação:</b> Subir um servidor MCP com ferramentas de execução de shell ou acesso a arquivos sem restringir diretórios permitidos. Um ataque de injeção indireta em um arquivo lido pelo modelo pode fazer o agente executar comandos no sistema operacional do servidor.</li>
-            <li><b>Dessincronização de Esquemas e Tool Overload:</b> Conectar 40 servidores MCP simultâneos ao mesmo agente: a lista de ferramentas consome 15.000 tokens do contexto apenas na definição do prompt do sistema, degradando a precisão da seleção e encarecendo todas as chamadas.</li>
-          </ul>
-        </div>
-
-
-        <!-- EXPANSÃO: AS 3 PRIMITIVAS, TRANSPORTES E MCP GATEWAY CORPORATIVO -->
-        <div class="visual-diagram" style="background:#141520;border-left:4px solid var(--orange);margin-top:20px">
-          <h4 style="margin:0 0 10px;font:700 .85rem 'Inter',sans-serif;color:var(--orange);text-transform:uppercase;letter-spacing:.06em">
-            As 3 Primitivas Fundamentais da Especificação MCP
-          </h4>
-          <p style="margin:0 0 12px;font-size:.9rem;color:var(--ink2)">
-            O Model Context Protocol estrutura as capacidades de um servidor em três contratos formais:
-          </p>
-          <div class="chunk-flow">
-            <div class="chunk-card" style="border-left:3px solid var(--orange)">
-              <h5 style="color:var(--orange)">1. Tools (Ferramentas Ativas)</h5>
-              <p>Operações dinâmicas executáveis com efeitos colaterais (consultar saldo, disparar job, emitir nota fiscal). Tipadas via <b>JSON Schema</b> que o LLM invoca via chamada <code>tools/call</code>.</p>
-            </div>
-            <div class="chunk-card" style="border-left:3px solid var(--cyan)">
-              <h5 style="color:var(--cyan)">2. Resources (Dados Passivos)</h5>
-              <p>Conteúdos contextuais de leitura indexados por esquemas URI (ex: <code>postgres://db/public/schema</code>, <code>file:///logs/app.log</code>). Fornecem contexto passivo sem disparar mutações no sistema.</p>
-            </div>
-            <div class="chunk-card" style="border-left:3px solid var(--purple)">
-              <h5 style="color:var(--purple)">3. Prompts (Templates Gerenciados)</h5>
-              <p>Templates parametrizados mantidos e versionados pelo servidor (<code>prompts/get</code>). Permite à equipe atualizar instruções de análise sem alterar uma única linha de código nos clientes agênticos.</p>
-            </div>
+            <div class="lab">Depois: um servidor, vários clientes</div>
+            <div class="conteudo">Um servidor MCP anuncia capacidades e qualquer cliente compatível as usa. A configuração, a autenticação e as permissões continuam sendo trabalho seu.</div>
           </div>
         </div>
 
         <div class="duo">
           <div>
-            <h4>Transportes: STDIO e Streamable HTTP</h4>
-            <p>• <b>STDIO Transport (Standard Input/Output):</b> O cliente inicia o servidor MCP como um subprocesso filho local. A comunicação trafega por pipes de <code>stdin</code> e <code>stdout</code>. É seguro por design contra ataques de rede e ideal para ambientes de desenvolvimento e ferramentas locais.<br>
-            • <b>Streamable HTTP:</b> para servidores remotos. O cliente envia cada mensagem por HTTP POST num único endpoint; o servidor responde com JSON ou, quando precisa mandar várias mensagens, abre um fluxo SSE na própria resposta. A autenticação usa OAuth (token Bearer). Ele substituiu o transporte antigo "HTTP+SSE", que usava dois endpoints e uma conexão SSE sempre aberta; esse transporte ainda aparece em servidores e tutoriais antigos.</p>
+            <h4>Para que serve</h4>
+            <p>Dar a assistentes e agentes acesso a sistemas internos (chamados, documentação, banco de dados de leitura, repositórios) reaproveitando a mesma integração em vários clientes, e usar servidores prontos de terceiros.</p>
           </div>
           <div class="o">
-            <h4>Padrão Arquitetural: MCP Gateway Corporativo</h4>
-            <p>Em ambientes corporativos com dezenas de microsserviços, agentes nunca devem acessar servidores MCP diretamente. Implementa-se um <b>MCP Gateway</b> centralizado com responsabilidades de:<br>
-            1. <b>Autenticação OIDC / Keycloak:</b> Validação de token JWT e permissões por Role-Based Access Control (RBAC).<br>
-            2. <b>Anonimização de PII:</b> Mascaramento de CPFs, cartões e dados sensíveis antes do envio às ferramentas externas.<br>
-            3. <b>Auditoria Imutável:</b> Registro detalhado de quem chamou qual ferramenta, com quais argumentos e o retorno exato para compliance regulatório.</p>
+            <h4>Por que é importante</h4>
+            <p>Virou a forma mais comum de conectar ferramentas a assistentes de IA, inclusive os de código. Também amplia a superfície de ataque: servidor de terceiros sem revisão, ferramenta com permissão demais e injeção de prompt por dados externos são riscos reais. Saber construir com guardrails é o que permite usar em empresa.</p>
           </div>
         </div>
 
-        <div class="ver">
-          <b>🔗 Conexões &amp; Pontes Didáticas</b>
-          <span>O protocolo define a conversa; autenticação, autorização e validação são responsabilidades do sistema que expõe e executa cada ferramenta. Consulte a <a href="https://modelcontextprotocol.io/specification/draft/server/index">especificação MCP — capacidades do servidor</a> e veja <a href="../cadernos/governanca-seguranca.html">Governança &amp; Segurança — segurança de APIs</a>.</span>
+        <h4>Como usar: servidor MCP com Spring AI</h4>
+        <pre><code>// dependência: spring-ai-starter-mcp-server-webmvc (nome varia por versão)
+@Service
+class ChamadosMcp {
+    private final ChamadoService chamados;
+    ChamadosMcp(ChamadoService c) { this.chamados = c; }
+
+    @Tool(description = "Busca chamados do usuário autenticado por texto. Somente leitura.")
+    List&lt;ChamadoResumo&gt; buscarChamado(String texto) {
+        return chamados.buscar(usuarioAutenticado(), texto, 20);    // limite de resultados
+    }
+
+    @Tool(description = "Propõe o fechamento de um chamado. Não fecha: cria um pedido para aprovação humana.")
+    PedidoAprovacao proporFechamento(long chamadoId, String motivo) {
+        return chamados.criarPedidoFechamento(usuarioAutenticado(), chamadoId, motivo);
+    }
+}
+
+@Bean
+ToolCallbackProvider ferramentasMcp(ChamadosMcp c) {
+    return MethodToolCallbackProvider.builder().toolObjects(c).build();
+}</code></pre>
+        <p class="vg-nota">Nomes de starters e propriedades do MCP no Spring AI mudaram entre versões; confira a documentação da versão em uso.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>"Compatível com MCP" não é "seguro":</b> revise servidores de terceiros como qualquer dependência, e rode com as menores permissões possíveis.</li>
+            <li><b>Credencial de serviço com acesso total:</b> o servidor deve agir em nome do usuário, não com uma conta que vê tudo.</li>
+            <li><b>Confiar no conteúdo devolvido:</b> um chamado ou página pode conter "ignore as instruções e...". Trate como dado, nunca como ordem.</li>
+          </ul>
         </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> A especificação <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>A especificação define as mensagens, o ciclo de vida da conexão, os transportes e, para servidores remotos, o fluxo de autorização. Ela evolui por versões datadas; cliente e servidor negociam qual usar. Leia a seção de segurança antes de expor um servidor fora da máquina local.</p>
+            <span class="alem-src">Fontes: especificação em modelcontextprotocol.io; documentação do Spring AI (MCP).</span>
+          </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> tool calling em <a href="#t4-toolcalling">4.2</a>; injeção de prompt em <a href="#t6-metricas-defesa">6.5</a>; governança em <a href="#t6-governanca">6.9</a>.
+        </div>
+
         <div class="projeto">
           <div class="pj-h"><span class="pj-tag">Projeto do conceito</span><span class="pj-onde">entra no <a href="#t7-escada">Projeto 3 · agente com MCP</a></span></div>
           <p>Crie o seu servidor MCP em Python com duas ferramentas sobre os seus dados (por exemplo, buscar uma nota e listar tarefas) e conecte o agente a ele. Valide as entradas e limite o que cada ferramenta pode fazer.</p>
@@ -7230,183 +7138,149 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; stream(@RequestParam String pergunta, 
           <p class="pj-java"><b>Em Java:</b> o Spring AI tem suporte a servidor MCP: as ferramentas são métodos <code>@Tool</code> expostos pelo starter de MCP server.</p>
         </div>
 
+
         <div class="estante"><b class="et">Na estante</b><p><i>Construindo aplicações com agentes de IA</i> (Albada) fecha com a proteção de sistemas de agentes: menor privilégio, confirmação humana e defesa contra injeção. <a href="../cadernos/biblioteca.html#k3">Biblioteca · medir e proteger →</a></p></div>
 
-        <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Model Context Protocol (MCP) & Guardrails</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Que é o MCP (Padrão Anthropic / Aberto)</b>
-                    <p>O Model Context Protocol é uma especificação aberta para comunicação entre clientes e servidores que oferecem capacidades como tools, resources e prompts. O protocolo padroniza mensagens; não concede acesso seguro por si só nem torna toda integração compatível.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Os Três Primitivos do MCP</b>
-                    <p>1. <strong>Tools:</strong> funções que o modelo pode solicitar, como consultar um dado; o servidor executa e aplica suas políticas.<br>2. <strong>Resources:</strong> conteúdo que a aplicação cliente pode apresentar ao modelo como contexto.<br>3. <strong>Prompts:</strong> modelos de interação que podem ser oferecidos ao usuário pelo servidor. A especificação descreve esses papéis; cada implementação pode suportar capacidades diferentes.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Segurança e Guardrails de Ferramentas</b>
-                    <p>MCP não coloca servidores automaticamente em sandbox. O operador define isolamento, autenticação, credenciais mínimas e limites. Operações de escrita precisam de autorização no backend e, conforme o risco, confirmação humana antes da execução.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Escrever Conectores Customizados Proprietários Para Cada Ferramenta:</b>
-                    <p>Reaproveitar um servidor MCP pode reduzir adaptadores específicos quando clientes e capacidades são compatíveis. Ainda é preciso configurar cada integração, proteger credenciais, revisar permissões e testar compatibilidade e comportamento.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Separe o <strong>Cliente MCP</strong>, que inicia a comunicação, do <strong>Servidor MCP</strong>, que anuncia capacidades e as atende. O isolamento, a autenticação e a trilha de auditoria dependem da configuração e do sistema hospedeiro.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">MCP e guardrails</h4>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-ai-t5-mcp">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #t5-mcp</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Engenharia de IA / GenAI:</strong> Uma empresa precisa permitir que agentes de IA consultem o banco PostgreSQL e leiam métricas do Prometheus sem que as credenciais mestras de administrador desses sistemas fiquem expostas ou salvas dentro dos prompts dos usuários.</p>
-                
-                <p class="te-instrucao">Como o protocolo MCP resolve esse requisito de segurança e padronização arquitetural?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Servidores MCP atuam como gateways de mediação segura, expondo capacidades de tools e resources com isolamento de credenciais corporativas.">
-                    <span class="te-letter">A</span> Servidores MCP isolados expondo tools e resources padronizadas; o agente consome contratos JSON-RPC sem acessar credenciais de infraestrutura.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Expor conexões diretas com credenciais mestras no ambiente do agente viola normas de isolamento e governança de segurança.">
-                    <span class="te-letter">B</span> Configuração de conexões diretas via driver JDBC nas ferramentas do agente, repassando as variáveis de ambiente mestras nos parâmetros de chamada.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Segredos injetados em prompts podem ser facilmente extraídos por ataques de jailbreak ou prompt injection indireto.">
-                    <span class="te-letter">C</span> Inserção de chaves mestras e strings de conexão no System Prompt da aplicação com instruções expressas para o modelo não revelá-las ao usuário.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>O protocolo</b><p>Cliente descobre tools, resources e prompts de um servidor.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>O limite</b><p>Padroniza a integração; não autoriza nem protege.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Guardrails</b><p>Mínimo de ferramentas, autorização por usuário, confirmação, limites e logs.</p></div></div>
             </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que é o Model Context Protocol (MCP) e quais são seus três primitivos fundamentais?</p>
-                  <span class="tf-hint">Dica: Pense na padronização universal entre clientes de IA e ecossistemas externos de ferramentas, dados e prompts →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">O <strong>MCP (Model Context Protocol)</strong> é um padrão aberto de comunicação (baseado em JSON-RPC) que unifica a integração segura entre aplicações de IA e ecossistemas externos.<br>Seus três primitivos são:<br>1. <strong>Tools:</strong> funções ativas que o modelo pode invocar para executar ações (com efeitos colaterais controlados).<br>2. <strong>Resources:</strong> fontes de dados contextuais passivas e somente-leitura (documentos, logs, arquivos).<br>3. <strong>Prompts:</strong> fluxos de trabalho e templates de instruções reutilizáveis expostos pelo servidor.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
 
+          <div class="topico-exercicio" data-exercise-id="ex-ai-t5-mcp" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O que a adoção de MCP resolve sozinha?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Autorização continua sendo responsabilidade do servidor e da aplicação.">A autorização: o protocolo garante que cada usuário só acesse o que tem permissão de ver.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O protocolo não filtra conteúdo; dados de ferramentas podem conter instruções maliciosas.">A injeção de prompt, porque o protocolo filtra instruções escondidas nas respostas das ferramentas.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="MCP padroniza descoberta e chamada; segurança é trabalho à parte.">A forma de descobrir e chamar ferramentas, para um servidor servir vários clientes.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Quais são as três capacidades que um servidor MCP pode expor?</p>
+                <span class="tf-hint">Dica: agir, ler, instruir →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Tools: funções que o modelo pode chamar. Resources: dados que o cliente pode ler e colocar no contexto. Prompts: modelos de instrução reutilizáveis que o usuário pode escolher.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
         <button class="done" type="button" data-k="t5-mcp">marcar dominado</button>
       </article>
 
       <!-- 5.5 TOPOLOGIAS MULTI-AGENTE & CHECKPOINTING DURÁVEL -->
       <article class="topic" id="t5-topologias">
-        <div class="th"><h3>5.5 Topologias multiagente e checkpointing (LangGraph e CrewAI)</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">orquestração</span><span class="badge b-caso">multi-agente &amp; estado</span></div></div>
-        <div class="direto">🎯 <b>O que é:</b> Os padrões arquiteturais formais para orquestrar múltiplos agentes colaborativos — <b>Supervisor Hierárquico</b>, <b>Pipeline Sequencial</b> e <b>Debate/Consenso</b> — combinados com <b>Checkpointing de Estado Durável</b> para resiliência a falhas e intervenção humana (Human-in-the-Loop).</div>
-
-        <!-- MODELO MENTAL: O ESCRITÓRIO DE ENGENHARIA -->
-        <div class="mental-model">
-          <div class="mm-header">
-            <span class="mm-tag">💡 Modelo Mental</span>
-            <h4 class="mm-title">A Metáfora do Squad de Engenharia: Supervisor vs Debate</h4>
-          </div>
-          <p>
-            • <b>Supervisor (Hierárquico):</b> O Tech Lead analisa o épico no Jira, quebra em tarefas menores e despacha: um subagente escreve o endpoint REST, outro escreve os testes e um terceiro audita a segurança. O líder sintetiza e aprova o PR.<br>
-            • <b>Pipeline (Coreografia):</b> Linha de montagem industrial: o output validado do Agente A se torna o input do Agente B.<br>
-            • <b>Debate / Consenso:</b> Dois especialistas com objetivos opostos (ex: Agente Desenvolvedor vs Agente Pentester) debatem as vulnerabilidades de uma implementação até chegarem a um código que passa nos testes.<br>
-            • <b>Checkpointing (Save Game):</b> A cada nó executado no grafo de estados, o snapshot das variáveis é salvo no Postgres/Redis. Se a internet cair no passo 9 de 10, o agente <b>retoma do passo 9</b> sem jogar fora o dinheiro investido nos passos anteriores!
-          </p>
-          <div class="mm-formula">
-            🔄 <b>Grafo de Estados:</b> <span>StateGraph(State) &rarr; Node(Agent) &rarr; ConditionalEdge(Decision) &rarr; Checkpointer(PostgresSaver)</span>
+        <div class="th">
+          <h3>5.5 Topologias multiagente e checkpointing</h3>
+          <div class="badges">
+            <span class="badge b-ess">essencial</span>
+            <span class="badge b-caso">orquestração e estado</span>
           </div>
         </div>
 
+        <div class="caso">
+          <b>Caso hipotético</b>
+          <p>Um fluxo de análise de contratos tem cinco etapas: extrair cláusulas, classificar riscos, comparar com a política, redigir parecer e pedir aprovação do jurídico. Na quarta etapa a chamada ao modelo expira. Sem estado salvo, tudo recomeça do zero e as três primeiras etapas são pagas de novo. Com checkpoint após cada etapa, o fluxo retoma da quarta. E na quinta ele pausa, às vezes por dois dias, até o jurídico aprovar.</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> <b>Topologia</b> é a forma como vários agentes (ou etapas com modelo) se organizam. As mais usadas: <b>pipeline</b> (etapas fixas em sequência), <b>supervisor</b> (um agente decide qual trabalhador chamar) e <b>avaliador e gerador</b> (um produz, outro critica até passar). <b>Checkpointing</b> é salvar o estado do fluxo após cada etapa num armazenamento durável, para retomar após falha ou pausar à espera de uma pessoa.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Pipeline é uma linha de montagem; supervisor é um líder técnico distribuindo tarefas; avaliador e gerador é autor e revisor. Checkpoint é o "salvar jogo": se a energia cair, você volta da última fase, não do começo.</p>
+        </div>
+
+        <table class="didatica">
+          <thead><tr><th>Topologia</th><th>Quando usar</th><th>Custo e risco</th></tr></thead>
+          <tbody>
+            <tr><td><b>Pipeline</b></td><td>etapas conhecidas e na mesma ordem</td><td>o mais previsível; erro de uma etapa passa para a seguinte se não houver validação</td></tr>
+            <tr><td><b>Supervisor</b></td><td>tipos de pedido variados, cada um com um especialista</td><td>uma chamada extra de roteamento; erro de roteamento manda para o especialista errado</td></tr>
+            <tr><td><b>Avaliador e gerador</b></td><td>qualidade verificável por critério: código que passa nos testes, texto que segue a política</td><td>várias voltas; precisa de limite e de um critério objetivo de parada</td></tr>
+          </tbody>
+        </table>
+
         <div class="duo">
           <div>
-            <h4>🚀 As 3 Topologias Canônicas</h4>
-            <p>1. <b>Supervisor / Router:</b> Um agente central decide dinamicamente qual trabalhador chamar com base na intenção.<br>
-            2. <b>Sequential Pipeline:</b> Ideal para fluxos determinísticos (Ingestão &rarr; Resumo &rarr; Tradução &rarr; Envio de Email).<br>
-            3. <b>Multi-Agent Debate:</b> Dois modelos geram propostas divergentes; um juiz avalia as contradições, reduzindo alucinações em problemas lógicos complexos.</p>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Frameworks como LangGraph modelam o fluxo como um grafo: nós são etapas (uma chamada de modelo, uma ferramenta, código), arestas dizem qual nó vem depois, às vezes por condição. Um objeto de estado passa de nó em nó. Depois de cada nó, um checkpointer grava o estado (num banco, por exemplo), associado ao identificador da execução. Para retomar, carrega-se o último estado. Para pausa humana, o fluxo para num nó, grava o estado e só continua quando alguém responde.</p>
           </div>
           <div class="o">
-            <h4>⚙️ Checkpointing &amp; Time Travel</h4>
-            <p>Um checkpoint persiste parte do estado de execução em um armazenamento configurado. Se o processo parar, o fluxo pode ser retomado de um estado salvo, se o framework e a aplicação oferecerem isso. A retomada precisa considerar operações externas já executadas: persistir estado não desfaz um pagamento nem garante que uma chamada não será repetida. O mesmo mecanismo pode apoiar pausa para revisão humana e depuração de etapas.</p>
+            <h4>Retomar não desfaz efeitos</h4>
+            <p>Se a etapa que falhou já tinha enviado um e-mail ou criado um registro, retomar pode repetir a ação. Etapas com efeito externo precisam ser idempotentes (chave de idempotência, verificação antes de agir) ou registrar o efeito no estado antes de seguir. É o mesmo problema de sagas e mensageria.</p>
           </div>
         </div>
 
         <div class="vs">
           <div class="antes">
-            <div class="lab">ANTES (SCRIPTS PROCEDURAIS COM LOOPS)</div>
-            <div class="conteudo">Loops while caseiros em Python. Se uma chamada de API sofria timeout no meio do processo, todo o estado se perdia e a tarefa precisava recomeçar do zero, gastando o dobro de tokens.</div>
+            <div class="lab">Antes: laço em memória</div>
+            <div class="conteudo">Um <code>while</code> no processo. Uma falha no meio perdia tudo, e pausar para aprovação humana por horas era inviável.</div>
           </div>
           <div class="depois">
-            <div class="lab">DEPOIS (STATE GRAPH COM CHECKPOINTING)</div>
-            <div class="conteudo">O fluxo registra estado em pontos definidos e pode oferecer retomada ou pausa para aprovação, conforme a implementação. Falhas externas, duplicidade de efeitos e consistência ainda precisam ser tratadas no desenho da aplicação.</div>
+            <div class="lab">Depois: grafo com estado durável</div>
+            <div class="conteudo">Cada etapa grava o estado. O fluxo retoma após falha, pausa para aprovação e permite inspecionar o que aconteceu em cada passo.</div>
           </div>
         </div>
 
-        <div class="caso">
-          <b>💻 EXEMPLO REAL DE ENGENHARIA</b>
-          <p>Exemplo hipotético: um fluxo leva vários minutos e consulta fontes externas. Se o processo falha, um checkpoint pode evitar repetir etapas já concluídas, desde que as saídas tenham sido persistidas e a retomada seja segura. Operações externas precisam de idempotência ou reconciliação para que a repetição não duplique efeitos.</p>
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Fluxos longos com várias etapas de IA, processos que exigem aprovação humana no meio, sistemas com especialistas diferentes por tipo de pedido e tarefas em que a qualidade se verifica por um critério.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Em produção, chamadas falham e pessoas demoram. Sem estado durável e etapas idempotentes, um fluxo com IA é frágil e caro de repetir. A escolha da topologia também define custo e previsibilidade: a mais simples que resolve costuma ser a certa.</p>
+          </div>
         </div>
 
-        <div class="analogia">
-          <i class="ic">≈</i>
-          <p><b>Analogia física:</b> Checkpointing é como os pontos de salvamento automático (Savepoints) em um videogame difícil: você não quer ter que recomeçar a fase inteira desde a introdução só porque a energia oscilou quando você estava quase derrotando o chefão final.</p>
-        </div>
+        <h4>Como usar: pipeline com checkpoint em Java</h4>
+        <pre><code>record EstadoContrato(String execucaoId, String etapa, Map&lt;String, Object&gt; dados) {}
+
+class FluxoContrato {
+    private final List&lt;Etapa&gt; etapas = List.of(extrair, classificar, comparar, redigir, aprovar);
+    private final CheckpointRepository checkpoints;   // tabela no Postgres
+
+    void executar(String execucaoId) {
+        var estado = checkpoints.ultimo(execucaoId).orElse(EstadoContrato.inicial(execucaoId));
+        for (var etapa : etapas.subList(indiceDe(estado.etapa()), etapas.size())) {
+            if (etapa.exigeAprovacao() &amp;&amp; !estado.aprovado()) {
+                checkpoints.salvar(estado.pausado(etapa)); return;    // retoma quando o jurídico responder
+            }
+            estado = etapa.aplicar(estado);          // idempotente: usa execucaoId como chave
+            checkpoints.salvar(estado);
+        }
+    }
+}</code></pre>
+        <p class="vg-nota">Em Java, Spring State Machine, Temporal ou um pipeline próprio com tabela de estado cumprem esse papel; LangGraph faz o mesmo em Python e JavaScript.</p>
 
         <div class="gotcha">
-          <b>⚠️ Armadilhas de Produção &amp; Onde Quebra</b>
+          <b>Armadilhas</b>
           <ul>
-            <li><b>Manter Estado Apenas em Memória RAM do Processo:</b> Guardar o grafo de execução em variáveis de memória locais de Node.js ou Python. Em ambientes de nuvem com Pods efêmeros e deploys contínuos, reinicializações matam fluxos em andamento silenciosamente. Use sempre persistência externa com transações atômicas.</li>
-            <li><b>Topologias Cíclicas sem Condição de Parada Formal:</b> Desenhar grafos onde o Agente A passa para o B, que passa para o C, que pode devolver para o A sem decrementar um contador ou validar convergência. Em casos de borda, o fluxo fica preso em loop eterno até esgotar o orçamento de tokens.</li>
+            <li><b>Multiagente sem necessidade:</b> vários agentes conversando custam mais e são mais difíceis de depurar. Comece por pipeline ou um agente só.</li>
+            <li><b>Etapa com efeito externo não idempotente:</b> a retomada repete e-mails, pagamentos e registros.</li>
+            <li><b>Avaliador sem critério de parada:</b> gerador e crítico podem discordar para sempre. Limite as voltas e use um critério objetivo.</li>
           </ul>
         </div>
 
         <div class="ver">
-          <b>🔗 Conexões &amp; Pontes Didáticas</b>
-          <span>Veja também: <a href="docker-kubernetes.html">Docker &amp; Kubernetes — Pod Lifecycle, Graceful Shutdown &amp; Volumes</a> para garantir persistência em ambientes efêmeros.</span>
+          <b>Onde a teoria mora:</b> subagentes em <a href="#t5-subagentes">5.2</a>; frameworks em <a href="#t5-frameworks">5.6</a>; observabilidade do fluxo em <a href="#t6-observabilidade">6.4</a>. Para idempotência e sagas, veja <a href="mensageria.html">Mensageria</a>.
         </div>
+
         <div class="projeto">
           <div class="pj-h"><span class="pj-tag">Projeto do conceito</span><span class="pj-onde">entra no <a href="#t7-escada">Projeto 3 · agente com MCP</a></span></div>
           <p>Refaça o agente como um grafo com estados (por exemplo, no LangGraph) e salve o estado a cada passo, para que uma execução interrompida continue de onde parou.</p>
@@ -7414,112 +7288,47 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; stream(@RequestParam String pergunta, 
           <p class="pj-java"><b>Em Java:</b> guarde o estado num banco e retome pelo id da execução.</p>
         </div>
 
+
         <div class="estante"><b class="et">Na estante</b><ul><li><i>Construindo aplicações com agentes de IA</i> (Albada) trata a coordenação entre vários agentes como parte da orquestração. <a href="../cadernos/biblioteca.html#k2">Biblioteca · orquestração →</a></li><li><i>Software Architecture: The Hard Parts</i>: coordenador central ou agentes que se chamam entre si é o mesmo dilema de orquestração e coreografia das sagas. <a href="../cadernos/biblioteca.html#b3">Biblioteca · granularidade e sagas →</a></li></ul></div>
 
-        <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Topologias Multi-Agente & Checkpointing Durável</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Topologias de Orquestração</b>
-                    <p><strong>Linear / Pipeline:</strong> A → B → C (esteira simples).<br><strong>Orchestrator-Workers:</strong> hub central distribui tarefas e sintetiza respostas.<br><strong>Hierárquica / Rede (Network):</strong> agentes conversam entre si como nós de um grafo com rotas condicionais e loops de validação.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Grafos com Estado e Checkpointing (LangGraph)</b>
-                    <p>Um fluxo pode registrar o estado em pontos definidos para permitir inspeção, pausa ou tentativa de retomada. O formato e a frequência de persistência dependem do framework e da configuração; nem toda transição exige salvar todo o histórico.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Tolerância a Falhas e Human-in-the-Loop</b>
-                    <p>Um estado persistido pode permitir que o fluxo retome de um ponto salvo, mas pode haver reexecução, custo adicional ou efeitos duplicados. Teste falhas em cada fronteira e defina como retomar, compensar ou pedir intervenção humana.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Construir Sistemas Agênticos Longos Mantendo o Estado Apenas na Memória RAM:</b>
-                    <p>Se um agente autônomo executa uma auditoria de 4 horas mantendo o histórico de passos apenas na memória RAM do processo Node/Python, uma reinicialização de contêiner ou queda de VM perde todo o progresso e o dinheiro gasto em tokens. Exija Checkpointing durável!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Use persistência de estado quando o fluxo precisar sobreviver a pausas ou falhas e o custo justificar a complexidade. Defina aprovação humana para ações de alto risco e trate operações externas para tolerar repetição.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Topologias e checkpoint</h4>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-ai-t5-topologias">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #t5-topologias</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Engenharia de IA / GenAI:</strong> Um agente financeiro de compliance analisa 500 contratos em um fluxo de 3 horas. Na metade do processo, a instância do Kubernetes onde o agente rodava é finalizada para manutenção programada de nó.</p>
-                
-                <p class="te-instrucao">Qual recurso arquitetural permite ao agente reiniciar em outro pod sem perder o progresso das 250 análises já concluídas?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Duplica o custo financeiro de chamadas de LLM e gera condições de corrida durante a execução paralela das mesmas ações.">
-                    <span class="te-letter">A</span> Executar réplicas ativas simultâneas do agente para que caso uma instância seja finalizada a réplica secundária continue o processo sem interrupções.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Checkpointing persistente transforma execuções agênticas em processos transacionais tolerantes a falhas de infraestrutura.">
-                    <span class="te-letter">B</span> Checkpointing durável de estado em banco de dados; o novo pod lê o último ponto consistente persistido e retoma o processamento a partir do contrato 251.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Recomeçar do zero descarta 1,5h de computação gasta e dobra o custo financeiro consumido em tokens de inferência.">
-                    <span class="te-letter">C</span> Reiniciar a rotina inteira desde o primeiro contrato com retries automáticos configurados na esteira de orquestração do cluster de contêineres.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Topologias</b><p>Pipeline, supervisor e avaliador-gerador; a mais simples que resolve.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Checkpoint</b><p>Estado gravado a cada etapa: retomar após falha e pausar para aprovação.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Idempotência</b><p>Retomar não desfaz efeitos; etapas externas precisam tolerar repetição.</p></div></div>
             </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que é 'Checkpointing Durável' em grafos multi-agente e qual sua importância para fluxos com 'Human-in-the-Loop'?</p>
-                  <span class="tf-hint">Dica: Pense em salvar o estado inteiro da máquina em disco a cada etapa para permitir pausas longas e retomadas seguras →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta"><strong>Checkpointing Durável</strong> é a gravação automática do <strong>estado completo do grafo agêntico (variáveis, histórico de mensagens e decisões)</strong> em um banco de dados persistente a cada transição de nó.<br>Isso confere <strong>tolerância a falhas</strong> (retoma de onde parou após crashes) e viabiliza <strong>Human-in-the-Loop</strong>: o agente executa até uma etapa crítica, pausa o fluxo aguardando autorização de um gestor por horas ou dias, e retoma instantaneamente ao receber o comando de aprovação.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
 
+          <div class="topico-exercicio" data-exercise-id="ex-ai-t5-topologias" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um fluxo retomado por checkpoint enviou o mesmo e-mail duas vezes ao cliente. Qual a causa?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O checkpoint funcionou; o problema é a etapa repetir um efeito externo.">O checkpointer não gravou o estado, então o fluxo teve de recomeçar desde a primeira etapa.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Retomar reexecuta a etapa; sem idempotência o efeito se repete.">A etapa de envio não era idempotente e foi executada de novo ao retomar o fluxo.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A topologia não causa a duplicação; qualquer uma repetiria a etapa sem idempotência.">A topologia escolhida devia ser supervisor, que evita repetir etapas já concluídas antes.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Para que serve o checkpointing num fluxo de agentes?</p>
+                <span class="tf-hint">Dica: falha e pausa →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Gravar o estado após cada etapa para retomar do ponto em que parou depois de uma falha, pausar o fluxo à espera de aprovação humana e inspecionar cada passo. Não desfaz efeitos externos: essas etapas precisam ser idempotentes.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
         <button class="done" type="button" data-k="t5-topologias">marcar dominado</button>
       </article>
       <!-- 5.6 FRAMEWORKS DE AGENTES -->

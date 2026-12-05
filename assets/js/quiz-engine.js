@@ -130,7 +130,7 @@
               var rationale = b.getAttribute('data-rationale') || '';
               if (feedback) {
                 feedback.className = 'te-feedback ok';
-                feedback.innerHTML = '<strong>Correto! 🎯</strong> ' + rationale;
+                feedback.innerHTML = '<strong>Correto!</strong> ' + rationale;
                 feedback.hidden = false;
               }
             }
@@ -158,7 +158,7 @@
             btn.classList.add('correct');
             if (feedback) {
               feedback.className = 'te-feedback ok';
-              feedback.innerHTML = '<strong>Correto! 🎯</strong> ' + rationale;
+              feedback.innerHTML = '<strong>Correto!</strong> ' + rationale;
               feedback.hidden = false;
             }
             if (exId) localStorage.setItem('pratica.ex.' + exId, 'correct');
@@ -179,7 +179,7 @@
             if (feedback) {
               feedback.className = 'te-feedback err';
               feedback.innerHTML = 
-                '<strong>Incorreto ⚠️</strong> ' + rationale +
+                '<strong>Incorreto</strong> ' + rationale +
                 '<div class="te-err-help" style="margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,85,85,0.25);font-size:0.83rem;color:var(--comment,#6272a4);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
                   '<span>Reflita sobre o ponto acima e tente outra alternativa.</span>' +
                   '<button type="button" class="te-reveal-ans" style="background:none;border:none;color:var(--cyan,#8be9fd);text-decoration:underline;cursor:pointer;font-size:0.83rem;padding:0;">💡 Ver gabarito comentado</button>' +

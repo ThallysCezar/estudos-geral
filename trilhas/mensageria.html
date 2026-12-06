@@ -2240,7 +2240,7 @@ class PedidoPublisher {
         rabbit.convertAndSend("pedidos.topic", "pedido.br.criado", evento, cd);
     }
 }</code></pre>
-        <p class="vg-nota">Em produção, "reenviar depois" costuma ser o outbox (h2): o evento fica numa tabela até a confirmação chegar, e um job republica o que ficou pendente.</p>
+        <p class="vg-nota">Em produção, "reenviar depois" costuma ser o outbox (g2): o evento fica numa tabela até a confirmação chegar, e um job republica o que ficou pendente.</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
@@ -2381,7 +2381,7 @@ RabbitTemplate rabbitTemplate(ConnectionFactory cf) {
     t.setUsePublisherConnection(true);   // publica numa conexão separada da dos listeners
     return t;
 }</code></pre>
-        <p class="vg-nota">Antes de publicar, a API consulta <code>podePublicar()</code> e, se o broker estiver bloqueado, responde 503 ou guarda o evento no outbox (h2) em vez de prender a thread.</p>
+        <p class="vg-nota">Antes de publicar, a API consulta <code>podePublicar()</code> e, se o broker estiver bloqueado, responde 503 ou guarda o evento no outbox (g2) em vez de prender a thread.</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
@@ -2401,7 +2401,7 @@ RabbitTemplate rabbitTemplate(ConnectionFactory cf) {
         </details>
 
         <div class="ver">
-          <b>Onde a teoria mora:</b> prefetch e ritmo do consumidor em <a href="#e2">e2</a>; outbox em <a href="#h2">h2</a>.
+          <b>Onde a teoria mora:</b> prefetch e ritmo do consumidor em <a href="#e2">e2</a>; outbox em <a href="#g2">g2</a>.
         </div>
 
         <div class="topico-fechamento">
@@ -3423,207 +3423,146 @@ SimpleRabbitListenerContainerFactory boletosFactory(ConnectionFactory cf) {
       <!-- g1 -->
             <!-- g1 -->
       <article class="topic" id="g1">
-        <div class="th"><h3>Idempotência de efeito: as três formas</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">outbox & dual-write</span></div></div>
+        <div class="th"><h3>Idempotência de efeito: as três formas</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">consistência</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma perda temporária de pacote TCP fez o broker reentregar uma mensagem de pagamento que já havia sido processada com sucesso no banco. Sem controle de idempotência, o consumidor disparou um segundo pagamento de R$ 2.400 para o mesmo fornecedor. A implementação de uma tabela de chaves de idempotência com chave única no banco de dados bloqueou reprocessamentos duplicados instantaneamente.</p>
+          <b>Caso hipotético</b>
+          <p>Um consumidor paga fornecedores. Ele grava o pagamento, chama o banco e cai antes de enviar o ack. O broker reentrega a mensagem, como deve (e1), e o consumidor paga de novo. Nada estava quebrado no broker nem na rede: faltava o consumidor reconhecer que aquela mensagem já tinha produzido efeito.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p><strong>Idempotência de Efeito</strong> é a garantia de que a execução de uma mensagem 1 vez ou 10 vezes repetidas deixa o banco de dados e os serviços externos <strong>no mesmo estado final idêntico</strong>, sem duplicar registros, pagamentos ou disparos de e-mail.</p>
-            
-            <ul>
-              <li><strong>Naturalmente Idempotente:</strong> O comando <code>SET status = 'PAGO'</code> ou ligar o interruptor de luz na posição "LIGADO". Se você apertar "LIGADO" 10 vezes, a lâmpada continua ligada.</li>
-              <li><strong>Idempotência por Chave Única (Unique Key):</strong> Colocar uma trava exclusiva no banco: <code>INSERT INTO pagamentos (transacao_id, ...)</code> com chave primária no <code>transacao_id</code>. A segunda tentativa bate na parede com erro de chave duplicada e nada acontece.</li>
-              <li><strong>Tabela de Deduplicação / Idempotent Consumer:</strong> Consultar uma tabela de histórico antes de executar a ação.</li>
-            </ul>
+        <div class="direto">
+          <b>O que é:</b> Idempotência de efeito é a garantia de que processar a mesma mensagem uma ou várias vezes deixa o sistema no mesmo estado final. Há três formas de obtê-la: <b>operação naturalmente idempotente</b> (definir um valor absoluto, como <code>status = 'PAGO'</code>); <b>restrição única no dado de negócio</b> (o identificador da transação é chave única e a segunda inserção falha); e <b>tabela de mensagens processadas</b> (o id da mensagem é gravado na mesma transação do efeito).
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Existem três formas no mundo real:</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Apertar o botão "ligar" do elevador várias vezes não chama vários elevadores: é idempotente por natureza. Já pagar uma conta no caixa duas vezes cobra duas vezes, a menos que o caixa confira o código de barras numa lista do que já foi pago.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>É a blindagem obrigatória para qualquer consumidor de mensageria na nuvem, onde retransmissões de rede ocorrem todos os dias.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>A proteção confiável vem da restrição única do banco. Duas threads com a mesma mensagem podem chegar juntas; a segunda inserção da mesma chave espera a primeira transação e, quando ela confirma, falha com violação de unicidade. Como o registro de controle e o efeito estão na mesma transação, ou os dois existem ou nenhum existe.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Operações de incremento numérico como <code>UPDATE saldo SET valor = valor + 100</code> <strong>NUNCA são idempotentes por natureza</strong>! Se a mensagem re-entregar 3 vezes, o cliente ganhará R$ 300 em vez de R$ 100.</p>
+          <div class="o">
+            <h4>Por que um <code>if</code> não basta</h4>
+            <p><code>if (!repo.existsById(id)) { processar(); repo.save(id); }</code> é verificar e depois agir. Duas reentregas simultâneas passam pelo <code>if</code> antes de qualquer uma gravar, e as duas processam. Só uma restrição no banco (ou uma operação atômica equivalente) fecha essa janela.</p>
           </div>
         </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>O padrão recomendado: <strong>Idempotent Consumer com Tabela de Processamento Atômica</strong>:</p>
-          <pre><code class="language-java">@Service
-public class PedidoIdempotenteConsumer {
-    private final PedidoService pedidoService;
-    private final JdbcTemplate jdbcTemplate;
 
-    @RabbitListener(queues = "pedidos.processar")
+        <table class="didatica">
+          <thead><tr><th>Forma</th><th>Exemplo</th><th>Quando usar</th></tr></thead>
+          <tbody>
+            <tr><td>Naturalmente idempotente</td><td><code>UPDATE pedido SET status='PAGO'</code></td><td>Quando o efeito é definir um estado absoluto</td></tr>
+            <tr><td>Chave única no negócio</td><td><code>pagamento.transacao_id UNIQUE</code></td><td>Quando o evento já traz um id natural do negócio</td></tr>
+            <tr><td>Tabela de processadas</td><td><code>mensagens_processadas(message_id PK)</code></td><td>Efeitos genéricos, incrementos, vários consumidores</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: confiar que chega uma vez</div>
+            <div class="conteudo">Reentregas por queda de consumidor, retry ou replay da DLQ viram cobranças, e-mails e registros duplicados.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: efeito protegido no banco</div>
+            <div class="conteudo">A segunda execução bate na restrição única, o consumidor reconhece a duplicata, dá ack e segue.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Tornar seguro o modelo pelo menos uma vez: o broker pode reentregar à vontade, e o efeito acontece uma vez só.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Entrega exatamente uma vez não existe entre broker e banco. Ack depois do commit (e1), retry (f2), replay (f3) e shutdown (f4) geram reentregas por desenho. Incrementos como <code>saldo = saldo + 100</code> nunca são idempotentes por natureza e precisam de proteção explícita.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: tabela de mensagens processadas no Spring</h4>
+        <pre><code class="language-java">// CREATE TABLE mensagens_processadas (
+//   message_id  VARCHAR(100) PRIMARY KEY,
+//   processada_em TIMESTAMP NOT NULL
+// );
+
+@Component
+class CreditoConsumer {
+    private final JdbcTemplate jdbc;
+    private final ContaService contas;
+    CreditoConsumer(JdbcTemplate jdbc, ContaService contas) { this.jdbc = jdbc; this.contas = contas; }
+
+    @RabbitListener(queues = "contas.creditar")
     @Transactional
-    public void consumir(PedidoCriadoMsg msg) {
-        // Tenta registrar a chave única de idempotência na MESMA transação:
-        String sql = "INSERT INTO mensagens_consumidas (message_id, consumidor, processado_em) VALUES (?, ?, NOW()) ON CONFLICT (message_id) DO NOTHING";
-        int linhasAfetadas = jdbcTemplate.update(sql, msg.messageId(), "pedidos_consumer");
-
-        if (linhasAfetadas == 0) {
-            log.warn("Mensagem {} já processada anteriormente! Descartando com sucesso.", msg.messageId());
-            return; // ACK silencioso sem reprocessar!
-        }
-
-        // Executa a lógica de negócio real com garantia de execução única:
-        pedidoService.faturar(msg.pedidoId());
+    void creditar(CreditoEvent ev, @Header(AmqpHeaders.MESSAGE_ID) String messageId) {
+        int inseridas = jdbc.update("""
+            INSERT INTO mensagens_processadas (message_id, processada_em)
+            VALUES (?, now()) ON CONFLICT (message_id) DO NOTHING
+            """, messageId);
+        if (inseridas == 0) return;              // duplicata: já aplicada, só dá ack
+        contas.creditar(ev.contaId(), ev.valor()); // mesma transação do registro acima
     }
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>A atomicidade da idempotência reside no mecanismo de índices B-Tree do banco relacional. Quando a segunda thread concorrente tenta inserir a mesma chave primária, a trava de linha (*Index Tuple Lock*) no motor do banco rejeita a inserção instantaneamente, garantindo isolamento sem necessidade de travas distribuídas lentas.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-sql">-- Tabela mestre de controle de idempotência
-CREATE TABLE mensagens_consumidas (
-    message_id VARCHAR(100) NOT NULL,
-    consumidor VARCHAR(100) NOT NULL,
-    processado_em TIMESTAMP NOT NULL,
-    PRIMARY KEY (message_id, consumidor)
-);</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota"><code>ON CONFLICT DO NOTHING</code> é do PostgreSQL; em outros bancos, capture a violação de chave única. O produtor precisa definir um <code>message_id</code> estável (o id do evento), não um id gerado a cada reenvio.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Checagem não-atômica com <code>SELECT</code> seguido de <code>INSERT</code>:</strong> Fazer <code>if (!repo.existsById(id)) { repo.save(id); }</code> em código Java não protege contra concorrência! Duas threads simultâneas farão o SELECT ao mesmo tempo, ambas acharão que o ID não existe e ambas executarão o pagamento. O controle DEVE ser atômico no banco via <code>ON CONFLICT</code> ou trava única!</li>
+            <li><b>Verificar e agir sem restrição no banco:</b> a corrida entre reentregas simultâneas passa pelo <code>if</code>.</li>
+            <li><b>Registro fora da transação do efeito:</b> se o controle é gravado antes e o efeito falha, a mensagem é marcada como processada sem ter sido.</li>
+            <li><b>Efeitos externos:</b> chamada a gateway ou envio de e-mail não entram na transação do banco. Passe uma chave de idempotência para a API externa ou registre a intenção e envie depois.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: As Três Formas de Implementar Idempotência de Efeito</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Que é Idempotência de Efeito?</b>
-                    <p>Garantir que, mesmo que a mesma mensagem de cobrança chegue 10 vezes no consumidor, o saldo da conta do cliente seja debitado EXATAMENTE UMA VEZ.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Forma 1: Operações Naturalmente Idempotentes</b>
-                    <p>Atualizações de estado absoluto: <code>UPDATE contas SET status = 'BLOQUEADO'</code> é naturalmente idempotente. <code>UPDATE contas SET saldo = saldo - 50</code> NÃO é!</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Forma 2: Tabela de Mensagens Processadas (Deduplication Log)</b>
-                    <p>Salva o <code>message_id</code> em uma tabela com chave primária única na MESMA transação ACID da operação de negócio. Se chegar repetida, o banco estoura chave duplicada e a execução é ignorada.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Forma 3: Chave de Idempotência em Memória Rápida (Redis SetNX)</b>
-                    <p>Excelente para alta vazão com TTL curto, mas sem garantias transacionais atômicas de banco relacional.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Redis e limpeza da tabela <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p><code>SET chave valor NX EX ttl</code> no Redis é uma deduplicação rápida, mas não participa da transação do banco: se o efeito falhar depois do SET, a reentrega será ignorada. Serve como filtro, não como garantia. A tabela de processadas cresce sem parar; apague registros mais antigos que a janela máxima de reentrega e replay.</p>
+            <span class="alem-src">Fontes: Chris Richardson, padrão "Idempotent Consumer" (microservices.io); documentação do PostgreSQL, "INSERT ... ON CONFLICT"; documentação do Redis, comando "SET".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Checar Idempotência Fora da Transação de Banco (Race Condition):</b>
-                    <p>Fazer <code>if (!repo.existsById(msgId)) { repo.save(...); debitar(); }</code> sem chave única no banco é furado! Sob alta concorrência com duas threads paralelas da mesma mensagem, ambas passam pelo 'if' ao mesmo tempo e ambas debitam o dinheiro! A trava DEVE ser garantida por <code>PRIMARY KEY</code> no banco.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em operações financeiras, use sempre a Forma 2: insira na tabela de controle de mensagens processadas dentro do mesmo bloco <code>@Transactional</code> da operação de negócio.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> ack e reentrega em <a href="#e1">e1</a>; replay da DLQ em <a href="#f3">f3</a>; outbox em <a href="#g2">g2</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Idempotência de efeito</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Natural</b><p>Definir estado absoluto; incremento não é.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Restrição única</b><p>O banco barra a segunda inserção da mesma chave.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Mesma transação</b><p>Controle e efeito confirmam juntos ou nenhum.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-g1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um consumidor faz <code>if (!redis.exists(msgId)) { debitar(); redis.set(msgId); }</code>. A mesma mensagem é reentregue a duas réplicas ao mesmo tempo. Qual a falha?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="É verificar e depois agir: as duas leem que a chave não existe antes de qualquer uma gravar.">As duas passam pelo <code>if</code> antes de gravar e debitam duas vezes.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O Redis em cluster permite EXISTS normalmente; o problema é a falta de atomicidade.">O Redis em cluster não permite verificar a existência de chaves distribuídas entre os diferentes nós.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Nada impede chamar o Redis dentro de um método transacional; a falha é de concorrência.">A anotação @Transactional impede chamadas ao Redis enquanto a transação JDBC estiver aberta.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que a tabela de mensagens processadas com chave primária resiste a reentregas simultâneas?</p>
+                <span class="tf-hint">Dica: quem garante é o banco →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque a unicidade é garantida pelo banco, não pelo código: a segunda inserção do mesmo id falha mesmo que as duas cheguem juntas. Como o registro e o efeito estão na mesma transação, a duplicata não aplica o efeito.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-g1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #g1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja o método de débito implementado por um desenvolvedor:</p>
-                <pre class="te-code"><code>@Transactional
-public void processarDebito(DebitoMensagem msg) {
-    if (redisTemplate.hasKey(msg.getId())) {
-        return; // Já processado
-    }
-    contaRepository.debitar(msg.getContaId(), msg.getValor());
-    redisTemplate.opsForValue().set(msg.getId(), "OK");
-}</code></pre>
-                <p class="te-instrucao">Qual é a falha sutil de concorrência desse código sob reentregas paralelas da mesma mensagem?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Checar e depois agir sem trava atômica abre uma brecha concorrente. A inserção em tabela de deduplicação com chave primária é a única solução 100% segura contra race conditions.">
-                    <span class="te-letter">A</span> Condição de corrida Check-Then-Act; threads concorrentes passam pelo if. Exige constraint única no banco.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Comandos de chave como EXISTS operam normalmente em Redis Cluster; a vulnerabilidade decorre da falta de atomicidade entre a leitura e a escrita.">
-                    <span class="te-letter">B</span> O Redis proíbe a verificação de existência de chaves em ambientes de cluster que utilizem particionamento distribuído por hash slots.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Métodos transacionais do Spring executam chamadas de rede normalmente, embora retenham a conexão do banco de dados aberta.">
-                    <span class="te-letter">C</span> A anotação @Transactional bloqueia chamadas de rede para serviços externos de cache durante o ciclo de vida da transação JDBC.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que a validação de idempotência através de uma tabela de deduplicação com chave primária (PRIMARY KEY) é a prova de falhas?</p>
-                  <span class="tf-hint">Dica: Pense nas garantias ACID do banco relacional ao tentar inserir duas chaves iguais concorrentemente →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque se baseia na <strong>garantia matemática de integridade do banco de dados (Unique Constraint / Primary Key)</strong>. Mesmo que duas threads tentem processar a mesma mensagem no mesmo microssegundo dentro da mesma transação, <strong>o banco de dados bloqueará atomicamente a segunda inserção com erro de chave duplicada</strong>, impedindo a duplicação do efeito de negócio.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="g1">marcar dominado</button>
@@ -3631,229 +3570,154 @@ public void processarDebito(DebitoMensagem msg) {
 
       <!-- g2 -->
       <article class="topic" id="g2">
-        <div class="th"><h3>Transactional Outbox: o padrão mais importante desta trilha</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">outbox & dual-write</span></div></div>
+        <div class="th"><h3>Transactional Outbox: o padrão mais importante desta trilha</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">consistência</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um microsserviço gravava o pedido no banco de dados e em seguida chamava `rabbitTemplate.send()`. Uma oscilação na rede ocorreu exatamente após o commit do banco mas antes da postagem no broker, deixando o pedido confirmado no banco sem que a expedição fosse notificada. A adoção do padrão Transactional Outbox garantiu que o pedido e o evento fossem gravados na mesma transação atômica do banco, eliminando pedidos fantasmas.</p>
+          <b>Caso hipotético</b>
+          <p>O serviço de pedidos grava o pedido no banco e, na linha seguinte, publica <code>PedidoCriado</code>. O pod é morto entre as duas linhas. O pedido existe, o cliente pagou, mas o estoque e a logística nunca ficam sabendo. Na versão invertida, publicar antes do commit, o rollback deixa um evento de um pedido que não existe.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O <strong>Transactional Outbox Pattern</strong> é o padrão arquitetural obrigatório para sistemas distribuídos que resolve o problema do <strong>Dual-Write</strong>: a impossibilidade de garantir atomicidade ao gravar em um banco de dados relacional e publicar uma mensagem no broker na mesma requisição sem usar transações distribuídas 2PC.</p>
+        <div class="direto">
+          <b>O que é:</b> Transactional outbox resolve o <b>dual write</b>, a impossibilidade de gravar no banco e publicar no broker de forma atômica. O serviço grava a mudança de negócio e o evento numa tabela <code>outbox</code>, <b>na mesma transação local</b>. Um processo separado, o <b>relay</b>, lê a outbox e publica no broker, marcando o evento como enviado só depois do ack do publisher confirm.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Pense em uma caixa de correio de saída de uma empresa antiga. O executivo assina o contrato e joga uma cópia na bandeja "Outbox" da sua própria mesa (o banco de dados local). Ele não sai correndo para o correio. O mensageiro interno da empresa passa a cada 5 minutos, recolhe tudo o que estiver na bandeja Outbox e leva até a agência postal dos Correios com comprovante.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> A bandeja de saída da mesa. Quem assina o contrato deixa a cópia na bandeja no mesmo gesto. O mensageiro passa depois e leva tudo o que está na bandeja. Se ele atrasar, os papéis esperam; não somem e não saem antes de o contrato existir.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Garante que <strong>nunca aconteça o pior dos mundos</strong>: salvar o pedido no banco sem enviar o evento para a fila (o cliente paga e nunca recebe), ou enviar o evento para a fila e o banco dar rollback (o cliente recebe o produto de graça sem pagar).</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>A atomicidade é a da transação do próprio banco: ou o pedido e o evento são gravados juntos, ou nenhum. O relay pode ler por <b>polling</b> (consulta periódica com <code>FOR UPDATE SKIP LOCKED</code>, para várias réplicas não pegarem a mesma linha) ou por <b>CDC</b> (change data capture, como o Debezium, que lê o log de transações do banco e publica cada inserção na outbox).</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>É o padrão mais cobrado em entrevistas de System Design de alto nível e a fundação técnica de arquiteturas de microsserviços no mundo inteiro (Netflix, Uber, Amazon).</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>O padrão é implementado em duas etapas desacopladas:</p>
-          <ol>
-            <li><strong>Etapa Transacional Local:</strong> O serviço grava a entidade de negócio (ex: <code>pedidos</code>) e grava o evento na tabela <code>outbox_events</code> na <strong>MESMA transação ACID</strong> do PostgreSQL.</li>
-            <li><strong>Etapa de Relay (Despacho):</strong> Um processo assíncrono (ou leitor de CDC Debezium ou worker com <code>SKIP LOCKED</code>) lê os eventos da tabela outbox e os publica no RabbitMQ com Publisher Confirms, marcando como <code>ENVIADO</code> apenas após o ACK do broker.</li>
-          </ol>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>A tabela de outbox utiliza o Write-Ahead Log (WAL) do banco de dados relacional. Ferramentas modernas de <strong>Change Data Capture (CDC)</strong> como o <strong>Debezium</strong> leem as alterações diretamente dos bytes do WAL do PostgreSQL sem executar uma única query SQL adicional, despachando para o Kafka/RabbitMQ com latência sub-milissegundo!</p>
-        </div>
+          <div class="o">
+            <h4>A garantia é pelo menos uma vez</h4>
+            <p>Se o relay publica e cai antes de marcar o evento como enviado, ele publica de novo ao voltar. A outbox troca perda por possível duplicata, e o consumidor idempotente (g1) absorve a duplicata. O evento deve levar um id estável, gerado quando a linha da outbox é criada.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Registro atômico no Outbox
-@Transactional
-public void finalizarPedido(Pedido pedido) {
-    pedidoRepository.save(pedido);
 
-    OutboxRecord outbox = new OutboxRecord(
-        UUID.randomUUID(),
-        "pedidos.events",
-        "pedido.criado",
-        JsonUtils.toJson(new PedidoCriadoEvent(pedido.getId(), pedido.getValorTotal())),
-        Instant.now(),
-        OutboxStatus.PENDENTE
-    );
-    outboxRepository.save(outbox); // Atômico com o save do pedido!
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: dual write</div>
+            <div class="conteudo">Banco e broker gravados em sequência. Qualquer queda entre os dois gera pedido sem evento ou evento sem pedido.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: outbox mais relay</div>
+            <div class="conteudo">Uma transação local grava os dois. O broker fora do ar só atrasa a publicação; nada se perde e nada é publicado sem commit.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Garantir que todo dado confirmado no banco gere o evento correspondente, e que nenhum evento seja publicado para um dado que sofreu rollback.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>É a ponte confiável entre o mundo transacional e o mundo de mensagens, sem transação distribuída. Junto com publisher confirms (d2) e consumidor idempotente (g1), fecha o caminho sem perda de ponta a ponta. Sagas (g3) dependem dele para cada passo publicar seu resultado.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: outbox com relay por polling no Spring</h4>
+        <pre><code class="language-java">@Service
+class PedidoService {
+    private final PedidoRepository pedidos;
+    private final OutboxRepository outbox;
+    private final ObjectMapper json;
+
+    @Transactional                                     // uma transação, duas gravações
+    public Pedido criar(NovoPedido cmd) throws JsonProcessingException {
+        Pedido p = pedidos.save(Pedido.de(cmd));
+        outbox.save(new OutboxEvento(UUID.randomUUID(), "pedido.criado",
+                json.writeValueAsString(new PedidoCriado(p.getId(), p.getTotal()))));
+        return p;
+    }
+}
+
+@Component
+class OutboxRelay {
+    private final OutboxRepository outbox;
+    private final RabbitTemplate rabbit;
+
+    @Scheduled(fixedDelay = 1000)
+    @Transactional
+    public void publicarPendentes() {
+        // SELECT ... WHERE enviado_em IS NULL ORDER BY criado_em LIMIT 100 FOR UPDATE SKIP LOCKED
+        for (OutboxEvento ev : outbox.travarPendentes(100)) {
+            CorrelationData cd = new CorrelationData(ev.getId().toString());
+            rabbit.convertAndSend("pedidos.topic", ev.getTipo(), ev.getPayload(), m -&gt; {
+                m.getMessageProperties().setMessageId(ev.getId().toString());
+                return m;
+            }, cd);
+            if (confirmado(cd)) ev.marcarEnviado();      // só marca depois do ack do broker
+        }
+    }
+
+    private boolean confirmado(CorrelationData cd) {
+        try { return cd.getFuture().get(5, TimeUnit.SECONDS).isAck(); }
+        catch (Exception e) { return false; }            // tenta de novo no próximo ciclo
+    }
 }</code></pre>
-        </div>
+        <p class="vg-nota">Esperar o confirm aqui é aceitável porque o relay roda fora da requisição do usuário. Spring Modulith oferece externalização de eventos com um registro de publicação parecido, se o projeto já o usa.</p>
 
-            <div class="outbox-lab" id="outboxLab">
-          <div class="ol-head">
-            <h4>Simulador Interativo · Dual-Write vs Transactional Outbox</h4>
-            <span style="font-size:.72rem;color:var(--muted)">Simule cenários de falha real e veja como a atomicidade local previne perda de dados</span>
-          </div>
-          <div class="ol-ctrls">
-            <button type="button" class="btn-ol btn-dw1" id="btnOutboxDw1">⚠️ 1. Dual-Write (Crash antes do RabbitMQ)</button>
-            <button type="button" class="btn-ol btn-dw2" id="btnOutboxDw2">💥 2. Dual-Write (Publicou, Banco deu Rollback)</button>
-            <button type="button" class="btn-ol btn-ob" id="btnOutboxOk">🛡️ 3. Transactional Outbox + Relay (Atômico & Resiliente)</button>
-            <button type="button" class="btn-ol" id="btnOutboxReset">↺ Reset</button>
-          </div>
-          <div class="ol-flow">
-            <div class="ol-node" id="on1">
-              <span class="on-tag">Passo 1</span>
-              <span class="on-val">App Request</span>
-            </div>
-            <div class="ol-node" id="on2">
-              <span class="on-tag">Passo 2</span>
-              <span class="on-val">PostgreSQL Commit</span>
-            </div>
-            <div class="ol-node" id="on3">
-              <span class="on-tag">Passo 3</span>
-              <span class="on-val">Tabela Outbox</span>
-            </div>
-            <div class="ol-node" id="on4">
-              <span class="on-tag">Passo 4</span>
-              <span class="on-val">Relay / CDC</span>
-            </div>
-            <div class="ol-node" id="on5">
-              <span class="on-tag">Passo 5</span>
-              <span class="on-val">RabbitMQ Broker</span>
-            </div>
-            <div class="ol-node" id="on6">
-              <span class="on-tag">Passo 6</span>
-              <span class="on-val">Estado do Sistema</span>
-            </div>
-          </div>
-          <div class="ol-hud" id="outboxHud">
-            <div class="oh-l oh-info">[Simulador Pronto] Selecione um cenário para reproduzir a concorrência e consistência...</div>
-          </div>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Dual-Write Ingênuo:</strong> Fazer <code>banco.save(pedido); rabbitTemplate.send(evento);</code>. Se a aplicação sofrer OOMKilled ou perder a rede entre essas duas linhas, o evento é perdido para sempre!</li>
+            <li><b>Publicar dentro do <code>@Transactional</code>:</b> o envio acontece antes do commit; se o commit falhar, o evento já saiu.</li>
+            <li><b>Marcar como enviado sem esperar o ack:</b> o broker pode não ter gravado; o evento fica marcado e perdido.</li>
+            <li><b>Outbox sem limpeza:</b> a tabela cresce sem parar. Apague ou arquive eventos enviados mais antigos que a janela de auditoria.</li>
           </ul>
-        
-
-        <!-- SIMULADOR INTERATIVO INTEGRADO DUAL-WRITE VS OUTBOX -->
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: O Padrão Transactional Outbox (O Mais Importante Desta Trilha)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Problema da Escrita Dupla (Dual-Write)</b>
-                    <p>Salvar no banco relacional e publicar no RabbitMQ no mesmo método cria uma janela de falha inevitável: se o banco commitar e a rede cair antes de publicar no RabbitMQ, o evento nunca existirá!</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>A Arquitetura do Transactional Outbox</b>
-                    <p>Em vez de publicar no broker diretamente, salva o evento em uma tabela <code>outbox_events</code> na MESMA transação ACID local do banco de dados onde gravou o pedido.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>O Relay / Publicador Independente</b>
-                    <p>Um processo separado lê os eventos da tabela outbox e os publica no RabbitMQ. Se o broker responder com ACK, a linha é marcada como processada ou removida. Feito via Polling ou <strong>Change Data Capture (Debezium / Postgres WAL)</strong>.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Polling ou CDC <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Polling é simples, roda dentro da aplicação e adiciona carga de consulta e latência de até um ciclo. CDC lê o log do banco, tem latência menor e não consulta a tabela, mas exige operar mais uma peça (Kafka Connect ou Debezium Server) e acesso ao log de replicação. Comece por polling e mude quando a latência ou a carga justificarem.</p>
+            <span class="alem-src">Fontes: Chris Richardson, padrão "Transactional Outbox" (microservices.io); documentação do Debezium, "Outbox Event Router"; documentação do Spring Modulith, "Event Externalization".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Publicar Mensagem Dentro de @Transactional Antes do Commit:</b>
-                    <p>Se você chamar <code>rabbitTemplate.send()</code> dentro do método transacional e no commit final o banco sofrer uma violação de constraint ou deadlock, o banco sofreu ROLLBACK, mas a mensagem JÁ FOI ENVIADA para o RabbitMQ e outros serviços processarão uma venda que nunca existiu!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em qualquer fluxo corporativo de microsserviços onde eventos não podem ser perdidos e não podem ser fantasmas: adote o padrão <strong>Transactional Outbox</strong>.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> publisher confirms em <a href="#d2">d2</a>; idempotência em <a href="#g1">g1</a>; sagas em <a href="#g3">g3</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Transactional outbox</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Dual write</b><p>Banco e broker não confirmam juntos.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Mesma transação</b><p>Negócio e evento gravados juntos na outbox.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Relay</b><p>Publica, espera o ack, marca; duplicatas possíveis.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-g2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O serviço grava o pedido e o evento na outbox na mesma transação, e um relay publica depois. Por que essa abordagem resiste a o RabbitMQ estar fora do ar?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A outbox não muda a latência do broker; ela muda onde o evento fica guardado até ser publicado.">Porque transforma a transação relacional em um tópico em memória com entrega mais rápida que o próprio broker.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O evento está gravado com o pedido; o relay publica quando o broker voltar.">Porque o evento fica gravado com o pedido e o relay publica quando o broker voltar.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Não há 2PC; a atomicidade é só a da transação local do banco.">Porque ativa um commit em duas fases entre o driver JDBC e os nós do cluster de mensageria.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Que problema o transactional outbox resolve?</p>
+                <span class="tf-hint">Dica: duas gravações, uma transação →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">O dual write: gravar no banco e publicar no broker não é atômico, e uma queda entre os dois perde o evento ou publica um evento sem dado. A outbox grava o evento na mesma transação do dado; um relay publica depois, com pelo menos uma vez de garantia.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-g2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #g2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja o fluxo clássico do padrão Transactional Outbox:</p>
-                <pre class="te-code"><code>@Transactional
-public void criarPedido(CriarPedidoCmd cmd) {
-    Pedido p = pedidoRepo.save(new Pedido(cmd));
-    
-    // Grava na tabela outbox na MESMA transação ACID local do banco:
-    outboxRepo.save(new OutboxRecord("pedidos.exchange", "pedido.criado", json(p)));
-}</code></pre>
-                <p class="te-instrucao">Por que essa abordagem é 100% resiliente a indisponibilidades do RabbitMQ?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O padrão Outbox utiliza tabelas de banco relacional para persistência transacional durável, não filas de memória voláteis.">
-                    <span class="te-letter">A</span> Porque converte transações relacionais em tópicos de memória garantindo entrega de mensagens com latência inferior a 1 microssegundo.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Elimina o acoplamento temporal com o broker no momento crítico da transação de negócio, garantindo consistência atômica através das propriedades ACID do próprio banco de dados.">
-                    <span class="te-letter">B</span> Porque o pedido e a outbox são persistidos atomicamente no banco; se o broker estiver fora do ar, o processo de relay enviará os eventos ao restabelecer.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O padrão Transactional Outbox foi criado exatamente para evitar a complexidade do 2PC/XA.">
-                    <span class="te-letter">C</span> Porque ativa nativamente o protocolo 2PC distribuído entre o driver JDBC da aplicação e os nós de mensageria do cluster corporativo.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual problema crítico de sistemas distribuídos o padrão Transactional Outbox foi criado para resolver?</p>
-                  <span class="tf-hint">Dica: Pense na falha de consistência entre salvar dados no banco e publicar mensagens no broker (Dual-Write Problem) →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Resolve o infame <strong>Problema da Escrita Dupla (Dual-Write)</strong>, onde um sistema precisa persistir dados em um banco de dados e notificar um broker de mensageria na mesma operação. Como transações distribuídas entre banco e broker são lentas e frágeis, o Outbox <strong>garante a consistência atômica salvando o evento na mesma transação local do banco</strong>, delegando a publicação assíncrona para um relay confiável.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="g2">marcar dominado</button>
@@ -3861,174 +3725,143 @@ public void criarPedido(CriarPedidoCmd cmd) {
 
       <!-- g3 -->
       <article class="topic" id="g3">
-        <div class="th"><h3>Saga: consistência entre serviços sem transação distribuída</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">outbox & dual-write</span></div></div>
+        <div class="th"><h3>Saga: consistência entre serviços sem transação distribuída</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">consistência</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um fluxo de e-commerce distribuído entre serviços de Pedido, Pagamento e Entrega sofreu falha quando o estoque não tinha os itens disponíveis após o cartão ter sido debitado. Sem transações compensatórias estruturadas, o cliente ficou sem o produto e com o valor cobrado na fatura. A adoção do padrão Saga coreografada via mensageria disparou o evento de compensação automática que estornou o cartão em 1.5 segundo.</p>
+          <b>Caso hipotético</b>
+          <p>No checkout, o serviço de pagamento debita o cartão e só depois o de estoque descobre que o item acabou. Cada serviço tem o próprio banco; não existe uma transação que desfaça os dois. Sem um fluxo de compensação, o cliente fica cobrado por um produto que não vai receber.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O <strong>Padrão Saga</strong> é o modelo de gerenciamento de transações distribuídas que abrange múltiplos microsserviços sem utilizar bloqueios de duas fases (2PC/XA). Uma Saga é uma seqüência encadeada de <strong>transações locais</strong> onde cada serviço atualiza seu próprio banco e dispara um evento. Se uma etapa intermediária falhar, a Saga executa uma série de <strong>Transações Compensatórias</strong> para desfazer os efeitos colaterais anteriores em ordem reversa.</p>
+        <div class="direto">
+          <b>O que é:</b> Saga é uma sequência de transações locais, uma por serviço, ligadas por mensagens. Cada passo confirma no próprio banco e publica o resultado. Se um passo falha, a saga executa <b>transações compensatórias</b> nos passos já concluídos, em ordem inversa: estornar o pagamento, liberar a reserva. Há dois estilos: <b>coreografia</b> (cada serviço reage aos eventos dos outros) e <b>orquestração</b> (um coordenador envia comandos e decide o próximo passo).
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> A compra de um pacote de férias com agência de viagens: 1. Reserva o hotel; 2. Reserva o voo; 3. Aluga o carro. Se a locadora de carros não tiver veículo disponível, você não pode "dar rollback mágico" no voo já emitido: você precisa ligar para a companhia aérea e pedir o <strong>estorno compensatório</strong> da passagem e cancelar a reserva do hotel.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Pacote de viagem montado por partes: reserva o hotel, compra o voo, aluga o carro. Se não houver carro, você não "desfaz" o passado: cancela a passagem e a reserva, cada uma pelo processo de cancelamento dela, possivelmente com taxa.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Garante consistência eventual em operações de negócio complexas que envolvem múltiplos microsserviços com bancos de dados independentes (ex: Checkout -&gt; Estoque -&gt; Pagamento -&gt; Envio).</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cada passo é uma transação local que publica seu resultado pelo outbox (g2). Na orquestração, o coordenador guarda o estado da saga (qual passo, quais concluídos) e reage às respostas. Uma compensação não apaga o registro original: cria um novo fato (um estorno, uma liberação), o que mantém o histórico para auditoria.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Transações distribuídas 2PC (Two-Phase Commit) travam registros em múltiplos bancos remotos simultaneamente via rede. Se a rede flapar, o cluster inteiro trava. A Saga troca travas de rede por <strong>Ações Compensatórias Assíncronas</strong>, preservando a disponibilidade e a escalabilidade dos microsserviços.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Existem dois estilos arquiteturais de Saga:</p>
-          <ul>
-            <li><strong>Coreografia (Choreography):</strong> Cada serviço escuta eventos do serviço anterior e decide o que fazer de forma totalmente autônoma e descentralizada. Ideal para fluxos simples (2 a 4 serviços).</li>
-            <li><strong>Orquestração (Orchestration):</strong> Um serviço central (o <em>Orquestrador de Saga</em>, ex: Temporal.io ou Camunda) envia comandos para cada participante e aguarda respostas, coordenando as compensações se algo falhar. Ideal para fluxos complexos.</li>
-          </ul>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>Toda transação compensatória DEVE ser <strong>idempotente</strong> e garantida de suceder eventualmente. Uma transação compensatória não desfaz o passado (o registro original permanece para fins de auditoria): ela adiciona uma operação contábil de estorno ou cancelamento que anula o saldo anterior.</p>
-        </div>
+          <div class="o">
+            <h4>Coreografia ou orquestração</h4>
+            <p><b>Coreografia:</b> sem ponto central, bom para fluxos curtos; com muitos serviços, o fluxo fica espalhado e difícil de rastrear. <b>Orquestração:</b> o fluxo fica explícito num lugar, mais fácil de monitorar e mudar, ao custo de um serviço a mais. Motores como Temporal e Camunda implementam o orquestrador com estado persistido.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Exemplo de Transação Compensatória no Microsserviço de Estoque
-@RabbitListener(queues = "estoque.compensar")
-@Transactional
-public void compensarEstoque(EstornoPedidoEvent event) {
-    // Devolve as unidades reservadas para o estoque disponível:
-    estoqueRepo.devolverItens(event.pedidoId());
-    log.info("Compensação concluída: estoque do pedido {} devolvido com sucesso.", event.pedidoId());
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: 2PC ou nada</div>
+            <div class="conteudo">Transação distribuída (XA) trava recursos em vários bancos até todos confirmarem; com falha de rede, o coordenador segura tudo. Sem ela, falhas no meio deixam dados inconsistentes.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: passos locais e compensações</div>
+            <div class="conteudo">Cada serviço confirma sozinho; a consistência entre eles é eventual e, quando algo falha, as compensações levam o sistema a um estado coerente.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Manter consistência em operações de negócio que atravessam vários serviços com bancos separados, como checkout, reserva e contratação.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Em microsserviços, 2PC raramente está disponível (o RabbitMQ não participa de XA) e não escala. A saga é o caminho padrão, mas exige desenhar as compensações e aceitar estados intermediários visíveis.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: orquestrador simples com mensagens</h4>
+        <pre><code class="language-java">@Component
+class CheckoutSaga {
+    private final SagaRepository sagas;
+    private final RabbitTemplate rabbit;
+
+    @RabbitListener(queues = "checkout.respostas")
+    @Transactional
+    void aoResponder(RespostaPasso r) {
+        Saga s = sagas.findById(r.sagaId()).orElseThrow();
+        if (s.jaProcessou(r.id())) return;                       // respostas também se repetem
+
+        switch (r.tipo()) {
+            case ESTOQUE_RESERVADO -&gt; enviar(s, "pagamento.debitar", new DebitarCmd(s.pedidoId(), s.total()));
+            case PAGAMENTO_DEBITADO -&gt; enviar(s, "entrega.agendar", new AgendarCmd(s.pedidoId()));
+            case ENTREGA_RECUSADA -&gt; {                            // compensa em ordem inversa
+                enviar(s, "pagamento.estornar", new EstornarCmd(s.pedidoId()));
+                enviar(s, "estoque.liberar", new LiberarCmd(s.pedidoId()));
+            }
+            default -&gt; { }
+        }
+        s.registrar(r);
+    }
+
+    private void enviar(Saga s, String key, Object cmd) {
+        rabbit.convertAndSend("checkout.comandos", key, cmd);  // em produção, via outbox (g2)
+    }
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Falta de Isolamento em Sagas (Anomalias de Leitura Suja):</strong> Como a Saga comita em cada passo intermediário, um usuário pode consultar seu pedido no meio do caminho e ver o status "Estoque Reservado" antes de o pagamento falhar. Modele estados intermediários explícitos no domínio (ex: <code>PENDENTE_PAGAMENTO</code>, <code>RESERVANDO_ESTOQUE</code>).</li>
-            <li><strong>Ciclos em Sagas Coreografadas (*Choreography Spaghetti*):</strong> Quando o fluxo envolve mais de 5 serviços, a coreografia descentralizada se torna impossível de rastrear e debugar. Para fluxos longos, use sempre um Orquestrador formal.</li>
+            <li><b>Compensação que falha:</b> estornar também pode dar timeout. Compensações precisam de retry, ser idempotentes e, se esgotarem, ir para tratamento humano.</li>
+            <li><b>Falta de isolamento:</b> estados intermediários ficam visíveis ("estoque reservado", "pagamento pendente"). Modele esses estados no domínio, em vez de fingir que não existem.</li>
+            <li><b>Coreografia longa demais:</b> com muitos serviços reagindo uns aos outros, ninguém sabe onde a saga parou. Para fluxos longos, prefira orquestração.</li>
           </ul>
         </div>
+
         <div class="estante"><b class="et">Na estante</b><p><i>Software Architecture: The Hard Parts</i> dá o mapa das variações de saga (orquestrada ou coreografada, síncrona ou assíncrona) e o custo de cada uma. <a href="../cadernos/biblioteca.html#b3">Biblioteca · granularidade e sagas →</a></p></div>
 
-        <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Contramedidas de isolamento <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O padrão Saga lista contramedidas para a falta de isolamento: <b>semantic lock</b> (marcar o registro como "pendente" para outros fluxos), <b>commutative updates</b> (operações que podem ser aplicadas em qualquer ordem) e <b>reordenar passos</b> (deixar por último os passos que não podem ser compensados, os chamados pivot e retriable).</p>
+            <span class="alem-src">Fontes: Chris Richardson, padrão "Saga" (microservices.io) e livro "Microservices Patterns"; Hector Garcia-Molina e Kenneth Salem, "Sagas" (1987).</span>
+          </div>
+        </details>
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Sagas em Mensageria (Consistência Sem Transação Distribuída)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Modelo Mental da Saga Assíncrona</b>
-                    <p>Uma transação de negócio de longa duração dividida em múltiplas transações locais independentes interligadas por mensagens e eventos assíncronos.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Orquestração com Máquina de Estados</b>
-                    <p>O orquestrador publica comandos: 'ReserveEstoqueCmd'. O serviço de estoque processa localmente e responde com evento 'EstoqueReservadoEvent'. O orquestrador recebe e manda o próximo comando: 'DebiteCartaoCmd'.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Compensações Semânticas</b>
-                    <p>Se o cartão for recusado, o orquestrador emite comandos de compensação no sentido contrário: 'LiberarEstoqueCmd', desfazendo semanticamente os passos anteriores.</p>
-                  </div>
-                </div>
-              </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> outbox em <a href="#g2">g2</a>; idempotência das compensações em <a href="#g1">g1</a>; retry em <a href="#f2">f2</a>.
+        </div>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Transações Compensatórias Podem Falhar:</b>
-                    <p>O que acontece se o comando de estorno/compensação falhar por timeout de rede? A Saga DEVE ter retentativas automáticas infinitas ou encaminhar para intervenção humana em fila de exceção: compensações nunca podem ser simplesmente ignoradas!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Projete seus métodos de compensação para serem estritamente idempotentes: executar a compensação duas vezes deve resultar no mesmo estorno único.</p>
-                  </div>
-                </div>
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Saga</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Passos locais</b><p>Cada serviço confirma no próprio banco e publica.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Compensação</b><p>Novo fato que desfaz o efeito, em ordem inversa.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Dois estilos</b><p>Coreografia para fluxos curtos; orquestração para longos.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-g3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Numa compra, a reserva do produto e o débito foram concluídos. No passo de envio, a alfândega recusa a remessa. Como o orquestrador restabelece a consistência?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Os passos já confirmaram em bancos separados; não há transação aberta para desfazer.">Faz rollback síncrono conectando nos bancos de estoque e de pagamento por meio de transação XA.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Tentar de novo não resolve uma recusa permanente; o cliente segue cobrado.">Deixa a compra como pendente e agenda uma rotina diária para tentar enviar a remessa de novo.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Compensações semânticas desfazem o efeito de cada passo concluído, em ordem inversa.">Envia comandos de compensação: estornar o débito e liberar a reserva.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que a compensação de uma saga é chamada de semântica, e não de rollback?</p>
+                <span class="tf-hint">Dica: o passo anterior já confirmou →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque os passos anteriores já foram confirmados e podem ter sido vistos por outros. A compensação é uma nova transação de negócio (um estorno, uma liberação) que anula o efeito, mantendo o registro original no histórico.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-g3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #g3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Em uma compra internacional, os passos 1 (Reserva de Produto) e 2 (Débito da Taxa de Câmbio) foram concluídos com sucesso. No passo 3 (Envio da Remessa), a alfândega recusou o pacote.</p>
-                
-                <p class="te-instrucao">Como o orquestrador da Saga atua para reestabelecer a consistência do sistema?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Em microsserviços desacoplados e distribuídos, transações ACID distribuídas (2PC/XA) são antipadrões que violam o isolamento de esquemas.">
-                    <span class="te-letter">A</span> Executar um rollback transacional síncrono conectando diretamente nas bases relacionais dos microsserviços de estoque e câmbio via protocolo XA.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A recusa alfandegária inviabilizou a entrega; os recursos do cliente e produtos do lojista ficariam indevidamente retidos.">
-                    <span class="te-letter">B</span> Registrar a compra com status pendente e agendar uma rotina cron diária para tentar enviar a remessa novamente nos dias seguintes.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Em arquiteturas orientadas a eventos assíncronos, a reversão de transações distribuídas é alcançada através de mensagens de compensação semântica ordenadas.">
-                    <span class="te-letter">C</span> Emitir mensagens de compensação semântica: comando para estornar o débito de câmbio e comando para liberar os itens reservados no estoque.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que as ações de compensação em uma Saga distribuída são chamadas de 'semânticas' em vez de rollbacks tradicionais?</p>
-                  <span class="tf-hint">Dica: Pense no fato de que os passos anteriores já foram commitados e confirmados no banco no passado →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque os passos anteriores <strong>já foram formalmente commitados no banco de dados local de cada serviço</strong> (o dado já existe e já foi visto por outros processos). Uma compensação semântica é uma <strong>nova transação de negócio que aplica um efeito inverso equivalente</strong> (como lançar um crédito para neutralizar um débito anterior), em vez de desfazer o passado.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="g3">marcar dominado</button>
@@ -4044,205 +3877,138 @@ public void compensarEstoque(EstornoPedidoEvent event) {
       <!-- h1 -->
             <!-- h1 -->
       <article class="topic" id="h1">
-        <div class="th"><h3>A configuração mínima que você deveria copiar</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">idempotência & deduplicação</span></div></div>
+        <div class="th"><h3>A configuração mínima que você deveria copiar</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Spring AMQP</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma aplicação Spring Boot conectava ao RabbitMQ usando as configurações padrão de fábrica com canal compartilhado sem pool de conexões adequado. Durante um pico repentino de tráfego, o handshake de canais concorrentes gerou lentidão generalizada e perda de mensagens em trânsito. A declaração explícita de `CachingConnectionFactory` com `setPublisherConfirmType(ConfirmType.CORRELATED)` garantiu alta vazão e confiabilidade de entrega.</p>
+          <b>Caso hipotético</b>
+          <p>Um serviço novo sobe para produção com o <code>application.yml</code> só com host e senha. Publica sem confirms, rejeita com requeue por padrão e serializa com o conversor padrão. Na primeira mensagem inválida, o consumidor entra em laço; na primeira instabilidade do broker, mensagens somem sem log. Nada disso é bug: é o padrão que ninguém revisou.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>É o <strong>Template de Configuração Canônica de Produção</strong> para o Spring AMQP no Spring Boot 3+: o conjunto essencial de propriedades de infraestrutura (cache de canais, confirms, retry com backoff exponencial e prefetch) que deve ser o padrão adotado em todos os microsserviços da empresa.</p>
+        <div class="direto">
+          <b>O que é:</b> Um ponto de partida de configuração para Spring Boot com RabbitMQ que liga as proteções dos tópicos anteriores: <b>publisher confirms e returns</b> no produtor (d2, c2), <b>rejeição sem requeue</b> por padrão (f1), <b>prefetch</b> explícito (e2), <b>retry limitado</b> no consumidor (f2) e um <b>conversor JSON</b> no lugar do conversor padrão.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o checklist de segurança automotiva: cinto de três pontos, airbag duplo e freios ABS. Não são opcionais de luxo: são os requisitos mínimos para colocar o carro na rodovia sem colocar vidas em risco.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Checklist de decolagem. Nenhum item é sofisticado, todos são conhecidos, e o checklist existe justamente porque é fácil esquecer um deles quando se está com pressa.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Impede que desenvolvedores subam para produção com configurações padrão inseguras (como auto-ack desregulado, prefetch infinito ou confirms desativados).</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>A autoconfiguração do Spring Boot lê as propriedades <code>spring.rabbitmq.*</code> e monta o <code>CachingConnectionFactory</code> (conexão reaproveitada, canais em cache), o <code>RabbitTemplate</code> (com confirms, returns e mandatory) e a <code>SimpleRabbitListenerContainerFactory</code> (prefetch, concorrência, retry). Se houver um bean <code>MessageConverter</code>, ele é aplicado ao template e aos listeners.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>A configuração padrão do Spring Boot sem esse yaml usa <code>publisher-confirm-type=none</code> e <code>prefetch=250</code>. Em uma crise de rede, o produtor perde mensagens sem saber e os consumidores sofrem estouro de memória.</p>
+          <div class="o">
+            <h4>Os três componentes centrais</h4>
+            <p><b>CachingConnectionFactory:</b> mantém a conexão TCP e reaproveita canais, evitando abrir conexão por mensagem. <b>RabbitTemplate:</b> publica, converte e correlaciona confirms. <b>RabbitAdmin:</b> na inicialização, declara no broker as filas, exchanges e bindings definidos como beans.</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: padrões do framework</div>
+            <div class="conteudo">Sem confirms, requeue em toda exceção, retry desligado e serialização Java: cada padrão é razoável sozinho, e juntos deixam buracos.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>O arquivo <code>application.yaml</code> padronizado de produção:</p>
-          <pre><code class="language-yaml">spring:
+          <div class="depois">
+            <div class="lab">Depois: proteções ligadas e revisadas</div>
+            <div class="conteudo">Um arquivo base que cada serviço copia e ajusta, com cada valor justificado e medido.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Dar a todo serviço novo um ponto de partida seguro, sem depender de cada desenvolvedor lembrar de cada proteção.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>A maioria das perdas e laços em produção vem de configuração padrão nunca revisada, não de bug no código. Padronizar a base também facilita revisões e incidentes: todos os serviços se comportam do mesmo jeito.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: application.yml e conversor</h4>
+        <pre><code class="language-yaml">spring:
   rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASS:guest}
-    virtual-host: ${RABBITMQ_VHOST:/}
-    connection-timeout: 3000ms
-    publisher-confirm-type: correlated
-    publisher-returns: true
-    cache:
-      channel:
-        size: 30
-        checkout-timeout: 2000ms
+    host: ${RABBIT_HOST}
+    username: ${RABBIT_USER}
+    password: ${RABBIT_PASSWORD}
+    publisher-confirm-type: correlated   # ack do broker por mensagem (d2)
+    publisher-returns: true              # mensagens sem rota voltam (c2)
+    template:
+      mandatory: true
     listener:
       simple:
-        acknowledge-mode: auto
-        prefetch: 10
-        concurrency: 3
-        max-concurrency: 10
-        default-requeue-rejected: false
+        acknowledge-mode: auto           # ack quando o método termina sem exceção (e1)
+        prefetch: 20                     # ponto de partida; meça (e2)
+        default-requeue-rejected: false  # exceção vai para a DLX, não volta à fila (f1)
         retry:
-          enabled: true
-          initial-interval: 1000ms
-          multiplier: 2.0
+          enabled: true                  # retry curto em memória (f2)
+          initial-interval: 1s
+          multiplier: 2
           max-attempts: 3</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>A auto-configuração <code>RabbitAutoConfiguration</code> lê este arquivo e monta a <code>CachingConnectionFactory</code>, o <code>RabbitTemplate</code> configurado com confirms e o <code>SimpleRabbitListenerContainerFactory</code> com interceptores de retry aplicados.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Configuração programática com tratamento de JSON padrão
-@Configuration
-public class RabbitCoreConfig {
-
-    @Bean
-    public MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
-        return new Jackson2JsonMessageConverter(objectMapper);
-    }
-
-    @Bean
-    public RabbitTemplate rabbitTemplate(ConnectionFactory cf, MessageConverter converter) {
-        RabbitTemplate template = new RabbitTemplate(cf);
-        template.setMessageConverter(converter);
-        template.setMandatory(true);
-        return template;
-    }
+        <pre><code class="language-java">@Bean
+MessageConverter messageConverter(ObjectMapper objectMapper) {
+    return new Jackson2JsonMessageConverter(objectMapper);  // JSON no lugar da serialização Java
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">Com <code>default-requeue-rejected: false</code>, toda fila de negócio precisa de DLX (f3); sem ela, a mensagem rejeitada é descartada. No Spring AMQP 4, com Jackson 3, o conversor equivalente é o <code>JacksonJsonMessageConverter</code>.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>default-requeue-rejected = true:</strong> Deixar essa propriedade como <code>true</code> faz com que qualquer exceção não tratada devolva a mensagem para a mesma fila imediatamente, reativando o veneno da <em>Poison Message</em> em loop infinito! Configure sempre como <code>false</code> para que mensagens rejeitadas vão para a Dead Letter Exchange.</li>
+            <li><b>Conversor padrão:</b> o <code>SimpleMessageConverter</code> usa serialização Java para objetos <code>Serializable</code>, ilegível para outras linguagens e um vetor conhecido de ataque na desserialização.</li>
+            <li><b>Credenciais no arquivo:</b> use variáveis de ambiente ou um cofre de segredos; nunca o usuário <code>guest</code> fora de localhost.</li>
+            <li><b>Copiar sem medir:</b> prefetch, retry e timeouts do exemplo são pontos de partida, não valores certos para todo serviço.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Spring AMQP (A Configuração Mínima Que Você Deveria Copiar)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>CachingConnectionFactory</b>
-                    <p>O coração do Spring AMQP. Mantém conexões TCP ativas em pool e faz cache de Channels para evitar connection churn.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>RabbitTemplate</b>
-                    <p>A classe utilitária do Spring para publicar mensagens com serialização automática, publisher confirms e timeouts de socket configuráveis.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>RabbitAdmin</b>
-                    <p>Bean que inspeciona o ApplicationContext na inicialização e declara automaticamente no broker todas as Exchanges, Queues e Bindings declaradas no código.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Conexões separadas e TLS <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Para produção, acrescente <code>spring.rabbitmq.ssl.enabled: true</code> com os certificados do ambiente e considere uma conexão separada para publicar (d3). O nome da conexão (<code>spring.rabbitmq.connection-name</code> ou o <code>ConnectionNameStrategy</code>) facilita identificar o serviço no painel do broker.</p>
+            <span class="alem-src">Fontes: documentação do Spring Boot, "Messaging: AMQP" e "Common Application Properties"; documentação do Spring AMQP, "Message Converters" e "Connection and Resource Management".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Usar o Serializador Java Padrão (SimpleMessageConverter):</b>
-                    <p>Por padrão, se você não configurar um conversor JSON, o Spring usa a serialização nativa do Java (Java Binary Serialization), gerando bytes ilegíveis no painel do RabbitMQ que exigem a mesma versão da classe Java no consumidor e abrem sérias vulnerabilidades de deserialização RCE!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Configure SEMPRE o bean <code>Jackson2JsonMessageConverter</code>. Suas mensagens serão transmitidas como JSON puro e legível compatível com qualquer linguagem (Python, Go, Node, C#).</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> confirms em <a href="#d2">d2</a>; prefetch em <a href="#e2">e2</a>; tipos de falha em <a href="#f1">f1</a>; Declarables e listeners em <a href="#h2">h2</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Configuração mínima</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Produtor</b><p>Confirms, returns e mandatory ligados.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Consumidor</b><p>Prefetch explícito, retry limitado, sem requeue padrão.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Formato</b><p>Conversor JSON no lugar da serialização Java.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-h1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Uma aplicação Spring Boot registra um bean <code>Jackson2JsonMessageConverter</code>. Qual o efeito no <code>RabbitTemplate</code> e nos <code>@RabbitListener</code>?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O conversor define o formato do corpo, não compressão; compressão é outro pós-processador.">Comprime o corpo das mensagens com GZIP para reduzir o tráfego entre a aplicação e o broker.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Converter para JSON não criptografa nada; o conteúdo segue legível.">Criptografa o corpo das mensagens com chaves assimétricas antes de serem gravadas nas filas.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O conversor escreve JSON com content_type application/json e reconverte para o tipo do parâmetro do listener.">Publica o corpo em JSON e converte de volta para o tipo do listener.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que registrar um conversor JSON em vez de usar o conversor padrão do Spring AMQP?</p>
+                <span class="tf-hint">Dica: interoperabilidade e segurança →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">O padrão usa serialização Java para objetos: ilegível no painel, presa à mesma classe Java no consumidor e sujeita a ataques de desserialização. JSON é legível, funciona com qualquer linguagem e evolui com mais facilidade.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-h1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #h1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja o bean de configuração abaixo em uma aplicação Spring Boot:</p>
-                <pre class="te-code"><code>@Bean
-public MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
-    return new Jackson2JsonMessageConverter(objectMapper);
-}</code></pre>
-                <p class="te-instrucao">Qual é o impacto prático desse bean no RabbitTemplate e nos @RabbitListeners da aplicação?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Jackson2JsonMessageConverter é o padrão absoluto da indústria no Spring AMQP, viabilizando interoperabilidade e legibilidade no ecossistema.">
-                    <span class="te-letter">A</span> Serializa payloads como JSON com header content_type: application/json e deserializa automaticamente nos listeners para objetos Java tipados.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O conversor Jackson realiza serialização e deserialização textual JSON padrão, não compressão binária de transporte.">
-                    <span class="te-letter">B</span> Habilita compressão binária automática dos dados transmitidos sobre os canais TCP utilizando codificação GZIP para reduzir o consumo de rede no broker.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O conversor trata de representação de formatos de dados; criptografia de mensagens exige camadas dedicadas de segurança.">
-                    <span class="te-letter">C</span> Criptografa o corpo de todas as mensagens com chaves assimétricas antes da gravação nas filas persistentes do cluster RabbitMQ.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que devemos sempre registrar um bean 'Jackson2JsonMessageConverter' ao trabalhar com Spring AMQP?</p>
-                  <span class="tf-hint">Dica: Pense na substituição da perigosa e ilegível serialização binária nativa do Java por JSON interoperável →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque substitui a serialização binária padrão do Java (que é proprietária, pesada, ilegível no painel do broker e vulnerável a ataques de deserialização) por <strong>JSON puro e padronizado</strong> (com <code>content_type: application/json</code>), permitindo que <strong>qualquer outro serviço em qualquer linguagem (Node, Go, Python) consiga consumir as mensagens facilmente</strong>.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="h1">marcar dominado</button>
@@ -4250,199 +4016,138 @@ public MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
 
       <!-- h2 -->
       <article class="topic" id="h2">
-        <div class="th"><h3>Declarables, conversor e o @RabbitListener</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">idempotência & deduplicação</span></div></div>
+        <div class="th"><h3>Declarables, conversor e o @RabbitListener</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Spring AMQP</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um produtor em Java publicava eventos serializados com o formatador nativo binário do Java, e um novo microsserviço em Node.js tentou consumir a fila e falhou com erro de sintaxe por não conseguir decodificar o payload. A configuração padronizada de `Jackson2JsonMessageConverter` em todos os listeners garantiu que todas as mensagens trafeguem em formato JSON interoperável e legível por qualquer tecnologia.</p>
+          <b>Caso hipotético</b>
+          <p>O serviço A publica <code>com.empresa.pedidos.PedidoPago</code>; o serviço B tem a própria classe <code>com.empresa.fiscal.PedidoPago</code>. O conversor do B lê o cabeçalho de tipo, tenta carregar a classe do A e falha com <code>ClassNotFoundException</code> em toda mensagem. Os dois DTOs eram idênticos; o problema era o acoplamento pelo nome da classe.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>A tríade de produtividade limpa do Spring AMQP: o container fluente <strong>Declarables</strong> (agrupa dezenas de filas, exchanges e bindings em um único <code>@Bean</code>), o conversor transparente <strong>Jackson2JsonMessageConverter</strong> (converte Java Records em JSON na ida e reconverte no consumidor sem código de parse manual) e a anotação <strong>@RabbitListener</strong> com tipagem forte.</p>
+        <div class="direto">
+          <b>O que é:</b> As três peças do Spring AMQP que mais aparecem no código. <b><code>Declarables</code></b> agrupa exchanges, filas e bindings de uma funcionalidade num único bean, que o <code>RabbitAdmin</code> declara no broker na inicialização. O <b>conversor</b> transforma objetos em mensagens e de volta. O <b><code>@RabbitListener</code></b> transforma um método num consumidor, com o payload convertido e metadados injetados por parâmetro.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o tradutor automático dos fones de ouvido modernos. Você fala em português, o conversor traduz para sinais digitais na rede e a pessoa do outro lado ouve perfeitamente no seu idioma sem precisar abrir um dicionário a cada frase.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Declarables é a planta da instalação, desenhada num único papel. O conversor é o intérprete na fronteira. O listener é o atendente que recebe já traduzido o que chega pela porta, com a ficha do pedido anexada.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Remove 90% do código boilerplate: seu método ouvinte recebe diretamente o Java Record tipado (ex: <code>PedidoCriadoEvent</code>) em vez de um array de bytes brutos <code>byte[]</code> ou strings cruas.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O <code>Jackson2JsonMessageConverter</code> grava no cabeçalho <code>__TypeId__</code> o nome da classe enviada. Na leitura, por padrão, o tipo do parâmetro do <code>@RabbitListener</code> tem prioridade (<code>INFERRED</code>); o cabeçalho é usado quando o parâmetro não define o tipo. O <code>RabbitAdmin</code> declara os objetos de forma idempotente: o que já existe com os mesmos argumentos é mantido; argumentos diferentes geram erro.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Se você declarar cada <code>Queue</code>, <code>Exchange</code> e <code>Binding</code> em métodos <code>@Bean</code> soltos, classes de configuração em sistemas grandes ficam com centenas de linhas difíceis de ler. <code>Declarables</code> permite agrupar uma funcionalidade inteira em um único bloco coeso.</p>
+          <div class="o">
+            <h4>O que o listener pode receber</h4>
+            <p>Além do payload convertido: <code>Message</code> (mensagem crua), <code>Channel</code> (para ack manual), <code>@Header(AmqpHeaders.DELIVERY_TAG)</code>, <code>@Header</code> com qualquer cabeçalho e <code>@Payload @Valid</code> para validar o DTO com Bean Validation antes de executar o método.</p>
           </div>
         </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Declarando a topologia e o ouvinte com máxima elegância:</p>
-          <pre><code class="language-java">@Configuration
-public class EcommerceTopologiaConfig {
 
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: beans soltos e bytes crus</div>
+            <div class="conteudo">Dezenas de métodos <code>@Bean</code> espalhados e listeners que recebem <code>byte[]</code> e convertem na mão.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: topologia coesa e tipos</div>
+            <div class="conteudo">A topologia de cada funcionalidade num bloco só, com a DLQ junto, e listeners que recebem um record validado.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Deixar a topologia legível e próxima do código que a usa, e reduzir a conversão manual nos consumidores.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Topologia declarada no código é revisada e versionada junto com a aplicação. E o modo como o conversor resolve tipos decide se dois serviços conseguem trocar mensagens sem compartilhar classes Java.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: topologia de uma funcionalidade e o listener</h4>
+        <pre><code class="language-java">@Configuration
+class FiscalTopologia {
     @Bean
-    public Declarables topologiaCompleta() {
-        TopicExchange exchange = ExchangeBuilder.topicExchange("pedidos.v1.events").durable(true).build();
-        Queue filaNotaFiscal = QueueBuilder.durable("fiscal.v1.emitir-danfe").build();
-        Binding binding = BindingBuilder.bind(filaNotaFiscal).to(exchange).with("pedido.pago");
-
-        // Agrupa tudo em uma única declaração atômica no broker:
-        return new Declarables(exchange, filaNotaFiscal, binding);
+    Declarables fiscal() {
+        TopicExchange eventos = new TopicExchange("pedidos.topic");
+        DirectExchange dlx = new DirectExchange("fiscal.dlx");
+        Queue fila = QueueBuilder.durable("fiscal.emitir-nota")
+                .deadLetterExchange("fiscal.dlx").deadLetterRoutingKey("fiscal.emitir-nota").build();
+        Queue dlq = QueueBuilder.durable("fiscal.emitir-nota.dlq").build();
+        return new Declarables(eventos, dlx, fila, dlq,
+                BindingBuilder.bind(fila).to(eventos).with("pedido.pago"),
+                BindingBuilder.bind(dlq).to(dlx).with("fiscal.emitir-nota"));
     }
 }
 
 @Component
-public class FiscalListener {
-
-    @RabbitListener(queues = "fiscal.v1.emitir-danfe")
-    public void onPedidoPago(@Valid PedidoPagoEvent event) {
-        log.info("Processando emissão fiscal para pedido: {}", event.pedidoId());
+class FiscalListener {
+    @RabbitListener(queues = "fiscal.emitir-nota")
+    void aoPagar(@Payload @Valid PedidoPago evento,
+                 @Header(AmqpHeaders.MESSAGE_ID) String messageId) {
+        notaService.emitir(evento, messageId);   // o tipo vem do parâmetro, não do __TypeId__
     }
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O <code>Jackson2JsonMessageConverter</code> injeta a propriedade de cabeçalho AMQP <code>__TypeId__</code> contendo o nome completo da classe Java enviada (ou usa tipo inferido pelos parâmetros do método <code>@RabbitListener</code>). Na leitura, ele desserializa diretamente para a classe de destino.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Configurando um mapper seguro sem acoplamento de pacote
-@Bean
-public MessageConverter messageConverter() {
-    Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter();
-    DefaultClassMapper classMapper = new DefaultClassMapper();
-    classMapper.setTrustedPackages("com.minhaempresa.dto.*", "java.util.*");
-    converter.setClassMapper(classMapper);
-    return converter;
-}</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">Se precisar usar o cabeçalho de tipo, configure um <code>DefaultClassMapper</code> com <code>setTrustedPackages</code> restrito aos pacotes de DTO e, entre serviços, um mapeamento de nomes lógicos (<code>setIdClassMapping</code>) em vez de nomes de classe.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>ClassNotFoundException por acoplamento de pacote:</strong> Se o serviço A enviar a classe <code>com.empresa.servicoA.PedidoDTO</code> e o serviço B tentar desserializar esperando <code>com.empresa.servicoB.PedidoDTO</code>, o Jackson do Spring AMQP quebra se confiar cegamente no header <code>__TypeId__</code>. Configure um mapeador customizado ou use <code>@Payload</code> com classes desacopladas.</li>
+            <li><b>Confiar em todos os pacotes:</b> <code>setTrustedPackages("*")</code> deixa o remetente escolher a classe que será instanciada.</li>
+            <li><b>Mudar argumentos de fila existente:</b> o <code>RabbitAdmin</code> falha ao redeclarar com argumentos diferentes (por exemplo, acrescentar DLX). Crie uma fila nova ou aplique por policy.</li>
+            <li><b>Listener com <code>Object</code> ou <code>Map</code>:</b> sem tipo no parâmetro, o conversor depende do <code>__TypeId__</code> e o acoplamento por classe volta.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Declarables, Conversor e o @RabbitListener Idiomático</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Container 'Declarables'</b>
-                    <p>Permite agrupar a declaração de Exchange, Fila, Bindings e DLQs em um único Bean limpo no Spring, dispensando a escrita de dezenas de métodos @Bean isolados.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>A Anotação @RabbitListener</b>
-                    <p>Transforma qualquer método Java comum em um consumidor assíncrono de alto desempenho gerenciado por um MessageListenerContainer por baixo dos panos.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Injeção de Metadados nos Argumentos</b>
-                    <p>Permite receber não apenas o DTO, mas também metadados do AMQP usando anotações: <code>@Header(AmqpHeaders.DELIVERY_TAG) long tag</code>, <code>Message message</code> ou <code>Channel channel</code>.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> @RabbitListener com bindings <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O próprio <code>@RabbitListener</code> aceita <code>bindings = @QueueBinding(...)</code>, declarando fila, exchange e binding na anotação. É prático em exemplos; em sistemas maiores, a topologia num <code>Declarables</code> fica mais fácil de revisar e de ver de uma vez.</p>
+            <span class="alem-src">Fontes: documentação do Spring AMQP, "Configuring the Broker" (Declarables), "Annotation-driven Listener Endpoints" e "Message Converters" (Jackson2JsonMessageConverter, class mapping).</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Lançar Exceções Não Tratadas no @RabbitListener:</b>
-                    <p>Se o método do listener lançar uma RuntimeException e o container estiver com a configuração padrão sem DLQ configurada, o Spring pode devolver a mensagem para a fila com requeue=true em loop contínuo! Configure <code>defaultRequeueRejected: false</code> ou um <code>ErrorHandler</code> customizado.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Use <code>Declarables</code> para declarar a topologia completa de uma vez: Fila Principal + Fila DLQ + Exchange + Bindings em um único bloco coeso.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> configuração base em <a href="#h1">h1</a>; DLQ em <a href="#f3">f3</a>; idempotência pelo message id em <a href="#g1">g1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Peças do Spring AMQP</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Declarables</b><p>Topologia de uma funcionalidade num bean.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Conversor</b><p>Tipo pelo parâmetro do listener; pacotes confiáveis restritos.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Listener</b><p>Payload validado e metadados por parâmetro.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-h2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Uma aplicação declara um bean <code>Declarables</code> com uma exchange direct, uma fila durável com DLX e o binding entre elas. O que o Spring AMQP faz com isso na inicialização?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O RabbitAdmin não apaga nada; ele declara, e declarar o que já existe igual não muda nada.">Apaga as filas e bindings existentes no broker e recria a topologia inteira a cada inicialização.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A declaração é idempotente: cria o que falta e mantém o que já existe com os mesmos argumentos.">O RabbitAdmin declara no broker o que ainda não existe, sem recriar o resto.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A declaração acontece quando a conexão é aberta, não na primeira publicação.">Valida apenas o formato e adia a criação das filas até a primeira mensagem publicada pelo produtor.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Como evitar <code>ClassNotFoundException</code> quando dois serviços têm DTOs iguais em pacotes diferentes?</p>
+                <span class="tf-hint">Dica: de onde vem o tipo →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Deixar o tipo vir do parâmetro do <code>@RabbitListener</code> (o padrão inferido), em vez do cabeçalho <code>__TypeId__</code>. Se o cabeçalho for necessário, mapear nomes lógicos para classes locais com <code>setIdClassMapping</code>.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-h2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #h2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja a declaração da topologia completa no Spring:</p>
-                <pre class="te-code"><code>@Bean
-public Declarables topologiaPedidos() {
-    DirectExchange exchange = new DirectExchange("pedidos.direct");
-    Queue queue = QueueBuilder.durable("pedidos.queue")
-                              .deadLetterExchange("pedidos.dlx")
-                              .deadLetterRoutingKey("pedidos.dlq")
-                              .build();
-    Binding binding = BindingBuilder.bind(queue).to(exchange).with("pedido.novo");
-    return new Declarables(exchange, queue, binding);
-}</code></pre>
-                <p class="te-instrucao">O que o Spring AMQP faz com essa declaração durante o bootstrap da aplicação?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O provisionamento é idempotente e incremental; filas existentes não são apagadas na inicialização.">
-                    <span class="te-letter">A</span> Exclui todas as filas e bindings existentes no broker e recria a topologia completa a cada inicialização de contêiner da aplicação.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O objeto Declarables é a forma idiomática mais limpa de empacotar múltiplos artefatos de topologia AMQP para provisionamento automático pelo RabbitAdmin.">
-                    <span class="te-letter">B</span> O RabbitAdmin lê o bean Declarables e provisiona de forma declarativa e idempotente a exchange, a fila durável e os bindings no broker caso não existam.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O RabbitAdmin executa comandos DDL de declaração AMQP (exchangeDeclare, queueDeclare, queueBind) no broker na subida do contexto.">
-                    <span class="te-letter">C</span> Valida apenas o formato dos esquemas JSON e delega a criação dos artefatos AMQP para a primeira mensagem publicada pelo produtor.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual é a vantagem de utilizar a classe 'Declarables' no Spring AMQP em comparação a múltiplos métodos @Bean separados?</p>
-                  <span class="tf-hint">Dica: Pense em organização e coesão da topologia completa (Exchange, Fila, Bindings) em um único método →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Permite <strong>agrupar todos os componentes de uma topologia completa</strong> (a Exchange, as Filas principais e de DLQ e seus respectivos Bindings) em um <strong>único método coeso e atômico</strong>, tornando o código de configuração muito mais legível e evitando a proliferação de dezenas de pequenos métodos <code>@Bean</code> espalhados.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="h2">marcar dominado</button>
@@ -4450,216 +4155,142 @@ public Declarables topologiaPedidos() {
 
       <!-- h3 -->
       <article class="topic" id="h3">
-        <div class="th"><h3>Testar mensageria de verdade</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">idempotência & deduplicação</span></div></div>
+        <div class="th"><h3>Testar mensageria de verdade</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Spring AMQP</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Testes de integração rodando com mocks em memória validavam que o método de envio era chamado, mas não detectavam que a exchange não existia no RabbitMQ real de produção, causando falhas graves no deploy. A adoção de Testcontainers com uma instância oficial do RabbitMQ rodando no Docker durante a esteira de CI capturou 6 bugs de configuração de topologia antes do release.</p>
+          <b>Caso hipotético</b>
+          <p>Os testes do produtor usam um mock do <code>RabbitTemplate</code> e verificam que <code>convertAndSend</code> foi chamado. Tudo passa. Em produção, a routing key não casa com nenhum binding e as mensagens somem (c2). O teste provava que o método foi chamado, não que a mensagem chegava a algum lugar.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>A metodologia de <strong>Testes de Integração de Mensageria com Testcontainers</strong>: testar produtores, roteamento de exchanges, serialização JSON, consumo assíncrono, retries e Dead Letter Queues contra uma <strong>instância real do RabbitMQ rodando em container Docker</strong> durante o build do Maven/Gradle, sem usar mocks que falseiam o comportamento de rede.</p>
+        <div class="direto">
+          <b>O que é:</b> Testar a mensageria contra um RabbitMQ real, descartável, rodando em contêiner durante o teste, com <b>Testcontainers</b>. O teste publica pelo código de produção, deixa o roteamento, a conversão, o consumo e a DLQ acontecerem de verdade, e verifica o efeito final com espera assíncrona (<b>Awaitility</b>).
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Testar se um bote salva-vidas funciona jogando-o no mar agitado com pessoas reais dentro, em vez de testar olhando um desenho do barco no papel em uma sala climatizada.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Testar o bote salva-vidas na água, não conferindo o desenho dele. O desenho pode estar perfeito e o bote ter um furo.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite verificar, em uma instância real do broker, bindings, roteamento, permissões e regras de DLQ antes do deploy. Ainda é necessário cobrir versões, configuração e condições relevantes do ambiente; um teste não prova paridade total com produção.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O Testcontainers sobe a imagem do RabbitMQ no Docker e expõe a porta numa porta livre da máquina. Com <code>@ServiceConnection</code> (Spring Boot 3.1+), o Boot lê host, porta e credenciais do contêiner e configura a <code>ConnectionFactory</code> sozinho. O <code>RabbitAdmin</code> declara a topologia real e os listeners começam a consumir como em produção.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Mocks de <code>RabbitTemplate</code> são traiçoeiros: eles passam verde no teste, mas não testam se o seu JSON possui getters adequados, se a fila existe no broker ou se a routing key casa com os bindings reais.</p>
+          <div class="o">
+            <h4>O que só um broker real mostra</h4>
+            <p>Binding que não casa com a chave, argumento de fila incompatível, DLX mal apontada, conversor que não lê o JSON do produtor, retry que não para e listener que não confirma. Um mock não exercita nenhum desses caminhos.</p>
           </div>
         </div>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: mocks e broker compartilhado</div>
+            <div class="conteudo">Mocks passam sem testar nada do broker; um RabbitMQ de desenvolvimento compartilhado faz um teste consumir a mensagem do outro.</div>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>No Spring Boot 3.1+, utilize <code>@ServiceConnection</code> com <code>RabbitMQContainer</code> e <strong>Awaitility</strong> para validar assincronismo:</p>
-          <pre><code class="language-java">@SpringBootTest
+          <div class="depois">
+            <div class="lab">Depois: broker descartável por execução</div>
+            <div class="conteudo">Cada execução tem o próprio contêiner, a topologia real e asserções sobre o efeito final.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Verificar antes do deploy que a topologia, a conversão, o consumo, o retry e a DLQ funcionam juntos.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Mensageria falha na integração entre peças, não dentro de uma classe. Testes de integração com broker real pegam essa classe de erro; ainda assim, use a mesma versão de broker de produção e lembre que um teste não reproduz carga nem falhas de rede reais.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: Testcontainers, @ServiceConnection e Awaitility</h4>
+        <pre><code class="language-java">@SpringBootTest
 @Testcontainers
-class RabbitIntegrationTest {
+class PedidoMensageriaIT {
 
     @Container
     @ServiceConnection
-    static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:3.13-management-alpine");
+    static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:4-management"); // mesma versão de produção
 
-    @Autowired private PedidoProducer producer;
-    @Autowired private RelatorioRepository repository;
+    @Autowired PedidoPublisher publisher;
+    @Autowired NotaRepository notas;
+    @Autowired RabbitTemplate rabbitTemplate;
 
     @Test
-    void devePublicarConsumirEGravarNoBanco() {
-        // Publica evento assíncrono:
-        producer.publicarPedido(new PedidoCriadoEvent(99L, BigDecimal.valueOf(500)));
+    void pedidoPagoGeraNota() {
+        publisher.publicar(new PedidoPago(99L, new BigDecimal("500.00")));
+        await().atMost(Duration.ofSeconds(10))
+               .untilAsserted(() -&gt; assertThat(notas.findByPedidoId(99L)).isPresent());
+    }
 
-        // Awaitility aguarda até 5s para o consumidor terminar de processar em background:
-        await().atMost(5, SECONDS).untilAsserted(() -> {
-            var pedido = repository.findById(99L);
-            assertTrue(pedido.isPresent());
-            assertEquals(BigDecimal.valueOf(500), pedido.get().getTotal());
-        });
+    @Test
+    void payloadInvalidoVaiParaDlq() {
+        rabbitTemplate.send("pedidos.topic", "pedido.pago",
+                MessageBuilder.withBody("nao-e-json".getBytes()).build());
+        await().atMost(Duration.ofSeconds(10))
+               .until(() -&gt; rabbitTemplate.receive("fiscal.emitir-nota.dlq") != null);
     }
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O <code>@ServiceConnection</code> do Spring Boot descobre a porta dinâmica mapeada pelo Docker (ex: porta física 5672 do container mapeada para <code>32789</code> na máquina de teste) e sobrescreve automaticamente as propriedades <code>spring.rabbitmq.port</code> e <code>spring.rabbitmq.host</code> em tempo de teste.</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Testando envio para Dead Letter Queue sob falha provocada
-@Test
-void deveEnviarParaDlqQuandoPayloadForInvalido() {
-    rabbitTemplate.send("pedidos.v1.events", "pedido.pago", 
-        new Message("JSON_INVALIDO_CORROMPIDO".getBytes()));
+        <p class="vg-nota">Com o container como campo <code>static</code>, ele sobe uma vez por classe de teste. Para reaproveitar entre classes, use uma classe base ou uma configuração de teste compartilhada.</p>
 
-    await().atMost(5, SECONDS).untilAsserted(() -> {
-        Message dlqMsg = rabbitTemplate.receive("pedidos.dlq", 1000);
-        assertNotNull(dlqMsg);
-    });
-}</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Uso de <code>Thread.sleep(2000)</code> nos testes assíncronos:</strong> Testes com <code>sleep</code> fixo tornam o build do CI extremamente lento e causam falhas intermitentes (*Flaky Tests*) quando o runner do CI estiver sob alta concorrência de CPU. Use sempre <code>await().untilAsserted(...)</code> do Awaitility!</li>
+            <li><b><code>Thread.sleep</code> em teste assíncrono:</b> lento quando sobra tempo e instável quando o CI está carregado. Espere pela condição com Awaitility.</li>
+            <li><b>Estado entre testes:</b> mensagens que sobram numa fila contaminam o teste seguinte. Use ids únicos por teste ou limpe as filas usadas.</li>
+            <li><b>Imagem diferente da produção:</b> versões diferentes têm padrões diferentes (tipos de fila, limites). Fixe a mesma versão maior e menor.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Testando Mensageria de Verdade (Testcontainers e RabbitMQ Real)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Fim dos Mocks Superficiais</b>
-                    <p>Mockar o <code>RabbitTemplate</code> apenas testa que o método send() foi chamado. Não testa se a Exchange existe, se a routing key casa com o binding, se o JSON é válido nem se a DLQ funciona!</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Testcontainers com RabbitMQ Real</b>
-                    <p>Sobe um contêiner Docker oficial do RabbitMQ durante a execução dos testes de integração do JUnit 5 em menos de 3 segundos.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Anotação @ServiceConnection (Spring Boot 3.1+)</b>
-                    <p>Configura dinamicamente as propriedades de host, porta e credenciais do RabbitMQ efêmero sem nenhuma linha de boilerplate!</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Testes de contrato <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Testcontainers verifica um serviço contra o broker. Para garantir que produtor e consumidor de times diferentes concordam sobre o formato da mensagem, há testes de contrato orientados ao consumidor (Pact e Spring Cloud Contract suportam mensagens). Eles pegam a quebra de contrato antes de qualquer deploy.</p>
+            <span class="alem-src">Fontes: documentação do Testcontainers, módulo "RabbitMQ"; documentação do Spring Boot, "Testcontainers" (@ServiceConnection); documentação do Awaitility.</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Testes que Dependem de um RabbitMQ Compartilhado em Servidor de Dev:</b>
-                    <p>Testes de integração que conectam a um RabbitMQ central compartilhado quebram quando dois desenvolvedores rodam testes simultaneamente e um consome a mensagem do outro! Use contêineres descartáveis locais isolados com Testcontainers.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em testes com mensagens assíncronas, use a biblioteca <strong>Awaitility</strong> para aguardar de forma não-bloqueante a condição de sucesso: <code>await().atMost(5, SECONDS).untilAsserted(...)</code>.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> mensagem sem rota em <a href="#c2">c2</a>; DLQ em <a href="#f3">f3</a>; configuração base em <a href="#h1">h1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Testar de verdade</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Broker real</b><p>Testcontainers com a versão de produção.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Sem configuração</b><p><code>@ServiceConnection</code> liga o Boot ao contêiner.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Espera</b><p>Awaitility no efeito final, nunca sleep.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-h3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O teste do produtor usa um mock do <code>RabbitTemplate</code> e confirma que <code>convertAndSend</code> foi chamado com a routing key certa. Que erro esse teste não consegue pegar?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O mock registra os argumentos; uma chave errada no código seria pega.">Uma chamada ao método com a routing key escrita de forma diferente da que o teste espera.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O mock pega isso: se o método não for chamado, a verificação falha.">O produtor deixar de chamar o método de publicação em algum caminho do código.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O mock não tem broker: nenhum binding é avaliado.">Nenhum binding do broker casar com aquela routing key.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que usar Awaitility em vez de <code>Thread.sleep</code> num teste de mensageria?</p>
+                <span class="tf-hint">Dica: tempo fixo versus condição →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque o consumo é assíncrono e o tempo varia. Sleep fixo desperdiça tempo quando a mensagem chega rápido e falha quando o CI está lento. Awaitility verifica a condição repetidamente e termina assim que ela vale, até um limite.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-h3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #h3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Veja o teste de integração abaixo utilizando Testcontainers e Awaitility:</p>
-                <pre class="te-code"><code>@SpringBootTest
-@Testcontainers
-class PedidoConsumerIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:3.13-management-alpine");
-
-    @Autowired
-    private RabbitTemplate rabbitTemplate;
-
-    @Autowired
-    private PedidoRepository repository;
-
-    @Test
-    void deveProcessarMensagemEPersistirNoBanco() {
-        rabbitTemplate.convertAndSend("pedidos.exchange", "pedido.novo", new PedidoDto("123", 50.0));
-        
-        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> {
-            assertTrue(repository.existsByPedidoId("123"));
-        });
-    }
-}</code></pre>
-                <p class="te-instrucao">Por que o uso de 'Awaitility' é mandatório ao testar o consumo de mensagens assíncronas?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Contêineres de banco comportam-se como instâncias normais; consultas funcionam imediatamente após a confirmação do commit da transação.">
-                    <span class="te-letter">A</span> O Testcontainers impõe restrições de isolamento que impedem a leitura imediata de registros em tabelas relacionais antes do fechamento do contêiner.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O banco relacional oferece consistência imediata após commit; a assincronia decorre do transporte e processamento de mensageria.">
-                    <span class="te-letter">B</span> O driver do Spring Data JPA exige um atraso de sincronização entre o flush de escrita e a disponibilização de índices de consulta.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Em testes assíncronos, o término da publicação não coincide com o término do processamento. O Awaitility faz polling inteligente até que o assert seja satisfeito ou estoure o timeout.">
-                    <span class="te-letter">C</span> O consumo é assíncrono; após o envio, a mensagem viaja pela rede e roda em outra thread, exigindo polling inteligente até a persistência no banco.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que testes de integração com Testcontainers são superiores a mocks em arquiteturas de mensageria?</p>
-                  <span class="tf-hint">Dica: Pense na validação real de Bindings, regras de roteamento da Exchange, serialização JSON e comportamento da DLQ →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque mocks apenas fingem que enviaram dados; eles <strong>não validam a topologia real do broker</strong>. O Testcontainers sobe o RabbitMQ oficial completo em contêiner, testando <strong>bindings reais, serialização JSON verdadeira, roteamento por routing keys e redirecionamento de Dead Letter Queues</strong> com 100% de paridade com produção.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="h3">marcar dominado</button>

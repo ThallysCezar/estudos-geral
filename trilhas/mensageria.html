@@ -6067,49 +6067,56 @@ void onPedido(PedidoCriado evento) {                       // classe gerada a pa
       </article>
       <article class="topic" id="kf8">
         <div class="th"><h3>CDC com Debezium e Kafka Connect: o banco como fonte de eventos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">integração de dados</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um sistema legado de cadastro gravava clientes no PostgreSQL, e outros quatro serviços precisavam saber de cada alteração. A primeira solução foi um job que consultava a tabela a cada 5 minutos por <code>updated_at</code>. Ele perdia as exclusões, perdia alterações feitas duas vezes no intervalo e pesava no banco. Com o Debezium lendo o log de transações do PostgreSQL, cada inserção, alteração e exclusão passou a virar um evento no Kafka em menos de um segundo, sem mudar uma linha do sistema legado.</p>
+          <b>Caso hipotético</b>
+          <p>Um sistema legado de cadastro grava clientes no PostgreSQL, e outros quatro serviços precisam saber de cada alteração. A primeira solução é um job que consulta a tabela a cada poucos minutos por <code>updated_at</code>. Ele perde exclusões, perde alterações feitas duas vezes no intervalo e pesa no banco. Lendo o log de transações, cada mudança passa a virar um evento, na ordem, sem tocar no legado.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p><b>CDC (Change Data Capture)</b> é capturar as mudanças de um banco de dados lendo o log de transações dele, em vez de consultar as tabelas. O <b>Debezium</b> é o conector que faz isso para PostgreSQL, MySQL, SQL Server e outros. Ele roda dentro do <b>Kafka Connect</b>, o serviço do ecossistema Kafka que executa conectores: os de origem trazem dados de fora para tópicos, e os de destino levam de tópicos para fora.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> o extrato do banco. Em vez de comparar o saldo de hoje com o de ontem para adivinhar o que aconteceu, você lê o extrato, que lista cada movimentação na ordem em que ocorreu, inclusive as que se anulam.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Publicar eventos a partir de sistemas que você não pode alterar, alimentar buscas, caches e data lake com os dados do banco, e implementar o padrão outbox sem escrever o publicador.</p>
-                <p class="repl"><b>Veio substituir:</b> os jobs de consulta periódica por coluna de data e a escrita dupla, em que a aplicação grava no banco e publica no broker em duas operações separadas.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>A escrita dupla falha em silêncio: o banco confirma, a publicação falha e os sistemas divergem. O log de transações é a única fonte que contém tudo o que foi confirmado, na ordem certa. É também o caminho padrão para integrar legado sem reescrever.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> <b>CDC</b> (change data capture) é capturar as mudanças de um banco lendo o log de transações dele, em vez de consultar as tabelas. O <b>Debezium</b> é o conector que faz isso para PostgreSQL, MySQL, SQL Server e outros. Ele roda dentro do <b>Kafka Connect</b>, o serviço do ecossistema Kafka que executa conectores: os de origem trazem dados para tópicos, e os de destino levam de tópicos para fora.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> O extrato do banco. Em vez de comparar o saldo de hoje com o de ontem para adivinhar o que aconteceu, você lê o extrato, que lista cada movimentação na ordem, inclusive as que se anulam.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>No PostgreSQL, o Debezium cria um <b>slot de replicação lógica</b>: o banco guarda o WAL a partir da posição que o conector confirmou e envia cada mudança decodificada. Na primeira execução, o conector faz um <b>snapshot</b> das tabelas e depois segue o log. Cada mudança vira uma mensagem com o estado <code>before</code>, o <code>after</code>, a operação (c, u, d) e a posição no log. O Connect guarda a posição lida e retoma dali após falha.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>No PostgreSQL, configure <code>wal_level=logical</code> e um usuário com permissão de replicação.</li><li>Registre o conector no Kafka Connect com a lista de tabelas (<code>table.include.list</code>).</li><li>Para o outbox, capture só a tabela de outbox e use o roteador de eventos do Debezium para mandar cada linha ao tópico certo.</li><li>Monitore o atraso do conector e o tamanho do slot de replicação.</li><li>Trate os consumidores como idempotentes: a entrega é pelo menos uma vez.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>O Debezium cria um <b>slot de replicação lógica</b> no PostgreSQL. O banco passa a guardar o log (WAL) a partir da posição que o conector confirmou e envia cada mudança já decodificada. Na primeira execução, o conector faz um <b>snapshot</b> das tabelas e depois segue o log. Cada mudança vira uma mensagem com o estado <code>before</code>, o estado <code>after</code>, a operação (<code>c</code>, <code>u</code>, <code>d</code>) e a posição no log, num tópico por tabela. O Kafka Connect guarda a posição lida; se o conector cair, ele retoma dali.</p>
-            </div>
+          <div class="o">
+            <h4>CDC e outbox</h4>
+            <p>Capturar a tabela de negócio expõe o modelo de dados interno como evento. Para eventos de domínio, a aplicação grava numa tabela de outbox (g2) e o Debezium captura só ela; o <code>EventRouter</code> manda cada linha para o tópico certo. O CDC vira o relay, sem código de publicação na aplicação.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplo: conector Debezium para o outbox</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-json">// POST http://localhost:8083/connectors
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: consulta periódica ou escrita dupla</div>
+            <div class="conteudo">Jobs por coluna de data perdem exclusões e mudanças intermediárias; gravar e publicar separadamente diverge em falhas.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: ler o log que o banco já escreve</div>
+            <div class="conteudo">Toda mudança confirmada vira evento, na ordem, inclusive exclusões, sem alterar a aplicação de origem.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Publicar eventos a partir de sistemas que você não pode alterar, alimentar buscas, caches e data lake, e implementar o outbox sem escrever o publicador.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>O log de transações é a única fonte com tudo o que foi confirmado, na ordem certa. É o caminho padrão para integrar legado sem reescrever e para eliminar a escrita dupla.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: conector Debezium para a outbox</h4>
+        <pre><code class="language-json">// POST http://localhost:8083/connectors
 {
   "name": "orderflow-outbox",
   "config": {
@@ -6123,114 +6130,71 @@ void onPedido(PedidoCriado evento) {                       // classe gerada a pa
     "topic.prefix": "orderflow",
     "slot.name": "orderflow_outbox",
     "table.include.list": "public.outbox",
-
     "transforms": "outbox",
     "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
     "transforms.outbox.route.by.field": "aggregatetype",
     "transforms.outbox.route.topic.replacement": "${routedByValue}.eventos"
   }
 }
-
-// a aplicação só faz, na MESMA transação do pedido:
+// A aplicação Spring só faz, na MESMA transação do pedido:
 // INSERT INTO outbox (id, aggregatetype, aggregateid, type, payload) VALUES (...)</code></pre>
-          </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Slot de replicação parado:</b> se o conector fica fora do ar, o PostgreSQL guarda o WAL sem limite e o disco do banco enche. Alerte pelo tamanho do slot.</li>
+        <p class="vg-nota">No PostgreSQL, configure <code>wal_level=logical</code> e um usuário com permissão de replicação. A entrega é pelo menos uma vez: após uma queda, o conector pode reenviar mudanças já publicadas.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Slot de replicação parado:</b> com o conector fora do ar, o PostgreSQL guarda o WAL sem limite e o disco do banco enche. Alerte pelo tamanho do slot.</li>
             <li><b>Snapshot inicial de tabela grande:</b> pode levar horas e competir com a carga normal. Planeje a janela ou use snapshot incremental.</li>
-            <li><b>Expor a tabela interna como evento:</b> capturar a tabela de negócio direto acopla os consumidores ao seu modelo de dados. Para eventos de domínio, use a tabela de outbox.</li>
-            <li><b>Mudança de schema da tabela:</b> renomear ou remover coluna muda o evento. Vale a mesma regra de compatibilidade dos contratos.</li>
-            <li><b>Assumir entrega única:</b> após uma queda, o conector pode reenviar mudanças já publicadas. O consumidor precisa ser idempotente.</li>
-            </ul>
+            <li><b>Mudança de schema da tabela:</b> renomear ou remover coluna muda o evento; vale a mesma regra de compatibilidade dos contratos (kf7).</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> CDC não substitui evento de domínio <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O CDC de uma tabela de negócio mostra linhas alteradas, não a intenção ("status mudou para 3" em vez de "pedido cancelado pelo cliente"). Evento de domínio continua sendo desenhado; o CDC é o transporte. Laboratório: pare o conector, crie 100 pedidos, observe o slot crescer e religue; os 100 eventos devem chegar, na ordem.</p>
+            <span class="alem-src">Fontes: documentação do Debezium, "PostgreSQL Connector" e "Outbox Event Router"; documentação do Apache Kafka, "Kafka Connect"; documentação do PostgreSQL, "Logical Decoding" e "Replication Slots".</span>
           </div>
-          <div class="cs"><b>Laboratório no OrderFlow.</b><br>1. No Compose, suba PostgreSQL com <code>wal_level=logical</code>, Kafka e Kafka Connect com o Debezium.<br>2. Registre o conector apontando para a tabela de outbox do OrderFlow.<br>3. Pare o conector, crie 100 pedidos, observe o slot de replicação crescer e ligue de novo.<br><b>Pronto quando:</b> os 100 eventos chegam depois de religar, na ordem, e você registra o tamanho do slot antes e depois. <b>No plano de prática:</b> <a href="../lab/plano-de-pratica.html#m02">marco 02</a>.</div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: CDC com Debezium</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Ler o log, não a tabela</b>
-                    <p>O log de transações tem todas as mudanças confirmadas, na ordem, inclusive exclusões.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Kafka Connect executa</b>
-                    <p>O Debezium é um conector de origem; o Connect guarda a posição e retoma após falha.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Outbox sem publicador</b>
-                    <p>A aplicação grava na tabela de outbox, e o CDC publica.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: CDC substitui eventos de domínio?</b>
-                    <p>Não. O CDC de uma tabela de negócio mostra linhas alteradas, não a intenção. Evento de domínio continua sendo desenhado; o CDC é o transporte.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: o banco já escreve o log de tudo</b>
-                    <p>Em vez de criar um segundo registro das mudanças, leia o que o banco já mantém.</p>
-                  </div>
-                </div>
-              </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> outbox em <a href="#g2">g2</a>; idempotência em <a href="#g1">g1</a>; contratos em <a href="#kf7">kf7</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">CDC com Debezium</h4>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf8">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf8</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> O serviço de pedidos grava o pedido no PostgreSQL e depois publica o evento no Kafka. Em alguns casos o pedido existe no banco, mas o evento nunca chegou, porque a publicação falhou depois do commit.</p>
-                <p class="te-instrucao">Qual desenho elimina essa divergência?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Só inverte o problema: o evento pode ser publicado e a gravação falhar, criando evento de pedido que não existe.">
-                    <span class="te-letter">A</span> Publicar o evento no Kafka antes de gravar no banco, para garantir que o evento sempre exista quando o pedido for salvo.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Tentativas reduzem a frequência, mas a aplicação ainda pode cair entre o commit e a publicação.">
-                    <span class="te-letter">B</span> Envolver a gravação e a publicação num bloco try/catch com três tentativas de publicação antes de desistir e registrar o erro no log.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="A transação garante que pedido e evento são gravados juntos, e o CDC publica tudo o que foi confirmado.">
-                    <span class="te-letter">C</span> Gravar o evento numa tabela de outbox na mesma transação e publicar com CDC.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Ler o log</b><p>Todas as mudanças confirmadas, na ordem, com exclusões.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Kafka Connect</b><p>Executa o conector e retoma da posição salva.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Outbox sem publicador</b><p>A aplicação grava; o CDC publica.</p></div></div>
             </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que um slot de replicação parado é perigoso?</p>
-                  <span class="tf-hint">Dica: pense no que o banco precisa guardar →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Porque o PostgreSQL mantém o WAL desde a última posição confirmada pelo slot. Se o conector para de consumir, o log cresce sem limite e pode encher o disco do banco de produção.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf8" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O serviço de pedidos grava no PostgreSQL e depois publica no Kafka. Às vezes o pedido existe, mas o evento nunca chegou, porque a publicação falhou depois do commit. Que desenho elimina essa divergência?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Publicar antes do commit cria o problema inverso: evento de um pedido que sofreu rollback.">Publicar o evento no Kafka antes de gravar no banco, para que o evento sempre exista quando o pedido for salvo.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Retry reduz, mas não elimina: se o processo cair entre o commit e a publicação, o evento se perde.">Envolver a gravação e a publicação num try/catch com três tentativas antes de desistir e registrar o erro.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O evento entra na mesma transação do pedido e o CDC o publica a partir do log.">Gravar o evento numa outbox na mesma transação e publicar com CDC.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que um slot de replicação parado é perigoso?</p>
+                <span class="tf-hint">Dica: o que o banco precisa guardar →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque o PostgreSQL mantém o WAL desde a última posição confirmada pelo slot. Se o conector para de consumir, o log cresce sem limite e pode encher o disco do banco de produção.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -6239,170 +6203,133 @@ void onPedido(PedidoCriado evento) {                       // classe gerada a pa
       </article>
       <article class="topic" id="kf9">
         <div class="th"><h3>Kafka Streams: processar o fluxo com estado, janela e junção</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">processamento de streams</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>A área de risco queria um alerta quando um cliente fizesse mais de 10 pedidos em 5 minutos. A primeira versão era um consumidor comum que guardava contadores num mapa em memória. Quando a aplicação reiniciava, os contadores zeravam; com duas instâncias, cada uma via só parte dos pedidos do mesmo cliente. Reescrito com Kafka Streams, o contador passou a ficar num armazenamento local com cópia num tópico, agrupado por cliente e em janelas de tempo. Reinício e várias instâncias deixaram de ser problema.</p>
+          <b>Caso hipotético</b>
+          <p>A área de risco quer um alerta quando um cliente fizer mais de 10 pedidos em 5 minutos. A primeira versão é um consumidor que guarda contadores num mapa em memória. Quando a aplicação reinicia, os contadores zeram; com duas instâncias, cada uma vê só parte dos pedidos do mesmo cliente. Reescrita com Kafka Streams, a contagem sobrevive a reinícios e fica correta com várias instâncias.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p><b>Kafka Streams</b> é uma biblioteca Java para transformar, agregar e juntar fluxos de eventos do Kafka, dentro da sua própria aplicação. Não é um cluster separado: é um jar. Ela oferece dois tipos centrais. O <code>KStream</code> é o fluxo de fatos, um evento após o outro. A <code>KTable</code> é o último valor de cada chave, como uma tabela que se atualiza.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> o caixa do mercado que mantém o total parcial da compra. Ele não guarda todos os itens para somar no fim; a cada item que passa, atualiza o total. Se outro caixa assumir, ele continua a partir do total anotado, não do zero.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Calcular contagens e somas por janela de tempo, enriquecer um evento com dados de outro tópico, detectar padrões e manter visões materializadas, tudo com tolerância a falha.</p>
-                <p class="repl"><b>Veio substituir:</b> o consumidor escrito à mão com estado em memória ou num banco externo, e os jobs em lote que calculavam os mesmos números com horas de atraso.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>Estado é a parte difícil do processamento de eventos. Manter contadores corretos com reinício, rebalanceamento e várias instâncias, à mão, costuma dar errado. O Kafka Streams resolve isso com as mesmas garantias do Kafka.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> Kafka Streams é uma biblioteca Java para transformar, agregar e juntar fluxos de eventos do Kafka dentro da sua aplicação; não é um cluster separado, é um jar. Os dois tipos centrais: <b>KStream</b>, o fluxo de fatos, um evento após o outro; e <b>KTable</b>, o último valor de cada chave, como uma tabela que se atualiza a cada evento.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> O caixa que mantém o total parcial da compra. Ele não guarda todos os itens para somar no fim; a cada item, atualiza o total. Se outro caixa assumir, continua do total anotado, não do zero.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cada instância recebe partições, como um consumidor comum. Para operações com estado, a biblioteca mantém um armazenamento local (RocksDB) e grava cada alteração num <b>tópico de changelog</b>; se a instância cai, outra assume a partição e reconstrói o estado relendo o changelog. Quando a agregação usa outra chave, os eventos são regravados num <b>tópico de reparticionamento</b>, para todos os da mesma chave chegarem à mesma instância.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Defina a topologia com o <code>StreamsBuilder</code>: de onde lê, o que transforma, onde escreve.</li><li>Dê um <code>application.id</code> estável: ele é o grupo de consumo e o prefixo dos tópicos internos.</li><li>Agrupe pela chave certa; trocar a chave gera um tópico de reparticionamento.</li><li>Para operações sem duplicata no resultado, use <code>processing.guarantee=exactly_once_v2</code>.</li><li>Teste a topologia com o <code>TopologyTestDriver</code>, sem broker.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>Cada instância recebe partições, como um consumidor comum. Para operações com estado, a biblioteca mantém um <b>armazenamento local</b> (RocksDB) e grava cada alteração num <b>tópico de changelog</b>. Se a instância cai, outra assume a partição e reconstrói o estado relendo o changelog. Quando a agregação usa uma chave diferente da chave do tópico, os eventos são regravados num tópico de <b>reparticionamento</b>, para que todos os eventos da mesma chave cheguem à mesma instância. Janelas agrupam eventos pelo horário do evento, não pelo horário de chegada.</p>
-            </div>
+          <div class="o">
+            <h4>Janelas e tempo do evento</h4>
+            <p>Janelas agrupam eventos pelo horário do evento, não pelo de chegada. Um evento que chega depois do fim da janela é descartado, a menos que haja um período de tolerância (grace). Decida isso de propósito: tolerância maior aceita atrasos, mas atrasa o resultado.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">@Configuration
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: estado à mão</div>
+            <div class="conteudo">Contadores em memória ou num banco externo, que se perdem em reinícios e se dividem entre instâncias; ou jobs em lote com horas de atraso.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: estado derivado do log</div>
+            <div class="conteudo">Estado local com cópia em changelog e chave garantindo que cada entidade é contada numa única instância.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Contar e somar por janela de tempo, enriquecer um evento com dados de outro tópico, detectar padrões e manter visões materializadas, com tolerância a falha.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Estado é a parte difícil do processamento de eventos. Manter contadores corretos com reinício, rebalance e várias instâncias, à mão, costuma dar errado. O Kafka Streams resolve isso com as garantias do próprio Kafka.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: alerta de volume por cliente no Spring</h4>
+        <pre><code class="language-java">// application.yml
+// spring.kafka.streams.application-id: risco-alerta-volume
+// spring.kafka.streams.properties.processing.guarantee: exactly_once_v2
+
+@Configuration
 @EnableKafkaStreams
 class AlertaVolumeTopologia {
-
     @Bean
     KStream&lt;String, PedidoCriado&gt; alertaDeVolume(StreamsBuilder builder) {
         KStream&lt;String, PedidoCriado&gt; pedidos = builder.stream("pedidos.eventos");
-
         pedidos
-            .groupBy((pedidoId, pedido) -&gt; pedido.getClienteId())       // troca a chave: reparticiona
+            .groupBy((pedidoId, pedido) -&gt; pedido.getClienteId())             // troca a chave: reparticiona
             .windowedBy(TimeWindows.ofSizeWithNoGrace(Duration.ofMinutes(5)))
-            .count(Materialized.as("pedidos-por-cliente"))               // estado local + changelog
+            .count(Materialized.as("pedidos-por-cliente"))                   // estado local + changelog
             .toStream()
             .filter((janela, total) -&gt; total &gt; 10)
             .map((janela, total) -&gt; KeyValue.pair(janela.key(), new AlertaVolume(janela.key(), total)))
             .to("risco.alertas");
-
         return pedidos;
     }
-}
+}</code></pre>
+        <p class="vg-nota">Teste a topologia com o <code>TopologyTestDriver</code>, sem broker. O <code>application.id</code> é o grupo de consumo e o prefixo dos tópicos internos: mantenha-o estável.</p>
 
-// application.yml
-// spring.kafka.streams.application-id: risco-alerta-volume
-// spring.kafka.streams.properties.processing.guarantee: exactly_once_v2</code></pre>
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Mudar o <code>application.id</code>:</b> a aplicação vira um grupo novo, relê tudo e cria novos tópicos internos.</li>
+            <li><b>Junção entre tópicos com particionamento diferente:</b> a junção exige a mesma chave e o mesmo número de partições dos dois lados.</li>
+            <li><b>Usar para tudo:</b> se o trabalho é só consumir e gravar num banco, um listener comum é mais simples.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Estado grande e réplicas de standby <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Reconstruir gigabytes de changelog leva tempo. <code>num.standby.replicas</code> mantém cópias aquecidas do estado em outras instâncias, e disco persistente evita reler tudo a cada reinício. Para processamento de fluxo em cluster dedicado, alternativas como Apache Flink seguem a mesma ideia de estado derivado do log.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, "Kafka Streams" (core concepts, architecture, windowing); documentação do Spring for Apache Kafka, "Apache Kafka Streams Support".</span>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Mudar o <code>application.id</code>:</b> a aplicação vira um grupo novo, relê tudo do início e cria novos tópicos internos.</li>
-            <li><b>Junção entre tópicos com número de partições diferente:</b> a junção exige a mesma chave e o mesmo particionamento dos dois lados; sem isso, a aplicação nem sobe.</li>
-            <li><b>Estado grande e reinício lento:</b> reconstruir gigabytes de changelog leva tempo. Use réplicas de standby e disco persistente.</li>
-            <li><b>Evento atrasado fora da janela:</b> sem período de tolerância, o evento que chega depois do fim da janela é descartado. Decida isso de propósito.</li>
-            <li><b>Usar para tudo:</b> se o trabalho é consumir e gravar num banco, um listener comum é mais simples.</li>
-            </ul>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> partição e chave em <a href="#kf1">kf1</a>; compactação e KTable em <a href="#kf3">kf3</a>; transações em <a href="#kf4">kf4</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Kafka Streams</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>KStream e KTable</b><p>Fluxo de fatos e último valor por chave.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Estado</b><p>Local, com cópia num tópico de changelog.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Chave manda</b><p>Agregar exige os eventos da chave na mesma instância.</p></div></div>
+            </div>
           </div>
-          <div class="cs"><b>Laboratório no OrderFlow.</b><br>1. Escreva a topologia que conta pedidos por cliente em janelas de 5 minutos e publica um alerta.<br>2. Teste a topologia com o <code>TopologyTestDriver</code>, sem broker.<br>3. Rode duas instâncias, derrube uma no meio da janela e confira a contagem.<br><b>Pronto quando:</b> a contagem continua correta depois da queda e o alerta é publicado uma vez só. <b>No plano de prática:</b> extensão opcional, fora dos doze marcos.</div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: Kafka Streams</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>KStream e KTable</b>
-                    <p>Fluxo de fatos e último valor por chave: os dois tipos que compõem as topologias.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Estado tolerante a falha</b>
-                    <p>Armazenamento local com cópia num tópico de changelog.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Chave manda</b>
-                    <p>Agregar e juntar exige todos os eventos da chave na mesma instância.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: Kafka Streams precisa de um cluster próprio?</b>
-                    <p>Não. É uma biblioteca que roda dentro da sua aplicação Java; escalar é subir mais instâncias com o mesmo application.id.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: o estado é derivado do log</b>
-                    <p>Tudo o que a aplicação guarda pode ser reconstruído relendo tópicos. Por isso ela pode cair sem perder contagem.</p>
-                  </div>
-                </div>
-              </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf9" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um consumidor conta pedidos por cliente num mapa em memória. Com duas instâncias, os alertas saem errados, e a cada reinício as contagens zeram. Qual a causa e a correção?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O estado fica fora do Kafka e se divide entre instâncias; Kafka Streams reparticiona por cliente e guarda o estado em changelog.">Estado fora do Kafka e dividido entre instâncias; agregar por cliente com Kafka Streams.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Uma partição limita a uma instância, mas o mapa continua zerando a cada reinício.">O tópico tem partições demais; reduzir para uma única partição garante que só uma instância conte.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Commit manual não guarda o mapa; a contagem continua presa à memória da instância.">Falta commit manual do offset; confirmando só depois de atualizar o mapa, as contagens deixam de se perder.</button>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf9">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf9</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Como o Kafka Streams recupera o estado depois que uma instância cai?</p>
+                <span class="tf-hint">Dica: tópico de changelog →</span>
               </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um consumidor conta pedidos por cliente num mapa em memória para gerar alertas. Com duas instâncias, os alertas ficaram errados, e a cada reinício as contagens voltam a zero.</p>
-                <p class="te-instrucao">Qual é a causa e a correção?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O agrupamento por chave leva todos os eventos do cliente à mesma instância, e o changelog recupera o estado após reinício.">
-                    <span class="te-letter">A</span> O estado está fora do Kafka e os eventos do cliente se dividem entre instâncias; agrupar por cliente com Kafka Streams resolve os dois.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Uma partição elimina o paralelismo e não resolve a perda do estado em memória no reinício.">
-                    <span class="te-letter">B</span> O tópico tem partições demais; reduzir para uma única partição garante que só uma instância consuma e o contador fique consistente.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O commit controla o que é relido, mas o mapa em memória continua zerando e dividido entre instâncias.">
-                    <span class="te-letter">C</span> Falta commit manual do offset; confirmando só depois de atualizar o mapa, as contagens deixam de se perder nos reinícios.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Como o Kafka Streams recupera o estado depois que uma instância cai?</p>
-                  <span class="tf-hint">Dica: pense no tópico de changelog →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Cada alteração do armazenamento local é gravada num tópico de changelog. A instância que assume a partição relê esse tópico e reconstrói o estado antes de continuar o processamento.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Cada alteração do armazenamento local é gravada num tópico de changelog. A instância que assume a partição relê esse tópico e reconstrói o estado antes de continuar o processamento.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -6411,59 +6338,61 @@ class AlertaVolumeTopologia {
       </article>
       <article class="topic" id="kf10">
         <div class="th"><h3>Event sourcing na prática: o estado como soma dos eventos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">modelagem por eventos</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Num sistema de conta digital, o saldo era uma coluna atualizada a cada operação. Quando um cliente contestou um valor, o time não conseguiu explicar como o saldo tinha chegado ali: a coluna guardava só o número final. Depois da mudança para event sourcing, cada depósito, saque e estorno passou a ser um evento gravado e nunca alterado. O saldo virou o resultado da soma desses eventos, e qualquer valor passou a ser explicável linha a linha.</p>
+          <b>Caso hipotético</b>
+          <p>Numa conta digital, o saldo é uma coluna atualizada a cada operação. Um cliente contesta um valor e o time não consegue explicar como o saldo chegou ali: a coluna guarda só o número final. Com event sourcing, cada depósito, saque e estorno é um evento gravado e nunca alterado, e o saldo de qualquer data pode ser recalculado e explicado.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p><b>Event sourcing</b> é guardar, como fonte da verdade, a sequência de eventos que aconteceram com uma entidade, em vez do estado atual dela. O estado é calculado aplicando os eventos em ordem. Os eventos são fatos no passado (<code>PedidoCriado</code>, <code>ItemAdicionado</code>, <code>PedidoPago</code>), só são acrescentados e nunca são alterados nem apagados.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> o livro-caixa da contabilidade. O contador não apaga um lançamento errado: ele faz um lançamento de estorno. O saldo é a soma do livro, e o livro conta a história inteira.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Ter auditoria completa por construção, reconstruir o estado em qualquer ponto do tempo, criar novas visões dos dados relendo o histórico e investigar defeitos reproduzindo a sequência exata.</p>
-                <p class="repl"><b>Veio substituir:</b> a tabela de estado atual acompanhada de uma tabela de auditoria paralela, que costumava ficar incompleta e divergir do estado.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>Em domínios financeiros e regulados, saber como se chegou a um valor é requisito. Mas o custo é alto: modelagem, versionamento de eventos e consultas ficam mais difíceis. Saber quando não usar é tão importante quanto saber usar.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> Event sourcing é guardar, como fonte da verdade, a sequência de eventos que aconteceram com uma entidade, em vez do estado atual. O estado é calculado aplicando os eventos em ordem. Os eventos são fatos no passado (<code>PedidoCriado</code>, <code>PedidoPago</code>), só são acrescentados e nunca são alterados nem apagados.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> O livro-caixa da contabilidade. O contador não apaga um lançamento errado: faz um lançamento de estorno. O saldo é a soma do livro, e o livro conta a história inteira.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Para executar um comando, o serviço carrega os eventos do agregado, aplica um a um para obter o estado, valida a regra e gera novos eventos. A gravação informa a versão esperada; se outra transação gravou antes, a restrição única em (agregado, versão) falha e o comando é repetido. Com muitos eventos, um <b>snapshot</b> periódico guarda o estado numa versão, e a carga lê só os posteriores.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Use só nos agregados em que o histórico tem valor de negócio (conta, pedido, apólice). O resto fica em CRUD.</li><li>Grave os eventos numa tabela só de inserção, com a versão do agregado.</li><li>Controle a concorrência com restrição única em <code>(agregado_id, versao)</code>.</li><li>Para consultas, mantenha projeções (visões de leitura) atualizadas pelos eventos.</li><li>Publique os eventos para outros serviços com outbox ou CDC.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>Para executar um comando, o serviço carrega os eventos do agregado, aplica um a um para obter o estado atual, valida a regra e gera novos eventos. A gravação informa a versão esperada; se outra transação gravou antes, a restrição única falha e o comando é repetido. Quando o agregado tem muitos eventos, um <b>snapshot</b> periódico guarda o estado numa versão, e a carga lê só os eventos posteriores. As consultas não leem os eventos: leem <b>projeções</b>, tabelas montadas a partir deles, que podem ser apagadas e reconstruídas.</p>
-            </div>
+          <div class="o">
+            <h4>Projeções para ler</h4>
+            <p>Consultas não leem os eventos: leem <b>projeções</b>, tabelas montadas a partir deles, que podem ser apagadas e reconstruídas. Event sourcing costuma vir junto de CQRS (modelos separados para escrever e ler), mas um não exige o outro.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">-- o armazenamento: só INSERT; a restrição única é o controle de concorrência
-CREATE TABLE evento (
-  agregado_id UUID        NOT NULL,
-  versao      INT         NOT NULL,
-  tipo        TEXT        NOT NULL,
-  dados       JSONB       NOT NULL,
-  criado_em   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (agregado_id, versao)
-);
 
-// os fatos e o estado calculado a partir deles
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: estado atual mais auditoria paralela</div>
+            <div class="conteudo">Uma tabela com o valor atual e outra de auditoria mantida à parte, que costuma ficar incompleta e divergir.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: a história é o dado</div>
+            <div class="conteudo">Auditoria por construção, estado reconstruível em qualquer ponto do tempo e novas visões criadas relendo o histórico.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Ter auditoria completa, reconstruir o estado em qualquer data, criar visões novas a partir do histórico e reproduzir defeitos com a sequência exata.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Em domínios financeiros e regulados, saber como se chegou a um valor é requisito. Mas o custo é alto: modelagem, versionamento de eventos e consultas ficam mais difíceis. Saber quando não usar importa tanto quanto saber usar.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: armazenamento só de inserção e estado calculado</h4>
+        <pre><code class="language-java">// CREATE TABLE evento (
+//   agregado_id UUID NOT NULL, versao INT NOT NULL, tipo TEXT NOT NULL,
+//   dados JSONB NOT NULL, criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+//   PRIMARY KEY (agregado_id, versao)          -- controle de concorrência
+// );
+
 sealed interface EventoConta permits Depositado, Sacado {}
 record Depositado(BigDecimal valor) implements EventoConta {}
 record Sacado(BigDecimal valor) implements EventoConta {}
@@ -6480,110 +6409,69 @@ record Conta(BigDecimal saldo, int versao) {
             case Sacado s     -&gt; new Conta(saldo.subtract(s.valor()), versao + 1);
         };
     }
-    Sacado sacar(BigDecimal valor) {                 // o comando valida e devolve o fato
+    Sacado sacar(BigDecimal valor) {               // o comando valida e devolve o fato
         if (saldo.compareTo(valor) &lt; 0) throw new SaldoInsuficiente();
         return new Sacado(valor);
     }
 }
-// gravar: INSERT ... (agregado_id, versao = conta.versao() + 1); conflito = repetir o comando</code></pre>
+// gravar com versao = conta.versao() + 1; conflito de chave = repetir o comando</code></pre>
+        <p class="vg-nota">Publique os eventos para outros serviços com outbox ou CDC (g2, kf8). Use event sourcing só nos agregados em que o histórico tem valor de negócio; o resto fica em CRUD.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Kafka como armazenamento dos agregados:</b> ele não oferece leitura por entidade nem controle de versão esperada. Guarde em banco e publique no Kafka.</li>
+            <li><b>Mudar a estrutura de um evento antigo:</b> eventos são imutáveis. Crie uma versão nova e converta os antigos na leitura (upcasting).</li>
+            <li><b>Dado pessoal no evento:</b> a LGPD dá direito à exclusão e o evento não se apaga. Guarde o dado pessoal fora ou cifre com chave por titular e descarte a chave.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Orientado a eventos não é event sourcing <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Arquitetura orientada a eventos é como os serviços se comunicam; event sourcing é como um serviço guarda o próprio estado. Dá para ter um sem o outro. Ferramentas como Axon Framework e EventStoreDB oferecem armazenamento e projeções prontos, mas a tabela só de inserção acima já cobre muitos casos.</p>
+            <span class="alem-src">Fontes: Martin Fowler, "Event Sourcing" (martinfowler.com); Chris Richardson, padrão "Event Sourcing" (microservices.io); Greg Young, "CQRS Documents".</span>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Usar no sistema inteiro:</b> cadastros simples viram muito mais código sem ganho. Aplique por agregado.</li>
-            <li><b>Usar o Kafka como armazenamento dos agregados:</b> o Kafka não oferece leitura por entidade nem controle de versão esperada. Guarde em banco e publique no Kafka.</li>
-            <li><b>Mudar a estrutura de um evento antigo:</b> eventos são imutáveis. Crie uma versão nova do evento e converta os antigos na leitura.</li>
-            <li><b>Dado pessoal no evento:</b> a LGPD dá direito à exclusão, e o evento não se apaga. Guarde o dado pessoal fora do evento ou cifre com chave por titular e descarte a chave.</li>
-            <li><b>Consultar direto os eventos:</b> listar e filtrar sobre o histórico é lento. Consultas usam projeções.</li>
-            </ul>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> outbox em <a href="#g2">g2</a>; CDC em <a href="#kf8">kf8</a>; reprocessamento em <a href="#kf11">kf11</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Event sourcing</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Eventos são a verdade</b><p>Estado calculado aplicando os fatos em ordem.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Só inserção, com versão</b><p>Restrição única resolve a concorrência.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Projeções</b><p>Visões de leitura reconstruíveis.</p></div></div>
+            </div>
           </div>
-          <div class="cs"><b>Laboratório no OrderFlow.</b><br>1. Modele o ciclo de vida do pedido (criado, pago, enviado, cancelado) como eventos numa tabela só de inserção.<br>2. Calcule o estado do pedido aplicando os eventos e crie uma projeção de consulta.<br>3. Dispare dois comandos simultâneos sobre o mesmo pedido.<br><b>Pronto quando:</b> um dos comandos falha por conflito de versão e é repetido, e a projeção pode ser apagada e reconstruída do zero com o mesmo resultado. <b>No plano de prática:</b> extensão opcional, fora dos doze marcos.</div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: Event sourcing</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Eventos são a verdade</b>
-                    <p>O estado é calculado aplicando os fatos em ordem.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Só inserção, com versão</b>
-                    <p>A restrição única por agregado e versão resolve a concorrência.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Projeções para ler</b>
-                    <p>Visões de leitura são derivadas e podem ser reconstruídas.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: event sourcing é o mesmo que arquitetura orientada a eventos?</b>
-                    <p>Não. Orientada a eventos é como os serviços se comunicam. Event sourcing é como um serviço guarda o próprio estado. Dá para ter um sem o outro.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: livro-caixa, não saldo</b>
-                    <p>Pergunte se o negócio precisa da história ou só do valor atual. Se só do valor atual, não use.</p>
-                  </div>
-                </div>
-              </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf10" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um time quer event sourcing em todo o sistema, inclusive no cadastro de categorias, que muda uma vez por mês sem requisito de auditoria. O módulo de conta corrente precisa explicar cada saldo ao regulador. Qual a recomendação?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Padronizar paga o custo de event sourcing onde ele não traz nada.">Adotar em todo o sistema, porque misturar dois modelos de persistência confunde o time.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O histórico tem valor na conta corrente; nas categorias, CRUD basta.">Usar na conta corrente e manter CRUD nas categorias.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Uma tabela de log paralela é a auditoria que costuma divergir do estado.">Não adotar em nenhum e registrar numa tabela de log o saldo anterior e o novo a cada atualização.</button>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf10">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf10</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Como o event sourcing evita que duas operações simultâneas corrompam o mesmo agregado?</p>
+                <span class="tf-hint">Dica: versão esperada →</span>
               </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um time quer adotar event sourcing em todo o sistema, incluindo o cadastro de categorias de produto, que muda uma vez por mês e não tem requisito de auditoria. O módulo de conta corrente precisa explicar cada saldo ao regulador.</p>
-                <p class="te-instrucao">Qual é a recomendação correta?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Padronizar aqui multiplica o custo de modelagem, versionamento e consulta em módulos que não ganham nada com o histórico.">
-                    <span class="te-letter">A</span> Adotar em todo o sistema, porque misturar dois modelos de persistência confunde o time e a padronização compensa o custo.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O histórico tem valor de negócio na conta e nenhum nas categorias; aplicar por agregado concentra o custo onde há retorno.">
-                    <span class="te-letter">B</span> Usar na conta corrente e manter CRUD nas categorias.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A tabela de log paralela tende a divergir do estado, e não permite reconstruir o saldo nem criar novas visões.">
-                    <span class="te-letter">C</span> Não adotar em nenhum, e criar uma tabela de log com o saldo anterior e o novo a cada atualização da conta corrente.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Como o event sourcing evita que duas operações simultâneas corrompam o mesmo agregado?</p>
-                  <span class="tf-hint">Dica: pense na versão esperada →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Cada evento é gravado com a próxima versão do agregado, e há uma restrição única em (agregado, versão). Se duas transações tentam gravar a mesma versão, uma falha e repete o comando sobre o estado atualizado.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Cada evento é gravado com a próxima versão do agregado, e há restrição única em (agregado, versão). Se duas transações tentam a mesma versão, uma falha e repete o comando sobre o estado atualizado.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -6592,164 +6480,125 @@ record Conta(BigDecimal saldo, int versao) {
       </article>
       <article class="topic" id="kf11">
         <div class="th"><h3>Reprocessamento em escala: reler o passado sem repetir os efeitos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">operação</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um defeito no cálculo de imposto ficou três dias em produção e gravou valores errados em 40 mil notas. Corrigido o código, o time reposicionou o offset do grupo para três dias atrás. O cálculo foi refeito, mas o mesmo consumidor também enviava e-mail ao cliente a cada nota: 40 mil clientes receberam o e-mail de novo. O reprocessamento foi refeito do jeito certo com um consumidor separado, só de recálculo, gravando numa tabela nova, e a troca foi feita depois da conferência.</p>
+          <b>Caso hipotético</b>
+          <p>Um defeito no cálculo de imposto fica dias em produção e grava valores errados em milhares de notas. Corrigido o código, o time volta o offset do grupo. O cálculo é refeito, mas o mesmo consumidor também envia e-mail ao cliente a cada nota: todos recebem o e-mail de novo. O conserto de um incidente vira outro.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p><b>Reprocessar</b> é ler de novo eventos que já foram consumidos, para corrigir o resultado de um defeito, preencher uma visão nova ou recuperar mensagens que foram para o tópico de erro. No Kafka isso é possível porque ler não apaga: basta mudar a posição de leitura. O difícil é o que vem junto: refazer o cálculo <b>sem repetir os efeitos externos</b> e sem derrubar o consumo normal.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> recontar os votos de uma urna. Recontar as cédulas é seguro e pode ser feito várias vezes. O que não pode é anunciar o resultado na televisão a cada recontagem.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Corrigir dados depois de um defeito, criar uma projeção nova com todo o histórico, devolver ao fluxo as mensagens do tópico de erro depois de corrigida a causa, e migrar um consumidor para um formato novo.</p>
-                <p class="repl"><b>Veio substituir:</b> os scripts de correção manual no banco, escritos às pressas durante o incidente e impossíveis de repetir ou auditar.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>Poder reprocessar é a principal vantagem do log sobre a fila, e é o que torna um defeito de consumo reversível. Mas sem preparação o reprocessamento vira um segundo incidente: efeitos duplicados, consumidores atrasados e clientes afetados.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> Reprocessar é ler de novo eventos já consumidos, para corrigir o resultado de um defeito, preencher uma visão nova ou devolver ao fluxo mensagens do tópico de erro. No Kafka isso é possível porque ler não apaga (kf3). O difícil é o que vem junto: refazer o cálculo <b>sem repetir os efeitos externos</b> e sem derrubar o consumo normal.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Recontar os votos de uma urna. Recontar é seguro e pode ser feito várias vezes. O que não pode é anunciar o resultado na televisão a cada recontagem.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Três caminhos. <b>Grupo novo</b>: começa de uma data e escreve num destino novo, enquanto o grupo atual segue; ao alcançar o presente, a leitura troca de destino. <b>Redefinir o offset</b> do grupo existente, com ele parado. <b>Republicar o tópico de erro</b> no tópico original depois de corrigida a causa. Em todos, a retenção define até onde dá para voltar.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Separe o consumidor em dois papéis: o que calcula e grava, e o que dispara efeitos externos (e-mail, pagamento, chamada a parceiro).</li><li>Garanta idempotência: reprocessar o mesmo evento precisa dar o mesmo resultado.</li><li>Para reconstruir uma visão, use um grupo novo gravando numa tabela nova e troque no fim.</li><li>Para repetir no mesmo grupo, pare o consumidor e use a redefinição de offset com <code>--dry-run</code> antes.</li><li>Limite a velocidade para não competir com o tráfego normal.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>Há três caminhos. No primeiro, um <b>grupo novo</b> começa do início do tópico (ou de uma data) e escreve num destino novo, enquanto o grupo atual segue; ao alcançar o presente, a leitura passa para o destino novo. No segundo, a <b>redefinição de offset</b> move a posição do grupo existente para uma data ou offset; o grupo precisa estar parado. No terceiro, as mensagens do <b>tópico de erro</b> são republicadas no tópico original ou num tópico de nova tentativa. Em todos, a retenção define até onde dá para voltar, e a ordem só é garantida dentro de cada partição.</p>
-            </div>
+          <div class="o">
+            <h4>Calcular é repetível, avisar não é</h4>
+            <p>Separe o consumidor que calcula e grava do que dispara efeitos externos (e-mail, pagamento, chamada a parceiro). O primeiro pode ser reprocessado à vontade; o segundo registra o que já tratou e ignora o repetido.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplo: comandos e a proteção contra efeito repetido</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-bash"># 1) ver o que a redefinição faria (o grupo precisa estar parado)
-kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
-  --group faturamento --topic pedidos.eventos \
-  --reset-offsets --to-datetime 2026-11-10T00:00:00.000 --dry-run
 
-# 2) aplicar
-kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
-  --group faturamento --topic pedidos.eventos \
-  --reset-offsets --to-datetime 2026-11-10T00:00:00.000 --execute
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: scripts de correção no banco</div>
+            <div class="conteudo">UPDATEs escritos às pressas durante o incidente, impossíveis de repetir ou auditar.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: reprocessar com segurança</div>
+            <div class="conteudo">Recalcular a partir do log, em paralelo, com efeitos protegidos e troca de destino só depois de conferir.</div>
+          </div>
+        </div>
 
-// no consumidor Java: o efeito externo só acontece uma vez por evento
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Corrigir dados depois de um defeito, criar uma projeção nova com todo o histórico, devolver mensagens da DLT ao fluxo e migrar um consumidor para um formato novo.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Poder reprocessar é o que torna um defeito de consumo reversível. Sem preparação, vira um segundo incidente: efeitos duplicados, consumidores atrasados e clientes afetados.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: redefinir com segurança e proteger o efeito</h4>
+        <pre><code class="language-java">// 1) Ver o que a redefinição faria (grupo parado):
+// kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group faturamento \
+//   --topic pedidos.eventos --reset-offsets --to-datetime 2026-11-10T00:00:00.000 --dry-run
+// 2) Aplicar: trocar --dry-run por --execute
+
+// No consumidor de efeitos: só uma vez por evento
 @KafkaListener(topics = "pedidos.eventos", groupId = "notificacao")
 @Transactional
-public void onPedido(PedidoCriado evento) {
+void onPedido(PedidoCriado evento) {
     // INSERT ... ON CONFLICT DO NOTHING; devolve false se o evento já foi tratado
     if (!eventosTratados.registrar(evento.getEventoId(), "notificacao")) return;
     email.enviarConfirmacao(evento);
 }</code></pre>
-          </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Efeito externo repetido:</b> e-mail, cobrança e chamada a parceiro acontecem de novo se o consumidor não registrar o que já tratou.</li>
+        <p class="vg-nota">Para reconstruir uma visão, prefira um grupo novo gravando numa tabela nova e troque a leitura depois de conferir. Limite a velocidade do reprocessamento para não competir com o tráfego normal.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
             <li><b>Redefinir offset com o grupo ativo:</b> o comando é recusado; e, se a aplicação subir no meio, ela confirma offsets por cima.</li>
-            <li><b>Retenção menor que o problema:</b> se o defeito durou 10 dias e a retenção é de 7, parte dos eventos já não existe.</li>
-            <li><b>Reprocessar na velocidade máxima:</b> o banco e os serviços chamados recebem dias de carga em minutos. Limite a taxa.</li>
-            <li><b>Republicar o tópico de erro sem corrigir a causa:</b> as mensagens falham de novo e voltam para o mesmo lugar.</li>
-            </ul>
+            <li><b>Retenção menor que o problema:</b> se o defeito durou mais que a retenção, parte dos eventos já não existe.</li>
+            <li><b>Reprocessar na velocidade máxima:</b> o banco e os serviços chamados recebem dias de carga em minutos.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Republicar a DLT <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Republicar o tópico de erro sem corrigir a causa só devolve as mensagens ao mesmo lugar. Corrija, republique um lote pequeno, confira, e então o resto. Laboratório: introduza um defeito no faturamento, reprocesse com um grupo novo numa tabela nova e confira que nenhuma notificação foi repetida.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, ferramenta "kafka-consumer-groups" (reset offsets); documentação do Spring for Apache Kafka, "Dead-letter Topic Processing".</span>
           </div>
-          <div class="cs"><b>Laboratório no OrderFlow.</b><br>1. Introduza de propósito um defeito no cálculo do consumidor de faturamento e deixe rodar.<br>2. Corrija e reprocesse com um grupo novo, gravando numa tabela nova.<br>3. Confira a tabela nova contra a antiga e troque a leitura.<br><b>Pronto quando:</b> os totais ficam corretos e o consumidor de notificação não enviou nenhuma mensagem repetida. <b>No plano de prática:</b> <a href="../lab/plano-de-pratica.html#m03">marco 03</a>.</div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: Reprocessamento</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Ler de novo é fácil</b>
-                    <p>O log guarda os eventos; mudar a posição de leitura basta.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>O efeito é o problema</b>
-                    <p>Cálculo pode repetir; efeito externo precisa de registro do que já foi feito.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Grupo novo, destino novo</b>
-                    <p>A forma mais segura de reconstruir é em paralelo, com troca no fim.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: reprocessar é só voltar o offset?</b>
-                    <p>Voltar o offset repete tudo o que o consumidor faz, inclusive e-mails e cobranças. Sem idempotência e sem separar os efeitos, o reprocessamento vira outro incidente.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: calcular é repetível, avisar não é</b>
-                    <p>Separe os consumidores por tipo de efeito antes de precisar reprocessar.</p>
-                  </div>
-                </div>
-              </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> retenção e replay em <a href="#kf3">kf3</a>; DLT em <a href="#kf5">kf5</a>; idempotência em <a href="#g1">g1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Reprocessamento</h4>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf11">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf11</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um defeito gravou totais errados numa tabela de relatório por dois dias. O mesmo consumidor que grava a tabela também envia uma notificação ao cliente. A retenção do tópico é de 7 dias.</p>
-                <p class="te-instrucao">Qual é a forma mais segura de corrigir os totais?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O consumidor atual também notifica: todos os clientes daqueles dois dias seriam avisados de novo.">
-                    <span class="te-letter">A</span> Voltar o offset do grupo atual em dois dias e deixar o consumidor corrigido processar tudo de novo, na velocidade máxima, para terminar rápido.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O grupo novo não dispara notificações nem interfere no consumo normal, e a conferência acontece antes da troca.">
-                    <span class="te-letter">B</span> Subir um consumidor só de recálculo, em grupo novo, gravando numa tabela nova, e trocar depois de conferir.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A correção manual não é repetível nem auditável, e ignora que os eventos corretos ainda estão no tópico.">
-                    <span class="te-letter">C</span> Corrigir os totais com um UPDATE manual no banco, calculado a partir de uma planilha exportada pelo time de negócio.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Ler de novo é fácil</b><p>Mudar a posição de leitura basta.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>O efeito é o problema</b><p>Efeito externo precisa de registro do que já foi feito.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Grupo novo, destino novo</b><p>Reconstruir em paralelo e trocar no fim.</p></div></div>
             </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que separar o consumidor que calcula do consumidor que dispara efeitos externos?</p>
-                  <span class="tf-hint">Dica: pense no que acontece ao reler o tópico →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Porque o cálculo pode ser repetido sem dano, mas e-mail, cobrança e chamada a parceiro não. Com consumidores separados, dá para reprocessar o cálculo sem repetir os efeitos.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf11" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um defeito gravou totais errados numa tabela de relatório por dois dias. O mesmo consumidor também notifica o cliente. A retenção é de 7 dias. Qual a forma mais segura de corrigir os totais?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Reprocessar no grupo atual repete as notificações e sobrecarrega os serviços.">Voltar o offset do grupo atual em dois dias e processar tudo de novo na velocidade máxima.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Só o cálculo é refeito, sem notificações, e a troca acontece depois de conferir.">Consumidor só de recálculo, em grupo novo e tabela nova, trocando depois de conferir.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Correção manual por planilha não é repetível nem auditável.">Corrigir os totais com um UPDATE manual calculado a partir de uma planilha exportada pelo negócio.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que separar o consumidor que calcula do que dispara efeitos externos?</p>
+                <span class="tf-hint">Dica: o que acontece ao reler →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque o cálculo pode ser repetido sem dano, mas e-mail, cobrança e chamada a parceiro não. Com consumidores separados, dá para reprocessar o cálculo sem repetir os efeitos.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -6758,171 +6607,131 @@ public void onPedido(PedidoCriado evento) {
       </article>
       <article class="topic" id="kf12">
         <div class="th"><h3>SNS, SQS e EventBridge: mensageria gerenciada na AWS</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">aws</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um time em AWS subiu um cluster Kafka gerenciado para um único fluxo: avisar três serviços quando um pedido era pago, com cerca de 50 eventos por segundo. O cluster custava mais que o resto do sistema e exigia atenção a partições e versões. O fluxo foi refeito com um tópico SNS distribuindo para três filas SQS, cada uma com sua fila de erro. O custo caiu para uma fração, e o time deixou de operar brokers.</p>
+          <b>Caso hipotético</b>
+          <p>Um time em AWS sobe um cluster Kafka gerenciado para um único fluxo: avisar três serviços quando um pedido é pago, em volume moderado. O cluster custa mais que o resto do sistema e exige atenção a partições e versões. Refeito com um tópico SNS distribuindo para três filas SQS, cada uma com sua DLQ, o fluxo fica mais barato e sem servidor para operar.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>São os três serviços de mensageria sem servidor da AWS. O <b>SQS</b> é fila: um consumidor busca a mensagem, processa e apaga. O <b>SNS</b> é publicação e assinatura: uma mensagem publicada no tópico é empurrada para todos os assinantes. O <b>EventBridge</b> é um barramento de eventos com roteamento por conteúdo: regras examinam o corpo do evento e o enviam a destinos, inclusive de outras contas e de serviços de terceiros.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> o SQS é a caixa de entrada de uma pessoa: as tarefas esperam até ela pegar. O SNS é o megafone: todos os que estão ouvindo recebem ao mesmo tempo. O EventBridge é a recepção de um prédio, que lê o envelope e decide para qual sala encaminhar.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Desacoplar serviços em AWS sem operar brokers, distribuir um evento para vários consumidores independentes e ligar eventos de serviços da própria AWS a funções e filas.</p>
-                <p class="repl"><b>Veio substituir:</b> o broker próprio mantido pelo time para fluxos de volume moderado, com o custo de operar cluster, versão e capacidade.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>Em AWS, a pergunta de arquitetura raramente é como subir o Kafka, e sim qual serviço usar. Escolher o log quando uma fila basta custa dinheiro e operação; escolher a fila quando se precisa de replay obriga a refazer depois.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> Os três serviços de mensageria sem servidor da AWS. <b>SQS</b> é fila: um consumidor busca a mensagem, processa e apaga. <b>SNS</b> é publicação e assinatura: a mensagem publicada no tópico é empurrada para todos os assinantes. <b>EventBridge</b> é um barramento com roteamento por conteúdo: regras examinam o corpo do evento e o enviam a destinos, inclusive de outras contas e de terceiros.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> SQS é a caixa de entrada de uma pessoa: as tarefas esperam até ela pegar. SNS é o megafone: todos que ouvem recebem ao mesmo tempo. EventBridge é a recepção do prédio, que lê o envelope e decide para qual sala encaminhar.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>No SQS, a mensagem recebida fica invisível para os outros pelo <b>visibility timeout</b>. Se o consumidor a apaga, acabou; se não apaga a tempo, ela reaparece. Depois de <code>maxReceiveCount</code> entregas, vai para a DLQ. A fila padrão entrega pelo menos uma vez e sem ordem; a FIFO ordena por <code>MessageGroupId</code> e deduplica numa janela de 5 minutos.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Para um evento com vários consumidores, publique no SNS e assine uma fila SQS por consumidor.</li><li>Configure em toda fila uma fila de erro (DLQ) com <code>maxReceiveCount</code>.</li><li>Ajuste o tempo de visibilidade para ser maior que o tempo de processamento.</li><li>Use fila FIFO só quando a ordem por entidade for requisito; ela tem menos vazão.</li><li>Precisa de replay longo, ordem em alto volume ou processamento de fluxo: use MSK (Kafka) ou Kinesis.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>No SQS, ao receber uma mensagem ela fica invisível para os outros consumidores pelo <b>tempo de visibilidade</b>. Se o consumidor apaga a mensagem, acabou; se não apaga a tempo, ela reaparece e é entregue de novo. Depois de <code>maxReceiveCount</code> entregas, vai para a fila de erro. A fila padrão entrega pelo menos uma vez e sem garantia de ordem; a FIFO ordena por <code>MessageGroupId</code> e elimina duplicatas numa janela de 5 minutos. O SNS entrega uma cópia a cada assinatura, com filtro por atributos. O EventBridge avalia cada evento contra os padrões das regras e pode arquivar eventos para reenviar depois.</p>
-            </div>
+          <div class="o">
+            <h4>Quando sair dos três</h4>
+            <p>Precisa de replay longo, ordem em alto volume ou processamento de fluxo: o serviço certo é um log, MSK (Kafka gerenciado) ou Kinesis. Fila para trabalho, tópico para distribuir, barramento para rotear, log só quando precisar de replay e ordem em volume.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">// build.gradle: io.awspring.cloud:spring-cloud-aws-starter-sqs  e  ...-starter-sns
 
-// consumir: a mensagem só é apagada se o método terminar sem exceção
-@Component
-class PedidoPagoListener {
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: broker próprio para tudo</div>
+            <div class="conteudo">Cluster, versão e capacidade operados pelo time, mesmo para fluxos de volume moderado.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: o serviço mais simples que atende</div>
+            <div class="conteudo">SNS com uma fila SQS por consumidor, cada uma com DLQ; log gerenciado só onde replay é requisito.</div>
+          </div>
+        </div>
 
-    @SqsListener("estoque-pedido-pago")
-    void onPedidoPago(PedidoPago evento) {
-        estoque.baixar(evento);          // exceção -&gt; a mensagem reaparece após o tempo de visibilidade
-    }
-}
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Desacoplar serviços em AWS sem operar brokers, distribuir um evento a vários consumidores independentes e ligar eventos de serviços da AWS a funções e filas.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Em AWS, a pergunta raramente é como subir o Kafka, e sim qual serviço usar. Escolher log quando fila basta custa dinheiro e operação; escolher fila quando se precisa de replay obriga a refazer depois.</p>
+          </div>
+        </div>
 
-// publicar no tópico: cada fila assinante recebe a sua cópia
+        <h4>Como usar: SNS para SQS com Spring Cloud AWS</h4>
+        <pre><code class="language-java">// dependências: io.awspring.cloud:spring-cloud-aws-starter-sqs e spring-cloud-aws-starter-sns
+
 @Service
 class PedidoPublisher {
     private final SnsTemplate sns;
     PedidoPublisher(SnsTemplate sns) { this.sns = sns; }
-
     void publicar(PedidoPago evento) {
-        sns.convertAndSend("pedido-pago", evento);
+        sns.convertAndSend("pedido-pago", evento);   // cada fila assinante recebe sua cópia
     }
 }
 
-# política de reenvio da fila (Terraform)
-# redrive_policy = jsonencode({ deadLetterTargetArn = aws_sqs_queue.estoque_dlq.arn, maxReceiveCount = 5 })</code></pre>
+@Component
+class EstoquePedidoPagoListener {
+    @SqsListener("estoque-pedido-pago")
+    void onPedidoPago(PedidoPago evento) {
+        estoque.baixar(evento);   // exceção: reaparece após o visibility timeout
+    }
+}
+
+// Terraform: redrive_policy = jsonencode({ deadLetterTargetArn = aws_sqs_queue.estoque_dlq.arn, maxReceiveCount = 5 })</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Visibility timeout menor que o processamento:</b> a mensagem reaparece enquanto ainda é tratada e outro consumidor a processa em paralelo.</li>
+            <li><b>FIFO com um único <code>MessageGroupId</code>:</b> serializa a fila inteira e elimina o paralelismo.</li>
+            <li><b>Esperar replay do SQS:</b> mensagem apagada não volta; se o requisito é reler o histórico, o serviço certo é um log.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Arquivo e reenvio no EventBridge <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O EventBridge pode arquivar eventos de um barramento e reenviá-los depois (archive and replay), o que dá um replay limitado sem operar Kafka. Laboratório com LocalStack: SNS com duas filas SQS, cada uma com DLQ e <code>maxReceiveCount</code> 3; faça um consumidor falhar sempre e confira que a outra fila segue sem ser afetada.</p>
+            <span class="alem-src">Fontes: documentação da AWS: Amazon SQS (visibility timeout, dead-letter queues, filas FIFO), Amazon SNS (fanout para SQS) e Amazon EventBridge (archive and replay); documentação do Spring Cloud AWS.</span>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Tempo de visibilidade menor que o processamento:</b> a mensagem reaparece enquanto ainda está sendo tratada, e outro consumidor a processa em paralelo.</li>
-            <li><b>Fila sem DLQ:</b> a mensagem que sempre falha fica circulando até o fim da retenção, consumindo processamento.</li>
-            <li><b>Assumir ordem na fila padrão:</b> ela não garante ordem nem entrega única. O consumidor precisa ser idempotente.</li>
-            <li><b>FIFO com um único grupo de mensagens:</b> um só <code>MessageGroupId</code> serializa a fila inteira e elimina o paralelismo.</li>
-            <li><b>Esperar replay:</b> no SQS, a mensagem apagada não volta. Se o requisito é reler o histórico, o serviço certo é um log.</li>
-            </ul>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> mapa de brokers gerenciados em <a href="#j2">j2</a>; fila e log em <a href="#j1">j1</a>; DLQ em <a href="#f3">f3</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Mensageria na AWS</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>SQS é fila</b><p>Recebe, processa, apaga; visibility timeout controla a reentrega.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>SNS distribui</b><p>Uma cópia por assinatura; com SQS, um consumidor por fila.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>EventBridge roteia</b><p>Regras por conteúdo, com arquivo e reenvio.</p></div></div>
+            </div>
           </div>
-          <div class="cs"><b>Laboratório no OrderFlow.</b><br>1. No LocalStack, crie um tópico SNS com duas filas SQS assinantes, cada uma com a sua fila de erro.<br>2. Faça um dos consumidores falhar sempre para uma mensagem e configure <code>maxReceiveCount</code> em 3.<br>3. Reduza o tempo de visibilidade para menos que o processamento e observe a entrega duplicada.<br><b>Pronto quando:</b> a mensagem com defeito para na fila de erro depois de 3 tentativas e a outra fila segue sem ser afetada. <b>No plano de prática:</b> extensão opcional, fora dos doze marcos.</div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: SNS, SQS e EventBridge</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>SQS é fila</b>
-                    <p>Um consumidor recebe, processa e apaga; o tempo de visibilidade controla a reentrega.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>SNS distribui</b>
-                    <p>Uma publicação, uma cópia por assinatura; SNS com SQS dá um consumidor independente por fila.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>EventBridge roteia</b>
-                    <p>Regras por conteúdo do evento, com arquivo e reenvio.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: SQS é o Kafka da AWS?</b>
-                    <p>Não. SQS é fila: a mensagem some depois de processada. O equivalente ao Kafka na AWS é o MSK, e o Kinesis é o log próprio da AWS.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: comece pelo mais simples que atende</b>
-                    <p>Fila para trabalho, tópico para distribuir, barramento para rotear, log só quando precisar de replay e ordem em volume.</p>
-                  </div>
-                </div>
-              </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf12" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Em AWS, o evento de pedido pago precisa chegar a estoque, fiscal e notificação, em volume moderado. Cada serviço deve falhar e tentar de novo sem afetar os outros. Não há requisito de reler o histórico. Qual desenho tem o menor custo de operação?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Cada serviço tem sua fila e sua DLQ; nada para operar além da configuração.">SNS com três filas SQS assinantes, cada uma com sua DLQ.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Funciona, mas paga cluster e operação por um replay que ninguém pediu.">Um cluster MSK com um tópico de três partições e um grupo de consumo por serviço, para ter replay disponível.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Numa fila única, o primeiro que apagar a mensagem a tira dos outros dois.">Uma única fila SQS lida pelos três serviços, que apagam a mensagem depois de processar a sua parte.</button>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf12">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf12</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que é o visibility timeout do SQS?</p>
+                <span class="tf-hint">Dica: o consumidor cai no meio →</span>
               </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Em AWS, o evento de pedido pago precisa chegar a três serviços (estoque, fiscal e notificação), a cerca de 50 eventos por segundo. Cada serviço deve falhar e tentar de novo sem afetar os outros. Não há requisito de reler o histórico.</p>
-                <p class="te-instrucao">Qual desenho atende com o menor custo de operação?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Cada serviço tem a própria fila, com tentativas e DLQ independentes, e não há broker para operar.">
-                    <span class="te-letter">A</span> Um tópico SNS com três filas SQS assinantes, cada uma com a sua fila de erro.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Funciona, mas traz custo e operação de cluster para um requisito que não inclui replay nem volume alto.">
-                    <span class="te-letter">B</span> Um cluster Kafka gerenciado (MSK) com um tópico de três partições e um grupo de consumo por serviço, para ter retenção e replay disponíveis.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Numa fila, cada mensagem é entregue a um só consumidor: dois dos três serviços não a receberiam.">
-                    <span class="te-letter">C</span> Uma única fila SQS lida pelos três serviços, que apagam a mensagem depois de processar a parte que interessa a cada um.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que é o tempo de visibilidade do SQS?</p>
-                  <span class="tf-hint">Dica: pense no que acontece se o consumidor cai no meio →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">É o período em que uma mensagem recebida fica invisível para os outros consumidores. Se o consumidor não apagar a mensagem dentro desse tempo, ela reaparece e é entregue de novo.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">É o período em que uma mensagem recebida fica invisível para os outros consumidores. Se o consumidor não a apagar dentro desse tempo, ela reaparece e é entregue de novo.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -6931,60 +6740,65 @@ class PedidoPublisher {
       </article>
       <article class="topic" id="kf13">
         <div class="th"><h3>Kafka 4: sem ZooKeeper, novo rebalanceamento e filas com share groups</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">kafka 4</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um time precisava processar um tópico de 6 partições com 20 instâncias, porque cada mensagem disparava uma chamada lenta a um parceiro. Com consumer group, só 6 instâncias recebiam trabalho; as outras 14 ficavam paradas. Aumentar as partições para 20 resolveria, mas mudaria a distribuição das chaves e não podia ser desfeito. Na atualização para o Kafka 4.2, o time passou esse consumo para um share group: as 20 instâncias passaram a dividir as mensagens das mesmas 6 partições, com confirmação por mensagem.</p>
+          <b>Caso hipotético</b>
+          <p>Um time precisa processar um tópico de 6 partições com 20 instâncias, porque cada mensagem dispara uma chamada lenta a um parceiro. Com consumer group, só 6 instâncias recebem trabalho; as outras 14 ficam paradas. Aumentar as partições mudaria a distribuição das chaves. Com um share group, as 20 instâncias dividem as mensagens das mesmas 6 partições.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>O <b>Kafka 4</b>, lançado em março de 2025, é a primeira versão que funciona <b>só em modo KRaft</b>: o ZooKeeper foi removido. Além disso, traz um <b>novo protocolo de rebalanceamento</b> dos consumidores, coordenado pelo broker, e os <b>share groups</b> (chamados de filas para o Kafka), que deixam vários consumidores dividirem as mensagens de uma mesma partição, com confirmação individual. Os share groups ficaram prontos para produção na versão 4.2, de fevereiro de 2026.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> o consumer group é uma fila única por caixa de supermercado: cada caixa (partição) atende uma fila, e um funcionário a mais não ajuda se não houver caixa livre. O share group é o balcão com senha: qualquer atendente livre chama a próxima senha, e se ele não concluir o atendimento, a senha volta para o painel.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Operar o Kafka com um componente a menos, ter rebalanceamentos que não param o grupo inteiro e usar o Kafka como fila de trabalho quando a ordem não importa, sem depender do número de partições.</p>
-                <p class="repl"><b>Veio substituir:</b> o conjunto de servidores ZooKeeper que guardava os metadados do cluster, o rebalanceamento coordenado pelos próprios clientes e o uso de um broker de filas separado só para distribuir trabalho.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>Quem aprendeu Kafka por material antigo ainda descreve o ZooKeeper e o limite de um consumidor por partição como fatos. Os dois mudaram. Saber o que é da versão atual evita desenhar soluções em torno de limites que já não existem, e é o tipo de atualização que se espera de quem responde por arquitetura.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> O <b>Kafka 4</b>, lançado em março de 2025, é a primeira versão que funciona <b>só em modo KRaft</b>: o ZooKeeper foi removido. Traz também um <b>novo protocolo de rebalanceamento</b>, coordenado pelo broker, e os <b>share groups</b> (as "filas para o Kafka"), em que vários consumidores dividem as mensagens de uma mesma partição, com confirmação individual. Segundo as notas de versão, os share groups ficaram prontos para produção na 4.2.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> O consumer group é a fila de cada caixa do supermercado: um funcionário a mais não ajuda se não houver caixa livre. O share group é o balcão com senha: qualquer atendente livre chama a próxima senha, e se não concluir o atendimento, a senha volta ao painel.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>No <b>KRaft</b>, nós controladores mantêm os metadados do cluster num log interno replicado por Raft; a eleição de controlador não depende de sistema externo. No <b>novo rebalanceamento</b>, o coordenador no broker envia a cada consumidor só a diferença: quem não muda de partição continua processando. No <b>share group</b>, o broker entrega lotes a qualquer consumidor e controla o estado de cada mensagem; sem confirmação no prazo, ela volta a ficar disponível.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Em ambientes novos, suba direto em KRaft; em clusters antigos com ZooKeeper, a migração acontece antes, numa versão 3.x, e só depois vem o salto para a 4.</li><li>Confira as versões mínimas: o Kafka 4 exige Java 17 nos brokers e Java 11 nos clientes.</li><li>Ative o novo rebalanceamento nos consumidores com <code>group.protocol=consumer</code> e observe o comportamento ao escalar.</li><li>Use share group quando o trabalho é independente por mensagem e a ordem não importa; mantenha consumer group quando precisa de ordem por chave ou de replay controlado.</li><li>Em share group, o consumidor precisa ser idempotente: a mensagem não confirmada é entregue de novo.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>No <b>KRaft</b>, um grupo de nós controladores mantém os metadados do cluster (tópicos, partições, líderes) num log interno replicado pelo protocolo Raft. Os brokers leem esse log, e a eleição de controlador deixa de depender de um sistema externo. No <b>novo rebalanceamento</b>, o coordenador no broker calcula a distribuição e envia a cada consumidor só a diferença, de forma incremental: quem não muda de partição continua processando. No <b>share group</b>, o broker entrega lotes de mensagens a qualquer consumidor do grupo e controla o estado de cada mensagem: entregue, confirmada, liberada ou rejeitada. Se o consumidor não confirma dentro do prazo, a mensagem volta a ficar disponível; depois de um número máximo de entregas, é descartada do grupo. Não há garantia de ordem.</p>
-            </div>
+          <div class="o">
+            <h4>Consumer group ou share group</h4>
+            <p>Ordem por chave e replay controlado: consumer group. Trabalho independente por mensagem, sem ordem: share group. No share group não há ordem garantida, e a mensagem liberada ou com prazo vencido é entregue de novo, possivelmente a outra instância.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplo: KRaft, novo rebalanceamento e um consumidor de share group</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java"># broker em modo KRaft (um nó, para laboratório): server.properties
-process.roles=broker,controller
-node.id=1
-controller.quorum.voters=1@localhost:9093
-listeners=PLAINTEXT://:9092,CONTROLLER://:9093
-controller.listener.names=CONTROLLER
 
-# consumidor com o novo protocolo de rebalanceamento
-group.protocol=consumer
+        <table class="didatica">
+          <thead><tr><th>Mudança</th><th>Antes</th><th>No Kafka 4</th></tr></thead>
+          <tbody>
+            <tr><td>Metadados</td><td>ZooKeeper externo</td><td>KRaft, só controladores Kafka</td></tr>
+            <tr><td>Rebalance</td><td>Coordenado pelos clientes</td><td><code>group.protocol=consumer</code>, coordenado pelo broker</td></tr>
+            <tr><td>Consumidores por partição</td><td>Um por grupo</td><td>Vários, em share group</td></tr>
+          </tbody>
+        </table>
 
-// consumidor de share group (cliente Java do Kafka 4.2): confirmação por mensagem
-var props = new Properties();
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: limites conhecidos</div>
+            <div class="conteudo">ZooKeeper para operar junto, rebalance que parava o grupo e consumidores úteis limitados ao número de partições.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: menos peças, mais formas de consumir</div>
+            <div class="conteudo">Um componente a menos, rebalance incremental e a opção de usar o Kafka como fila de trabalho.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Operar o Kafka com menos componentes, escalar consumidores sem pausar o grupo e distribuir trabalho independente sem depender do número de partições.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Material antigo ainda descreve o ZooKeeper e o limite de um consumidor por partição como fatos. Saber o que é da versão atual evita desenhar soluções em torno de limites que já não existem.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: consumidor de share group (cliente Java)</h4>
+        <pre><code class="language-java">var props = new Properties();
 props.put("bootstrap.servers", "localhost:9092");
 props.put("group.id", "chamadas-parceiro");
 props.put("share.acknowledgement.mode", "explicit");
@@ -6997,115 +6811,73 @@ try (var consumidor = new KafkaShareConsumer&lt;String, String&gt;(props)) {
         for (var registro : consumidor.poll(Duration.ofSeconds(1))) {
             try {
                 parceiro.enviar(registro.value());
-                consumidor.acknowledge(registro, AcknowledgeType.ACCEPT);    // concluído
+                consumidor.acknowledge(registro, AcknowledgeType.ACCEPT);   // concluído
             } catch (ParceiroIndisponivel e) {
-                consumidor.acknowledge(registro, AcknowledgeType.RELEASE);   // devolve para nova tentativa
+                consumidor.acknowledge(registro, AcknowledgeType.RELEASE);  // nova tentativa
             } catch (DadoInvalido e) {
-                consumidor.acknowledge(registro, AcknowledgeType.REJECT);    // não tentar de novo
+                consumidor.acknowledge(registro, AcknowledgeType.REJECT);   // não tentar de novo
             }
         }
         consumidor.commitSync();
     }
 }</code></pre>
+        <p class="vg-nota">Requisitos: Java 17 nos brokers e Java 11 nos clientes. Clusters com ZooKeeper migram para KRaft numa versão 3.x antes do salto para a 4. Confira o suporte da sua versão do Spring Kafka a share groups antes de planejar.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Atualizar direto de um cluster com ZooKeeper:</b> o Kafka 4 não sobe com ZooKeeper; a migração para KRaft precisa estar concluída.</li>
+            <li><b>Esperar ordem num share group:</b> as mensagens vão para quem estiver livre.</li>
+            <li><b>Rejeitar sem destino:</b> a mensagem rejeitada sai do grupo; se precisa ser analisada, publique num tópico de erro antes de rejeitar.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> KRaft em laboratório <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Um nó só, para testes: <code>process.roles=broker,controller</code>, <code>node.id=1</code>, <code>controller.quorum.voters=1@localhost:9093</code>, <code>listeners=PLAINTEXT://:9092,CONTROLLER://:9093</code> e <code>controller.listener.names=CONTROLLER</code>. Tutoriais com ZooKeeper no Compose descrevem uma arquitetura que não existe mais na versão atual.</p>
+            <span class="alem-src">Fontes: notas de versão do Apache Kafka 4.0 e 4.2; KIP-500 (KRaft), KIP-848 (novo protocolo de grupo) e KIP-932 (share groups).</span>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Atualizar direto de um cluster com ZooKeeper:</b> o Kafka 4 não sobe com ZooKeeper. A migração para KRaft precisa estar concluída antes.</li>
-            <li><b>Esperar ordem num share group:</b> as mensagens são distribuídas a quem estiver livre. Se a ordem por chave importa, use consumer group.</li>
-            <li><b>Consumidor não idempotente:</b> mensagem liberada ou com prazo vencido é entregue de novo, possivelmente a outra instância.</li>
-            <li><b>Rejeitar sem destino:</b> a mensagem rejeitada sai do grupo. Se ela precisa ser analisada depois, publique num tópico de erro antes de rejeitar.</li>
-            <li><b>Clientes e bibliotecas antigos:</b> o novo rebalanceamento e os share groups dependem da versão do cliente e do suporte no framework. Confira a versão do Spring Kafka antes de planejar.</li>
-            <li><b>Aprender por material anterior a 2025:</b> tutoriais com ZooKeeper no Compose descrevem uma arquitetura que não existe mais na versão atual.</li>
-            </ul>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> partições em <a href="#kf1">kf1</a>; consumer group e rebalance em <a href="#kf2">kf2</a>; fila e log em <a href="#j1">j1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Kafka 4</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Só KRaft</b><p>Metadados num log replicado; o ZooKeeper saiu.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Rebalance pelo broker</b><p>Incremental: quem não muda continua trabalhando.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Share groups</b><p>Vários consumidores por partição, sem ordem.</p></div></div>
+            </div>
           </div>
-          <div class="cs"><b>Laboratório no OrderFlow.</b><br>1. Suba o Kafka 4 em modo KRaft no Compose, com um nó só e sem ZooKeeper.<br>2. Ative <code>group.protocol=consumer</code> e observe os logs ao adicionar e remover instâncias.<br>3. Crie um tópico de uma partição e consuma com quatro instâncias num share group.<br><b>Pronto quando:</b> as quatro instâncias processam em paralelo as mensagens da mesma partição, e uma mensagem liberada é entregue de novo a outra instância. <b>No plano de prática:</b> extensão opcional, fora dos doze marcos.</div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: Kafka 4</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Só KRaft</b>
-                    <p>Os metadados ficam num log replicado pelos controladores; o ZooKeeper saiu.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Rebalanceamento pelo broker</b>
-                    <p>Incremental: quem não muda de partição continua trabalhando.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Share groups</b>
-                    <p>Vários consumidores na mesma partição, confirmação por mensagem, sem ordem.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: no Kafka, o número de consumidores úteis é sempre limitado pelo número de partições?</b>
-                    <p>Isso vale para consumer groups. Com share groups, a partir do Kafka 4, vários consumidores dividem as mensagens da mesma partição, abrindo mão da ordem.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: escolha pelo que a mensagem exige</b>
-                    <p>Ordem por chave e replay: consumer group. Trabalho independente por mensagem: share group.</p>
-                  </div>
-                </div>
-              </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf13" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um tópico de 4 partições recebe pedidos de envio de e-mail; cada envio leva cerca de 2 segundos e é independente. O time subiu 12 instâncias num consumer group, mas o atraso continua crescendo. Qual a causa, e o que o Kafka 4 oferece?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O novo rebalance não divide uma partição entre consumidores de um consumer group.">O rebalance antigo é lento; o novo protocolo faz as 12 instâncias dividirem as 4 partições, três em cada.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Num consumer group, só 4 recebem partições; em share group, as 12 dividem o trabalho.">Só 4 instâncias recebem partições; um share group deixa as 12 dividirem o trabalho.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O Kafka 4 não usa ZooKeeper.">Falta um conjunto de servidores ZooKeeper dimensionado para coordenar os 12 consumidores do grupo.</button>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf13">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf13</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Quais são as três mudanças principais do Kafka 4?</p>
+                <span class="tf-hint">Dica: metadados, rebalance e filas →</span>
               </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um tópico de 4 partições recebe pedidos de envio de e-mail. Cada envio leva cerca de 2 segundos e é independente dos outros. O time subiu 12 instâncias do consumidor num consumer group, mas o atraso continua crescendo.</p>
-                <p class="te-instrucao">Qual é a causa, e o que o Kafka 4 oferece?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O novo protocolo acelera a redistribuição, mas num consumer group cada partição continua com um só consumidor.">
-                    <span class="te-letter">A</span> O rebalanceamento antigo é lento; ativar o novo protocolo faz as 12 instâncias dividirem as 4 partições por igual, três em cada uma.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Em consumer group há um consumidor por partição; no share group, as mensagens vão para qualquer instância livre, e a ordem não é necessária aqui.">
-                    <span class="te-letter">B</span> Só 4 instâncias recebem partições; um share group deixa as 12 dividirem o trabalho.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O Kafka 4 não usa ZooKeeper, e a coordenação dos consumidores nunca foi o limite neste cenário.">
-                    <span class="te-letter">C</span> Falta um conjunto de servidores ZooKeeper dimensionado para coordenar 12 consumidores; é preciso aumentá-lo de três para cinco nós.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Quais são as três mudanças principais do Kafka 4?</p>
-                  <span class="tf-hint">Dica: pense em metadados, rebalanceamento e filas →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">O fim do ZooKeeper (só KRaft), o novo protocolo de rebalanceamento coordenado pelo broker e os share groups, que permitem vários consumidores por partição com confirmação por mensagem.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">O fim do ZooKeeper (só KRaft), o novo protocolo de rebalanceamento coordenado pelo broker e os share groups, que permitem vários consumidores por partição com confirmação por mensagem.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>

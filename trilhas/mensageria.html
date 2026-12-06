@@ -5140,151 +5140,125 @@ class OrderFlowCaosIT {
 
       <article class="topic" id="kf1">
         <div class="th"><h3>Tópico, partição e chave: como o Kafka divide e ordena</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">kafka</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>O serviço de pedidos publicava os eventos "criado", "pago" e "enviado" num tópico de 6 partições, sem chave. O consumidor de notificações passou a receber, para alguns pedidos, "enviado" antes de "pago" e mandava ao cliente a mensagem errada. Os eventos do mesmo pedido estavam caindo em partições diferentes, e o Kafka só garante ordem dentro de uma partição. Publicar com a chave igual ao id do pedido colocou todos os eventos de cada pedido na mesma partição, e a ordem voltou.</p>
+          <b>Caso hipotético</b>
+          <p>O serviço de pedidos publica os eventos "criado", "pago" e "enviado" num tópico de 6 partições, sem chave. O consumidor de notificações passa a receber, para alguns pedidos, "enviado" antes de "pago", e manda ao cliente mensagens fora de ordem. Os três eventos de cada pedido estavam indo para partições diferentes.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>O Kafka guarda mensagens em <b>tópicos</b>, e cada tópico é dividido em <b>partições</b>: logs separados, cada um com sua própria sequência de posições (offsets). A <b>chave</b> da mensagem decide a partição: mensagens com a mesma chave sempre vão para a mesma partição. A ordem é garantida <b>só dentro de uma partição</b>, nunca no tópico inteiro. As partições também são a unidade de paralelismo: cada uma é lida por um consumidor do grupo por vez, então o número de partições é o teto de consumidores trabalhando ao mesmo tempo.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> as filas dos caixas de um supermercado. Cada caixa atende na ordem de chegada, mas não há ordem entre caixas diferentes. Se todas as compras de uma mesma família passam pelo mesmo caixa, elas saem na ordem certa. A chave é a família; o caixa é a partição.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Escalar a leitura e a escrita dividindo o tópico em partições, sem perder a ordem onde ela importa: por entidade (pedido, conta, cliente).</p>
-                <p class="repl"><b>Veio substituir:</b> a fila única, em que garantir ordem exigia um só consumidor e, com isso, um teto de vazão; e o particionamento feito à mão, com vários tópicos, um por grupo de clientes.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>Escolher a chave é uma decisão de arquitetura: define a ordem, o paralelismo e o risco de partição sobrecarregada. Mudar o número de partições depois muda para onde cada chave vai e quebra a ordem dos eventos já publicados.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> O Kafka guarda mensagens em <b>tópicos</b>, e cada tópico é dividido em <b>partições</b>: logs separados, cada um com a própria sequência de posições (offsets). A <b>chave</b> da mensagem decide a partição: mesma chave, mesma partição. A ordem é garantida só dentro de uma partição, nunca no tópico inteiro. As partições também são a unidade de paralelismo: cada uma é lida por um consumidor do grupo por vez.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Os caixas de um supermercado. Cada caixa atende na ordem de chegada, mas não há ordem entre caixas diferentes. Se todas as compras de uma família passam pelo mesmo caixa, elas saem na ordem certa. A chave é a regra que manda cada família para o seu caixa.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O produtor calcula um hash da chave e usa o resto da divisão pelo número de partições para escolher o destino. Sem chave, o cliente espalha as mensagens entre as partições, e não há ordem entre elas. Cada partição tem um líder num broker e réplicas em outros; o produtor escreve no líder e os consumidores leem dele (ou de réplicas, se configurado).</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Use como chave o id da entidade cuja ordem importa (pedido, conta).</li><li>Escolha o número de partições pensando no pico de consumidores que você quer ter, com folga.</li><li>Evite chaves muito concentradas (um único cliente gigante vira uma partição sobrecarregada).</li><li>Fator de replicação 3 em produção, para cada partição ter cópias em outros brokers.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>O produtor calcula um hash da chave e usa o resto da divisão pelo número de partições para escolher o destino. Sem chave, o cliente espalha as mensagens entre as partições, e não há ordem entre elas. Cada partição tem um broker líder, que recebe as escritas, e réplicas em outros brokers, que copiam o log para assumir se o líder cair.</p>
-            </div>
+          <div class="o">
+            <h4>Partições são o teto de paralelismo</h4>
+            <p>Num grupo, cada partição tem um único consumidor por vez. Com 6 partições, o sétimo consumidor fica parado. Escolha o número de partições pelo pico de consumidores que você quer ter, com folga: aumentar depois muda o destino das chaves.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">// A chave (id do pedido) manda todos os eventos do pedido para a mesma partição
-public void publicar(PedidoEvento evento) {
-    kafkaTemplate.send("pedidos.eventos", evento.pedidoId().toString(), evento);
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: fila única ou tópicos à mão</div>
+            <div class="conteudo">Garantir ordem exigia um só consumidor e um teto de vazão, ou vários tópicos divididos manualmente por grupo de clientes.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: partição por chave</div>
+            <div class="conteudo">Ordem por entidade (pedido, conta) e paralelismo entre entidades, no mesmo tópico.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Escalar leitura e escrita dividindo o tópico em partições, sem perder a ordem onde ela importa: por entidade.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Escolher a chave é decisão de arquitetura: define a ordem, o paralelismo e o risco de partição sobrecarregada. Mudar o número de partições depois quebra a ordem entre eventos antigos e novos da mesma chave.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: publicar com a chave da entidade</h4>
+        <pre><code class="language-java">@Service
+class PedidoEventos {
+    private final KafkaTemplate&lt;String, PedidoEvento&gt; kafka;
+    PedidoEventos(KafkaTemplate&lt;String, PedidoEvento&gt; kafka) { this.kafka = kafka; }
+
+    void publicar(PedidoEvento evento) {
+        // chave = id do pedido: todos os eventos do pedido na mesma partição, em ordem
+        kafka.send("pedidos.eventos", evento.pedidoId().toString(), evento);
+    }
 }
 
-// Sem chave: os eventos do mesmo pedido podem cair em partições diferentes
-kafkaTemplate.send("pedidos.eventos", evento); // ordem por pedido não garantida</code></pre>
-          </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
+// Sem chave: espalha entre partições; ordem por pedido não garantida
+// kafka.send("pedidos.eventos", evento);</code></pre>
+        <p class="vg-nota">Em produção, use fator de replicação 3 para cada partição ter cópias em outros brokers.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
             <li><b>Publicar sem chave quando a ordem importa:</b> eventos do mesmo pedido em partições diferentes chegam fora de ordem.</li>
-            <li><b>Aumentar partições com o sistema rodando:</b> as chaves passam a cair em outras partições, e a ordem entre eventos antigos e novos da mesma chave se perde.</li>
-            <li><b>Chave concentrada:</b> se 40% das mensagens têm a mesma chave, uma partição recebe 40% da carga e vira o gargalo.</li>
-            <li><b>Partições de menos:</b> com 3 partições, o quarto consumidor do grupo fica parado; o paralelismo acabou.</li>
-            </ul>
+            <li><b>Aumentar partições com o sistema rodando:</b> as chaves passam a cair em outras partições e a ordem entre eventos antigos e novos se perde.</li>
+            <li><b>Chave concentrada:</b> se boa parte das mensagens tem a mesma chave, uma partição recebe essa carga e vira o gargalo.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Particionador sem chave <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Sem chave, versões atuais do cliente usam um particionador que preenche um lote numa partição antes de passar para a próxima (sticky), o que melhora o agrupamento. Continua não havendo ordem entre partições.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, "Introduction" (topics and partitions) e "Producer Configs" (partitioner); KIP-480 e KIP-794.</span>
           </div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: tópico, partição e chave</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Partição</b>
-                    <p>Um log separado dentro do tópico, com a própria sequência de offsets.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Chave</b>
-                    <p>Mesma chave, mesma partição. É ela que garante a ordem por entidade.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Paralelismo</b>
-                    <p>Cada partição é lida por um consumidor do grupo por vez: partições são o teto de consumidores ativos.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: ordem no tópico inteiro</b>
-                    <p>O Kafka só garante ordem dentro de uma partição. Ordem global exige uma única partição, e perde o paralelismo.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: a chave é a entidade cuja ordem importa</b>
-                    <p>Pergunte: a ordem precisa valer por pedido, por conta ou por nada? A resposta é a chave.</p>
-                  </div>
-                </div>
-              </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> ordem no RabbitMQ em <a href="#e3">e3</a>; fila e log em <a href="#j1">j1</a>; consumer group em <a href="#kf2">kf2</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Tópico, partição e chave</h4>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um tópico de eventos de pedido tem 6 partições e é publicado sem chave. O consumidor de notificações às vezes recebe "enviado" antes de "pago" para o mesmo pedido.</p>
-                <p class="te-instrucao">O que corrige a ordem sem perder o paralelismo?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Resolve a ordem, mas limita a leitura a um consumidor por vez e perde todo o paralelismo.">
-                    <span class="te-letter">A</span> Reduzir o tópico para uma única partição, para o Kafka garantir a ordem de todas as mensagens.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="A ordem passa a valer por pedido, que é o que importa, e as 6 partições continuam dividindo a carga.">
-                    <span class="te-letter">B</span> Publicar com a chave igual ao id do pedido, para todos os eventos de um pedido irem para a mesma partição.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Os relógios dos produtores divergem e eventos podem chegar depois de outros já processados; ordenar no consumidor é frágil.">
-                    <span class="te-letter">C</span> Ordenar os eventos no consumidor por horário de publicação, mantendo a publicação sem chave.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Partição</b><p>Log separado com a própria sequência de offsets.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Chave</b><p>Mesma chave, mesma partição: ordem por entidade.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Paralelismo</b><p>Partições são o teto de consumidores ativos.</p></div></div>
             </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Em que escopo o Kafka garante ordem, e como manter a ordem por pedido?</p>
-                  <span class="tf-hint">Dica: pense em partição e chave →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">O Kafka só garante ordem dentro de uma partição, nunca no tópico inteiro. Para manter a ordem por pedido, publique com a chave igual ao id do pedido: mensagens com a mesma chave vão sempre para a mesma partição. As outras partições continuam dividindo a carga entre os consumidores.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um tópico de eventos de pedido tem 6 partições e é publicado sem chave. O consumidor às vezes recebe "enviado" antes de "pago" para o mesmo pedido. O que corrige a ordem sem perder o paralelismo?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Uma partição só dá ordem global, mas limita o grupo a um consumidor ativo.">Reduzir o tópico para uma única partição, para o Kafka garantir a ordem de todas as mensagens.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Com o id do pedido como chave, os eventos de cada pedido ficam na mesma partição.">Publicar com a chave igual ao id do pedido.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Relógios divergem e eventos podem chegar depois do que deveria vir antes; ordenar no consumidor não é confiável.">Ordenar os eventos no consumidor pelo horário de publicação, mantendo a publicação sem chave.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Em que escopo o Kafka garante ordem, e como manter a ordem por pedido?</p>
+                <span class="tf-hint">Dica: partição e chave →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Só dentro de uma partição, nunca no tópico inteiro. Para manter a ordem por pedido, publique com a chave igual ao id do pedido: a mesma chave vai sempre para a mesma partição, e as outras partições seguem em paralelo.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -5294,153 +5268,123 @@ kafkaTemplate.send("pedidos.eventos", evento); // ordem por pedido não garantid
 
       <article class="topic" id="kf2">
         <div class="th"><h3>Consumer group, offset e rebalance</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">kafka</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um consumidor de faturamento levava, em alguns eventos, mais de 6 minutos para processar um lote, porque chamava um sistema externo lento. Passado o limite de tempo entre leituras, o Kafka considerava o consumidor morto, tirava as partições dele e as entregava a outro. O lote, ainda sem offset confirmado, era processado de novo pelo novo dono — e o original terminava também. Resultado: notas emitidas em dobro e o grupo em rebalance o tempo todo. Diminuir o tamanho do lote e tornar o faturamento idempotente resolveu.</p>
+          <b>Caso hipotético</b>
+          <p>Um consumidor de faturamento leva, em alguns lotes, mais de seis minutos, porque chama um sistema externo lento. Passado o limite de tempo entre leituras, o Kafka o considera morto, tira as partições dele e as entrega a outro consumidor, que recomeça do último offset confirmado. Parte das notas é emitida duas vezes.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>Um <b>consumer group</b> é um conjunto de consumidores que dividem o trabalho de ler um tópico: cada partição é entregue a um único consumidor do grupo. O <b>offset</b> é a posição de leitura: cada grupo guarda, por partição, até onde já processou, e é por ele que retoma depois de um restart. Grupos diferentes leem o mesmo tópico de forma independente, cada um com seus offsets. O <b>rebalance</b> é a redistribuição das partições quando um consumidor entra, sai ou para de responder.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> uma equipe dividindo pilhas de documentos para revisar. Cada pessoa fica com algumas pilhas e marca com um clipe onde parou. Se alguém sai, as pilhas dela são redistribuídas, e quem assume recomeça do clipe — o que estava entre o clipe e onde a pessoa realmente estava é revisado de novo.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Dividir a leitura de um tópico entre várias instâncias (dentro do grupo) e, ao mesmo tempo, deixar vários sistemas lerem o mesmo tópico (um grupo para cada).</p>
-                <p class="repl"><b>Veio substituir:</b> as filas separadas por consumidor, em que cada novo interessado exigia copiar as mensagens; no Kafka, um grupo novo só começa a ler o mesmo log.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>É no offset que mora a garantia de entrega: confirmar antes de processar perde mensagem; confirmar depois pode repetir. E rebalances frequentes param o grupo e geram reprocessamento. Entender isso explica a maioria dos "duplicou" e "parou de consumir" em produção.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> <b>Consumer group</b> é um conjunto de consumidores que dividem a leitura de um tópico: cada partição é entregue a um único consumidor do grupo. <b>Offset</b> é a posição de leitura que cada grupo guarda por partição, e é dela que retoma depois de um restart. Grupos diferentes leem o mesmo tópico de forma independente. <b>Rebalance</b> é a redistribuição das partições quando um consumidor entra, sai ou para de responder.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Uma equipe dividindo pilhas de documentos. Cada pessoa fica com algumas pilhas e marca com um clipe onde parou. Se alguém sai, as pilhas dela são redistribuídas, e quem assume recomeça do clipe; o que foi revisado depois do clipe é revisado de novo.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Os offsets confirmados ficam num tópico interno do Kafka. Um broker atua como coordenador do grupo e acompanha os consumidores por heartbeats e pela frequência das leituras. Se um consumidor demora mais que <code>max.poll.interval.ms</code> entre duas leituras, ele é tirado do grupo e suas partições são redistribuídas.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Confirme o offset depois do processamento, nunca antes.</li><li>Faça o processamento idempotente: depois de um rebalance, parte do lote volta.</li><li>Mantenha o tempo de processamento de um lote bem abaixo de <code>max.poll.interval.ms</code> (reduza <code>max.poll.records</code> se preciso).</li><li>Use um <code>groupId</code> por sistema que lê o tópico.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>Os offsets confirmados ficam num tópico interno do Kafka. Um broker atua como coordenador do grupo e acompanha os consumidores por heartbeats e pela frequência das leituras. Se um consumidor demora mais que <code>max.poll.interval.ms</code> entre duas leituras, é tirado do grupo, e as partições dele são redistribuídas a partir do último offset confirmado.</p>
-            </div>
+          <div class="o">
+            <h4>Onde mora a garantia</h4>
+            <p>Confirmar o offset antes de processar perde mensagem se o consumidor cair no meio. Confirmar depois pode repetir, porque o que foi processado e não confirmado volta para o próximo dono. É a mesma troca do ack no RabbitMQ (e1): perda ou duplicidade.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">// Spring Kafka: o offset é confirmado depois que o método termina sem erro
-// (por padrão, o commit automático do cliente fica desligado)
-@KafkaListener(topics = "pedidos.eventos", groupId = "faturamento")
-public void onPedidoPago(PedidoPago evento) {
-    faturamento.emitirNota(evento); // idempotente: ignora se a nota já existe
-}
 
-// application.yml
-// spring.kafka.consumer.max-poll-records: 50</code></pre>
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: uma fila por interessado</div>
+            <div class="conteudo">Cada sistema novo que queria as mensagens exigia copiá-las para outra fila.</div>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Commit antes de processar:</b> se o consumidor cai no meio, a mensagem já foi marcada como lida e se perde.</li>
-            <li><b>Processamento lento demais por lote:</b> passa de <code>max.poll.interval.ms</code>, o consumidor sai do grupo e o lote é reprocessado por outro.</li>
-            <li><b>Mais consumidores que partições:</b> os excedentes ficam parados, só esperando.</li>
-            <li><b>Mesmo groupId em sistemas diferentes:</b> eles passam a dividir as mensagens em vez de cada um receber todas.</li>
-            </ul>
+          <div class="depois">
+            <div class="lab">Depois: um grupo por sistema</div>
+            <div class="conteudo">Um grupo novo só começa a ler o mesmo log; dentro do grupo, as partições se dividem entre instâncias.</div>
           </div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: consumer group, offset e rebalance</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Consumer group</b>
-                    <p>Divide as partições entre os consumidores; cada partição tem um dono por vez.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Offset</b>
-                    <p>A posição confirmada por grupo e partição; é de onde a leitura recomeça.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Rebalance</b>
-                    <p>Redistribui as partições quando um consumidor entra, sai ou fica lento demais.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: o rebalance não perde nada, mas repete</b>
-                    <p>O que foi processado e não confirmado volta para o próximo dono. Sem idempotência, vira efeito duplicado.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: um grupo por sistema, um consumidor por partição</b>
-                    <p>Dentro do grupo, divide; entre grupos, todos recebem tudo.</p>
-                  </div>
-                </div>
-              </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Dividir a leitura entre várias instâncias de um serviço e, ao mesmo tempo, deixar vários sistemas lerem o mesmo tópico, cada um no seu ritmo.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>A maioria dos "duplicou" e "sumiu" no Kafka se explica por offset e rebalance. Rebalances frequentes param o grupo e geram reprocessamento.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: listener com commit depois do processamento</h4>
+        <pre><code class="language-java">// application.yml
+// spring.kafka.consumer.max-poll-records: 50   // lote pequeno o bastante para caber no limite
+// spring.kafka.listener.ack-mode: record        // confirma cada registro depois do sucesso
+
+@Component
+class FaturamentoConsumer {
+    @KafkaListener(topics = "pedidos.pagos", groupId = "faturamento")
+    void onPedidoPago(PedidoPago evento) {
+        faturamento.emitirNota(evento);   // idempotente: ignora se a nota já existe (g1)
+    }
+}</code></pre>
+        <p class="vg-nota">O Spring Kafka já confirma o offset depois do listener retornar (modo <code>BATCH</code> por padrão); <code>RECORD</code> confirma registro a registro e reduz o que volta num rebalance.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Processamento lento por lote:</b> passa de <code>max.poll.interval.ms</code>, o consumidor sai do grupo e o lote é reprocessado por outro. Reduza <code>max.poll.records</code> ou acelere o processamento.</li>
+            <li><b>Mais consumidores que partições:</b> os excedentes ficam parados.</li>
+            <li><b>Mesmo <code>groupId</code> em sistemas diferentes:</b> eles passam a dividir as mensagens em vez de cada um receber todas.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Rebalance cooperativo <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O rebalance antigo (eager) parava o grupo inteiro. O protocolo cooperativo move só as partições que precisam mudar de dono, e o protocolo de grupo novo do Kafka 4 (KIP-848) leva a coordenação para o broker, reduzindo pausas. Static membership (<code>group.instance.id</code>) evita rebalance em reinícios rápidos.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, "Consumer Configs" e "Consumer Rebalance Protocol"; KIP-429, KIP-345 e KIP-848; documentação do Spring for Apache Kafka, "Committing Offsets".</span>
+          </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> partições em <a href="#kf1">kf1</a>; idempotência em <a href="#g1">g1</a>; lag em <a href="#kf6">kf6</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Grupo, offset e rebalance</h4>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um consumidor demora até 6 minutos por lote porque chama um sistema externo lento. O grupo entra em rebalance com frequência e algumas notas fiscais são emitidas duas vezes.</p>
-                <p class="te-instrucao">Qual combinação ataca as duas causas?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Mais partições não mudam o tempo de cada lote nem tornam o efeito idempotente; e mudar partições afeta a distribuição das chaves.">
-                    <span class="te-letter">A</span> Aumentar o número de partições para 60, para cada consumidor receber menos mensagens por lote.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O commit antes do processamento troca duplicidade por perda: se o consumidor cair, a mensagem já constava como lida.">
-                    <span class="te-letter">B</span> Ativar o commit automático do offset, para a posição ser salva antes do processamento lento terminar.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Lotes menores evitam que o consumidor seja tirado do grupo; a idempotência cobre a repetição que ainda pode acontecer.">
-                    <span class="te-letter">C</span> Reduzir o tamanho do lote para ficar bem abaixo do limite entre leituras e tornar a emissão da nota idempotente.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Consumer group</b><p>Divide as partições; cada uma tem um dono por vez.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Offset</b><p>Posição confirmada por grupo e partição.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Rebalance</b><p>Não perde, mas repete o que não foi confirmado.</p></div></div>
             </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que acontece com as mensagens de um consumidor que sai do grupo no meio de um lote?</p>
-                  <span class="tf-hint">Dica: pense no último offset confirmado →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">As partições dele são redistribuídas no rebalance, e o novo dono recomeça a partir do último offset confirmado. Tudo o que foi processado depois desse offset, mas não confirmado, é entregue de novo. Por isso o processamento precisa ser idempotente e o commit deve vir depois do efeito.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um consumidor leva até seis minutos por lote por causa de um sistema externo lento. O grupo entra em rebalance com frequência e algumas notas são emitidas duas vezes. Que combinação ataca as duas causas?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Mais partições não mudam o tamanho do lote nem o tempo entre leituras de cada consumidor.">Aumentar o número de partições do tópico para que cada consumidor receba menos mensagens por lote.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Commit antes do processamento troca duplicata por perda.">Ligar o commit automático para salvar a posição antes de o processamento lento terminar.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Lote menor fica abaixo do limite entre leituras; idempotência absorve o que ainda repetir.">Lotes menores, abaixo do limite entre leituras, e emissão idempotente.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que acontece com as mensagens de um consumidor que sai do grupo no meio de um lote?</p>
+                <span class="tf-hint">Dica: último offset confirmado →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">As partições dele vão para outro consumidor no rebalance, e o novo dono recomeça do último offset confirmado. O que foi processado depois dele, mas não confirmado, é entregue de novo; por isso o processamento precisa ser idempotente.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -5450,49 +5394,56 @@ public void onPedidoPago(PedidoPago evento) {
 
       <article class="topic" id="kf3">
         <div class="th"><h3>Retenção, replay e compactação: o log que fica</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">kafka</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um bug no cálculo de comissão passou duas semanas em produção. Com uma fila, os eventos já teriam sido apagados depois de consumidos, e a correção exigiria reconstruir tudo a partir do banco. Como os eventos de venda estavam num tópico Kafka com retenção de 30 dias, o time corrigiu o código, criou um consumer group novo apontando para o início do período e reprocessou as duas semanas, gerando os valores corretos.</p>
+          <b>Caso hipotético</b>
+          <p>Um bug no cálculo de comissão passa duas semanas em produção. Com uma fila, os eventos já teriam sido apagados depois de consumidos, e a correção exigiria reconstruir tudo a partir do banco. Como os eventos de venda estão num tópico com retenção de 30 dias, o time corrige o código e relê as duas semanas.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>No Kafka, ler uma mensagem não a apaga. As mensagens ficam no log pelo tempo ou tamanho definido na <b>retenção</b> e são apagadas em blocos quando ela vence. Isso permite o <b>replay</b>: reler o passado, reposicionando o offset de um grupo ou criando um grupo novo. Existe também a <b>compactação</b>: em vez de apagar por tempo, o Kafka mantém só a última mensagem de cada chave, o que transforma o tópico num retrato do estado atual de cada entidade.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> um gravador de câmera de segurança. Ver a gravação não apaga nada; as imagens ficam pelo período configurado e as mais antigas são sobrescritas. Se algo deu errado, você volta a fita até o dia em que aconteceu e assiste de novo.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Reprocessar depois de corrigir um bug, alimentar um sistema novo com o histórico, reconstruir uma base a partir dos eventos e, com compactação, guardar o estado mais recente de cada chave.</p>
-                <p class="repl"><b>Veio substituir:</b> as filas que apagam a mensagem depois do ack, em que reprocessar exigia exportar e republicar dados de outro lugar; e as tabelas de "eventos antigos" mantidas à mão para auditoria.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>O replay é o principal motivo para escolher Kafka em vez de uma fila. Mas ele só existe dentro da retenção configurada, e reprocessar exige consumidores idempotentes, porque os mesmos eventos passam de novo pelos mesmos efeitos.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> No Kafka, ler não apaga. As mensagens ficam no log pelo tempo ou tamanho definido na <b>retenção</b> e são apagadas em blocos quando ela vence. Isso permite o <b>replay</b>: reler o passado com um grupo novo ou reposicionando o offset. A <b>compactação</b> é outra política: em vez de apagar por tempo, mantém só a última mensagem de cada chave, o que transforma o tópico num retrato do estado atual de cada entidade.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Gravador de câmera de segurança. Ver a gravação não apaga nada; as imagens ficam pelo período configurado e as mais antigas são sobrescritas. Se algo deu errado, você volta até o dia em que aconteceu.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cada partição é gravada em arquivos de segmento. A retenção apaga segmentos inteiros quando a mensagem mais nova deles passa do prazo ou quando a partição passa do tamanho limite. Na compactação, um processo de limpeza reescreve os segmentos antigos mantendo só o registro mais recente de cada chave; uma chave com valor nulo (tombstone) é removida depois de um tempo.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Defina a retenção pelo maior período em que você pode precisar reprocessar (o padrão do Kafka é de 7 dias).</li><li>Para reprocessar, prefira um consumer group novo; ou reposicione o offset do grupo com ele parado.</li><li>Use compactação para tópicos de estado (cadastro, saldo atual), com a chave igual ao id da entidade.</li><li>Para apagar uma chave num tópico compactado, publique a chave com valor nulo.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>Cada partição é gravada em arquivos de segmento. A retenção apaga segmentos inteiros quando a mensagem mais nova deles passa do prazo ou quando o tópico passa do tamanho limite. Na compactação, um processo de limpeza reescreve os segmentos antigos mantendo só a última mensagem de cada chave. Um consumer group novo começa do início ou do fim do log, conforme <code>auto.offset.reset</code> (o padrão é o fim).</p>
-            </div>
+          <div class="o">
+            <h4>De onde um grupo novo começa</h4>
+            <p>Um grupo sem offset salvo usa <code>auto.offset.reset</code>: <code>latest</code> (padrão, só lê o que chegar depois) ou <code>earliest</code> (lê desde o início da retenção). Para replay, crie o grupo com <code>earliest</code> ou reposicione o offset com o grupo parado.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos de comando e configuração</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-bash"># Retenção de 30 dias no tópico de vendas
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: fila que apaga</div>
+            <div class="conteudo">Reprocessar exigia exportar e republicar dados de outro lugar, ou manter tabelas de "eventos antigos" à mão.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: log com retenção</div>
+            <div class="conteudo">Dentro da janela de retenção, qualquer grupo pode reler o passado sem afetar os outros.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Reprocessar depois de corrigir um bug, alimentar um sistema novo com o histórico e, com compactação, guardar o estado mais recente de cada chave.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>O replay é o principal motivo para escolher Kafka em vez de fila. Mas só existe dentro da retenção, e exige consumidores idempotentes: os mesmos eventos passam de novo pelos mesmos efeitos.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: retenção, replay e compactação</h4>
+        <pre><code class="language-bash"># Retenção de 30 dias no tópico de vendas
 kafka-configs.sh --bootstrap-server localhost:9092 --alter \
   --entity-type topics --entity-name vendas.eventos \
   --add-config retention.ms=2592000000
@@ -5506,102 +5457,63 @@ kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
 kafka-configs.sh --bootstrap-server localhost:9092 --alter \
   --entity-type topics --entity-name clientes.estado \
   --add-config cleanup.policy=compact</code></pre>
-          </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
+        <p class="vg-nota">No Spring, um grupo novo para replay: <code>@KafkaListener(topics = "vendas.eventos", groupId = "comissao-replay", properties = "auto.offset.reset=earliest")</code>. O padrão de retenção do Kafka é de 7 dias; defina pelo maior período em que você pode precisar reprocessar.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
             <li><b>Contar com replay além da retenção:</b> o que passou do prazo já foi apagado.</li>
-            <li><b>Grupo novo sem configurar o início:</b> por padrão ele começa do fim do log e não lê nada do passado.</li>
-            <li><b>Reprocessar com efeitos não idempotentes:</b> o replay reenvia e-mails, cobra de novo, emite nota de novo.</li>
-            <li><b>Reposicionar o offset com o grupo rodando:</b> o comando é recusado ou os consumidores sobrescrevem a posição.</li>
-            </ul>
+            <li><b>Grupo novo sem configurar o início:</b> com <code>latest</code>, ele começa do fim e não lê nada do passado.</li>
+            <li><b>Reposicionar com o grupo rodando:</b> o comando é recusado ou os consumidores sobrescrevem a posição.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Armazenamento em camadas <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Com tiered storage (KIP-405), segmentos antigos vão para armazenamento de objetos e o broker mantém só os recentes em disco local. Retenções longas ficam mais baratas sem mudar a forma de ler.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, "Log Compaction", "Topic Configs" (retention.ms, cleanup.policy) e "Tiered Storage"; KIP-405.</span>
           </div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: retenção, replay e compactação</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Retenção</b>
-                    <p>Ler não apaga. O log é apagado por tempo ou tamanho, em segmentos.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Replay</b>
-                    <p>Reler o passado com um grupo novo ou reposicionando o offset, dentro da retenção.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Compactação</b>
-                    <p>Guarda só a última mensagem de cada chave: o estado atual de cada entidade.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: replay sem idempotência</b>
-                    <p>Reprocessar repete os efeitos. Sem consumidor idempotente, o replay que conserta um bug cria outro.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: a retenção é a sua janela de conserto</b>
-                    <p>Defina pelo maior período em que você pode precisar reler, não pelo padrão.</p>
-                  </div>
-                </div>
-              </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> fila e log em <a href="#j1">j1</a>; offset em <a href="#kf2">kf2</a>; idempotência em <a href="#g1">g1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">O log que fica</h4>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um bug no cálculo de comissão ficou duas semanas em produção. Os eventos de venda estão num tópico Kafka com retenção de 30 dias, e o consumidor de comissão é idempotente.</p>
-                <p class="te-instrucao">Qual é o caminho para corrigir os valores?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Os eventos continuam no log dentro da retenção; um grupo novo relê o período sem afetar os outros consumidores.">
-                    <span class="te-letter">A</span> Corrigir o código e reprocessar as duas semanas com um consumer group novo, começando do início do período.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="No Kafka, consumir não apaga; os eventos ainda estão no log dentro dos 30 dias de retenção.">
-                    <span class="te-letter">B</span> Republicar os eventos das duas semanas a partir do banco de dados, porque mensagens consumidas já foram apagadas do Kafka.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A retenção só define por quanto tempo o log fica; ela não reprocessa nada sozinha.">
-                    <span class="te-letter">C</span> Mudar a retenção para infinita, para que o Kafka devolva automaticamente as mensagens com erro.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Retenção</b><p>Ler não apaga; o log vence por tempo ou tamanho.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Replay</b><p>Grupo novo ou offset reposicionado, dentro da retenção.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Compactação</b><p>Só a última mensagem de cada chave.</p></div></div>
             </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que o Kafka permite replay e uma fila tradicional não?</p>
-                  <span class="tf-hint">Dica: o que acontece com a mensagem depois de lida →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Porque no Kafka ler não apaga: a mensagem fica no log até vencer a retenção, e cada grupo só guarda até onde leu. Para reler, basta um grupo novo ou reposicionar o offset. Numa fila tradicional, a mensagem é removida depois do ack, e não há o que reler.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um bug no cálculo de comissão ficou duas semanas em produção. Os eventos de venda estão num tópico com retenção de 30 dias e o consumidor de comissão é idempotente. Qual o caminho para corrigir?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Os eventos ainda estão na retenção; um grupo novo relê o período sem afetar os outros.">Corrigir o código e reler as duas semanas com um consumer group novo.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="No Kafka, ler não apaga; os eventos ainda estão no tópico.">Republicar as duas semanas a partir do banco, porque o Kafka apaga as mensagens depois que elas são consumidas.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Retenção define por quanto tempo o log fica; o Kafka não reenvia nada sozinho.">Mudar a retenção para infinita, para que o Kafka devolva automaticamente as mensagens processadas com erro.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que o Kafka permite replay e uma fila tradicional não?</p>
+                <span class="tf-hint">Dica: o que acontece depois da leitura →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque no Kafka ler não apaga: a mensagem fica até a retenção vencer, e cada grupo só guarda até onde leu. Para reler, basta um grupo novo ou reposicionar o offset. Numa fila, a mensagem é removida depois do ack.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -5611,158 +5523,141 @@ kafka-configs.sh --bootstrap-server localhost:9092 --alter \
 
       <article class="topic" id="kf4">
         <div class="th"><h3>Garantias no Kafka: acks, produtor idempotente e transações</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">kafka</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um produtor configurado com <code>acks=1</code> recebia a confirmação assim que o líder da partição gravava a mensagem. O líder caiu antes de as réplicas copiarem os últimos registros, uma réplica atrasada assumiu e algumas mensagens confirmadas simplesmente sumiram. Em outra ocasião, um timeout de rede fez o produtor reenviar um lote que já tinha sido gravado, e o tópico ficou com eventos duplicados. As duas coisas são controladas por configuração: <code>acks=all</code> com réplicas mínimas sincronizadas, e o produtor idempotente.</p>
+          <b>Caso hipotético</b>
+          <p>Um produtor com <code>acks=1</code> recebe a confirmação assim que o líder da partição grava. O líder cai antes de as réplicas copiarem os últimos registros, uma réplica atrasada assume e algumas mensagens já confirmadas desaparecem. O produtor tinha recebido sucesso para todas.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>São as configurações que definem o que o Kafka promete ao gravar e ler. <b>acks</b> diz quantas réplicas precisam confirmar antes de o produtor considerar a mensagem gravada: nenhuma, só o líder ou todas as réplicas sincronizadas. O <b>produtor idempotente</b> numera as mensagens para o broker descartar reenvios do mesmo lote, eliminando duplicatas causadas por retry. As <b>transações</b> gravam em vários tópicos e partições de forma atômica — tudo ou nada —, inclusive o offset de leitura, o que permite processar e republicar sem duplicar dentro do Kafka.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> um cartório com cópias. acks=1 é aceitar o protocolo assim que o primeiro funcionário arquiva o documento; acks=all é esperar as cópias ficarem nos outros cartórios. O número de protocolo único é o produtor idempotente: se você entregar o mesmo documento de novo, o cartório reconhece e não registra duas vezes.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Escolher, com consciência, entre velocidade e segurança na escrita, e evitar duplicatas e perdas causadas por falhas de rede e de broker.</p>
-                <p class="repl"><b>Veio substituir:</b> a confirmação só do líder como padrão, que perdia mensagens na troca de líder, e a deduplicação feita à mão pelo consumidor para cada retry do produtor.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>Perda e duplicidade em produção quase sempre vêm dessas configurações. E a transação do Kafka tem um limite claro: ela garante exatamente uma vez só dentro do Kafka. Gravar no banco e no Kafka juntos continua exigindo outbox e consumidores idempotentes.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> As configurações que definem o que o Kafka promete. <b><code>acks</code></b> diz quantas réplicas confirmam antes de o produtor considerar a mensagem gravada: nenhuma, só o líder ou todas as réplicas sincronizadas. O <b>produtor idempotente</b> numera as mensagens para o broker descartar reenvios do mesmo lote. As <b>transações</b> gravam em vários tópicos e partições de forma atômica, inclusive o offset de leitura, o que permite ler, processar e publicar sem duplicar dentro do Kafka.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Um cartório com cópias. <code>acks=1</code> é aceitar o protocolo assim que o primeiro funcionário arquiva; <code>acks=all</code> é esperar as cópias ficarem nos outros cartórios. O número de protocolo único é o produtor idempotente: entregar o mesmo papel duas vezes não gera dois registros.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Com <code>acks=all</code>, o líder só confirma depois que todas as réplicas sincronizadas (ISR) gravaram. Com <code>min.insync.replicas=2</code>, se sobrar menos de duas réplicas sincronizadas, a escrita é recusada em vez de arriscar perda. O produtor idempotente envia um id de produtor e um número de sequência por partição; o broker descarta o lote repetido.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li><code>acks=all</code> e <code>enable.idempotence=true</code> (padrões nas versões atuais do cliente; confirme na sua).</li><li>No tópico: fator de replicação 3 e <code>min.insync.replicas=2</code>.</li><li>Transações para "ler de um tópico, processar e publicar em outro"; consumidores com <code>isolation.level=read_committed</code>.</li><li>Banco + Kafka: outbox, não transação do Kafka.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>Com <code>acks=all</code>, o líder só confirma depois que todas as réplicas sincronizadas (ISR) gravaram; com <code>min.insync.replicas=2</code>, se sobrar menos de 2 réplicas sincronizadas, a escrita é recusada em vez de arriscar perda. O produtor idempotente recebe um id e manda um número de sequência por partição; o broker descarta o que já recebeu. Na transação, um coordenador registra o início e o fim, e os consumidores em <code>read_committed</code> só enxergam mensagens de transações confirmadas.</p>
-            </div>
+          <div class="o">
+            <h4>O limite das transações</h4>
+            <p>A transação do Kafka cobre tópicos e offsets do próprio Kafka. Ela não inclui o seu banco de dados nem chamadas a APIs externas. Gravar no banco e publicar no Kafka juntos continua exigindo outbox (g2), e efeitos externos continuam exigindo idempotência (g1).</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">// application.yml (Spring Boot)
+
+        <table class="didatica">
+          <thead><tr><th>Problema</th><th>Configuração</th></tr></thead>
+          <tbody>
+            <tr><td>Perder mensagem confirmada na troca de líder</td><td><code>acks=all</code> + <code>min.insync.replicas=2</code> + replicação 3</td></tr>
+            <tr><td>Duplicata por retry do produtor</td><td><code>enable.idempotence=true</code></td></tr>
+            <tr><td>Ler, processar e publicar sem duplicar no Kafka</td><td>Transações + <code>isolation.level=read_committed</code></td></tr>
+            <tr><td>Banco e Kafka atômicos</td><td>Outbox (g2), não transação do Kafka</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: confirmação só do líder</div>
+            <div class="conteudo">Perda de mensagens na troca de líder e deduplicação manual no consumidor para cada retry do produtor.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: réplicas, sequência e transação</div>
+            <div class="conteudo">Escrita confirmada só com cópias suficientes, reenvio sem duplicata e gravação atômica entre tópicos.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Escolher com consciência entre velocidade e segurança na escrita, e evitar duplicatas e perdas causadas por falhas de rede e de broker.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Perda e duplicidade em produção quase sempre vêm dessas configurações. Saber exatamente o que o "exactly-once" do Kafka cobre, e o que não cobre, evita confiar numa garantia que não existe.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: produtor seguro e transação no Spring Kafka</h4>
+        <pre><code class="language-java">// application.yml
 // spring.kafka.producer.acks: all
 // spring.kafka.producer.properties.enable.idempotence: true
-// spring.kafka.producer.transaction-id-prefix: faturamento-tx-
+// spring.kafka.producer.transaction-id-prefix: faturamento-   // liga transações
 // spring.kafka.consumer.isolation-level: read_committed
+// Tópico: replication.factor=3, min.insync.replicas=2
 
-// Ler, processar e publicar dentro de uma transação do Kafka
-@KafkaListener(topics = "pedidos.pagos", groupId = "faturamento")
-@Transactional("kafkaTransactionManager")
-public void faturar(PedidoPago evento) {
-    NotaEmitida nota = faturamento.calcular(evento);
-    kafkaTemplate.send("notas.emitidas", evento.pedidoId().toString(), nota);
-    // o offset de leitura é confirmado na mesma transação do envio
+@Component
+class FaturamentoStream {
+    private final KafkaTemplate&lt;String, NotaEmitida&gt; kafka;
+
+    @KafkaListener(topics = "pedidos.pagos", groupId = "faturamento")
+    void faturar(PedidoPago evento) {
+        // com transaction-id-prefix, o container abre a transação:
+        // publicação e offset de leitura são confirmados juntos
+        NotaEmitida nota = faturamento.calcular(evento);
+        kafka.send("notas.emitidas", evento.pedidoId().toString(), nota);
+    }
 }</code></pre>
+        <p class="vg-nota"><code>acks=all</code> e <code>enable.idempotence=true</code> são o padrão nas versões atuais do cliente Java; confira a da sua dependência.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b><code>acks=all</code> sem <code>min.insync.replicas</code>:</b> com uma única réplica sincronizada, "todas" é uma só, e a garantia some.</li>
+            <li><b>Achar que a transação cobre o banco:</b> ela não inclui o seu banco; para isso, outbox.</li>
+            <li><b>Consumidor em <code>read_uncommitted</code>:</b> lê mensagens de transações que depois foram abortadas.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Durabilidade sem fsync <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O Kafka confia na replicação, não no fsync de cada escrita: com <code>acks=all</code>, a mensagem está no cache de páginas de várias máquinas. A chance de perder é a de todas as réplicas sincronizadas caírem antes de gravar em disco, e por isso réplicas em zonas diferentes importam.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, "Producer Configs", "Replication" e "Message Delivery Semantics"; KIP-98 (exactly once e transações).</span>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>acks=1 em dado importante:</b> a mensagem confirmada pode sumir se o líder cair antes das réplicas copiarem.</li>
-            <li><b>acks=all sem min.insync.replicas:</b> com uma única réplica sincronizada, "todas" é uma só, e a garantia some.</li>
-            <li><b>Achar que a transação do Kafka cobre o banco:</b> ela não inclui o seu banco de dados; para isso, use outbox.</li>
-            <li><b>Consumidor em read_uncommitted com produtor transacional:</b> ele lê mensagens de transações que depois foram abortadas.</li>
-            </ul>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> publisher confirms no RabbitMQ em <a href="#d2">d2</a>; outbox em <a href="#g2">g2</a>; quorum queues em <a href="#i1">i1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Garantias no Kafka</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>acks</b><p><code>all</code> com <code>min.insync.replicas=2</code> evita perda na troca de líder.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Idempotência</b><p>Sequência por partição descarta reenvios.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Transações</b><p>Atômicas entre tópicos e offsets; não cobrem o banco.</p></div></div>
+            </div>
           </div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: acks, idempotência e transações</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>acks</b>
-                    <p>Quantas réplicas confirmam antes de o produtor seguir. all + min.insync.replicas=2 evita perda na troca de líder.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Produtor idempotente</b>
-                    <p>Número de sequência por partição: o broker descarta o reenvio do mesmo lote.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Transações</b>
-                    <p>Gravação atômica em vários tópicos e do offset de leitura. Só vale dentro do Kafka.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: exactly-once do Kafka não inclui o seu banco</b>
-                    <p>A transação cobre tópicos e offsets. Efeito no banco ou em API externa continua exigindo idempotência e outbox.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: perda é acks, duplicata é retry</b>
-                    <p>Perdeu mensagem confirmada? Olhe acks e réplicas. Duplicou na escrita? Olhe o produtor idempotente.</p>
-                  </div>
-                </div>
-              </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf4" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um produtor com <code>acks=1</code> perdeu mensagens já confirmadas quando o líder da partição caiu. O tópico tem fator de replicação 3. Que configuração evita essa perda?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O produtor recebeu sucesso; ele não sabe que precisa reenviar.">Aumentar o número de retries do produtor para reenviar até o novo líder aceitar.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A confirmação só vem quando réplicas sincronizadas também gravaram.">Usar <code>acks=all</code> com <code>min.insync.replicas=2</code>.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Transação dá atomicidade entre tópicos; sem acks=all, a escrita confirmada ainda pode se perder.">Ativar transações no produtor, que garantem exatamente uma vez inclusive na troca de líder.</button>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf4">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf4</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que resolvem <code>acks=all</code>, produtor idempotente e transações?</p>
+                <span class="tf-hint">Dica: perda, duplicata e atomicidade →</span>
               </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um produtor com acks=1 perdeu mensagens já confirmadas quando o líder da partição caiu. O tópico tem fator de replicação 3.</p>
-                <p class="te-instrucao">Qual configuração evita essa perda?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O produtor recebeu confirmação e não tem por que reenviar; a mensagem se perdeu depois de confirmada.">
-                    <span class="te-letter">A</span> Aumentar o número de retries do produtor, para ele reenviar até o novo líder aceitar.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="A mensagem só é confirmada quando já existe em réplicas que podem assumir; com menos de 2 sincronizadas, a escrita é recusada.">
-                    <span class="te-letter">B</span> Usar acks=all com min.insync.replicas=2, para a confirmação só vir depois que réplicas sincronizadas gravaram.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Transações tratam atomicidade entre partições; com acks=1 o problema de durabilidade continua.">
-                    <span class="te-letter">C</span> Ativar transações no produtor, que garantem exatamente uma vez inclusive na troca de líder.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que acks=all, produtor idempotente e transações resolvem no Kafka?</p>
-                  <span class="tf-hint">Dica: perda, duplicata e atomicidade →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">acks=all, com min.insync.replicas, evita perder mensagem confirmada quando o líder cai. O produtor idempotente evita duplicatas causadas por reenvio. As transações gravam em vários tópicos e o offset de forma atômica. Tudo isso vale só dentro do Kafka; o banco continua exigindo outbox e idempotência.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta"><code>acks=all</code> com <code>min.insync.replicas</code> evita perder mensagem confirmada quando o líder cai. O produtor idempotente evita duplicatas por reenvio. As transações gravam em vários tópicos e o offset de forma atômica. Tudo isso só dentro do Kafka.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -5772,157 +5667,130 @@ public void faturar(PedidoPago evento) {
 
       <article class="topic" id="kf5">
         <div class="th"><h3>Spring Kafka na prática: listener, erros e o tópico de erro (DLT)</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">spring kafka</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Um evento com um campo inválido entrou no tópico de pedidos. O listener lançava exceção, o container tentava de novo, falhava de novo, e a partição inteira ficou parada atrás daquela única mensagem: os pedidos seguintes não eram processados. Configurar um tratador de erro com 3 tentativas e envio para um tópico de erro (DLT) fez a mensagem ruim sair do caminho depois das tentativas, com os dados do erro nos cabeçalhos, e a partição voltou a andar.</p>
+          <b>Caso hipotético</b>
+          <p>Um evento com um campo inválido entra no tópico de pedidos. O listener lança exceção, o container tenta de novo, falha de novo, e a partição inteira fica parada atrás daquela única mensagem. Os pedidos seguintes daquela partição não são processados até alguém intervir.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>O <b>Spring Kafka</b> integra o Kafka ao Spring: o <code>KafkaTemplate</code> publica, o <code>@KafkaListener</code> consome, e o container cuida da conexão, das leituras, do commit do offset e das tentativas. O tratamento de erro é o ponto mais importante: o <code>DefaultErrorHandler</code> tenta processar de novo com um intervalo, e, quando as tentativas acabam, um recuperador publica a mensagem num <b>tópico de erro (DLT, dead letter topic)</b>, para a partição seguir. É o equivalente, no Kafka, da DLQ do RabbitMQ.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> uma esteira de fábrica com uma caixa defeituosa. Se a esteira parar até alguém consertar aquela caixa, toda a produção para atrás dela. O certo é tentar ajeitar algumas vezes e, se não der, tirar a caixa para uma bancada lateral e deixar a esteira andar.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Consumir e publicar com pouco código, com conversão de JSON, commit do offset depois do processamento e uma política de erro que não trava a partição por causa de uma mensagem ruim.</p>
-                <p class="repl"><b>Veio substituir:</b> o loop de leitura escrito à mão com o cliente puro do Kafka, com commit, retry e envio para tópico de erro implementados em cada serviço.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>No Kafka, uma mensagem que falha sempre trava a partição inteira, porque o consumidor avança em ordem. Sem tópico de erro, um único dado inválido para o processamento de todos os pedidos daquela partição. É o defeito mais comum de quem vem do RabbitMQ.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> O Spring for Apache Kafka integra o Kafka ao Spring: <code>KafkaTemplate</code> publica, <code>@KafkaListener</code> consome, e o container cuida das leituras, do commit do offset e das tentativas. No tratamento de erro, o <code>DefaultErrorHandler</code> tenta de novo com intervalo e, esgotadas as tentativas, chama um recuperador, normalmente o <code>DeadLetterPublishingRecoverer</code>, que publica a mensagem num <b>tópico de erro (DLT)</b> para a partição seguir. É o equivalente da DLQ do RabbitMQ.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Esteira de fábrica com uma caixa defeituosa. Se a esteira parar até alguém consertar aquela caixa, toda a produção para. O certo é tentar ajeitar algumas vezes e, se não der, tirar a caixa para uma bancada à parte.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O container lê um lote, chama o listener mensagem a mensagem e confirma o offset depois do sucesso. Se o listener lança exceção, o tratador reposiciona a leitura na mensagem com erro e tenta de novo conforme o backoff. No fim, o recuperador publica a mensagem na DLT (por padrão, <code>&lt;tópico&gt;-dlt</code>, mesma partição) com cabeçalhos da exceção, e o offset avança.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Defina um <code>DefaultErrorHandler</code> com poucas tentativas e um <code>DeadLetterPublishingRecoverer</code>.</li><li>Marque como não repetíveis as exceções de dado inválido: elas vão direto para o tópico de erro.</li><li>Use o <code>ErrorHandlingDeserializer</code> para que um JSON quebrado não derrube o consumidor antes de chegar ao listener.</li><li>Monitore e reprocesse o tópico de erro; ele não se esvazia sozinho.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>O container lê um lote, chama o listener mensagem a mensagem e confirma o offset depois do sucesso. Se o listener lança exceção, o tratador reposiciona a leitura na mensagem com erro e tenta de novo, conforme o intervalo configurado. Esgotadas as tentativas, o recuperador publica a mensagem no tópico de erro (por padrão, o nome do tópico original com o sufixo <code>.DLT</code>), com cabeçalhos sobre a exceção, e o offset avança.</p>
-            </div>
+          <div class="o">
+            <h4>Erro antes do listener</h4>
+            <p>Um JSON quebrado falha na desserialização, antes de chegar ao listener, e o consumidor fica em laço na mesma mensagem. O <code>ErrorHandlingDeserializer</code> captura essa falha e a entrega ao tratador como erro comum, que então manda para a DLT.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">@Bean
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: loop de leitura à mão</div>
+            <div class="conteudo">Commit, retry e envio para tópico de erro implementados em cada serviço, com o cliente puro do Kafka.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: tratador e recuperador</div>
+            <div class="conteudo">Poucas tentativas para erro transitório, desvio direto para a DLT em erro de dado, e a partição segue.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Consumir e publicar com pouco código, com commit depois do processamento e uma política de erro que não trava a partição por uma mensagem ruim.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>No Kafka, uma mensagem que sempre falha trava a partição inteira, porque o consumidor avança em ordem. Sem DLT, um único dado inválido para o processamento de todos os pedidos daquela partição.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: tratador com DLT no Spring Boot</h4>
+        <pre><code class="language-java">@Bean
 DefaultErrorHandler kafkaErrorHandler(KafkaTemplate&lt;Object, Object&gt; template) {
-    // esgotadas as tentativas, publica em "pedidos.eventos.DLT"
     var recuperador = new DeadLetterPublishingRecoverer(template);
     var handler = new DefaultErrorHandler(recuperador, new FixedBackOff(1000L, 3));
-    handler.addNotRetryableExceptions(PedidoInvalidoException.class); // direto para a DLT
-    return handler;
+    handler.addNotRetryableExceptions(PedidoInvalidoException.class);   // direto para a DLT
+    return handler;                                                     // o Boot aplica ao container
 }
 
-@KafkaListener(topics = "pedidos.eventos", groupId = "estoque")
-public void onPedido(PedidoCriado evento) {
-    estoque.reservar(evento); // exceção aqui -&gt; tentativas -&gt; DLT
+// application.yml: JSON quebrado não derruba o consumidor
+// spring.kafka.consumer.value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+// spring.kafka.consumer.properties.spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+
+@Component
+class EstoqueConsumer {
+    @KafkaListener(topics = "pedidos.eventos", groupId = "estoque")
+    void onPedido(PedidoCriado evento) {
+        estoque.reservar(evento);   // exceção: tentativas, depois DLT
+    }
 }</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Repetir erro de dado:</b> tentar várias vezes um JSON inválido só atrasa a partição; marque essas exceções como não repetíveis.</li>
+            <li><b>Capturar a exceção e só logar:</b> a partição anda, mas a mensagem some sem registro para reprocessar.</li>
+            <li><b>DLT que ninguém olha:</b> mensagens acumulam ali sem alerta e os pedidos saem do fluxo de negócio.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Retry sem bloquear <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p><code>@RetryableTopic</code> cria tópicos de retry com atraso crescente (<code>pedidos-retry-0</code>, <code>-retry-1</code>...) e a DLT no fim. A mensagem com erro sai da partição principal e as seguintes continuam; em troca, a ordem por chave deixa de ser garantida para as mensagens que entraram em retry.</p>
+            <span class="alem-src">Fontes: documentação do Spring for Apache Kafka, "Handling Exceptions" (DefaultErrorHandler, DeadLetterPublishingRecoverer), "ErrorHandlingDeserializer" e "Non-Blocking Retries".</span>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Sem tópico de erro:</b> uma mensagem que sempre falha trava a partição inteira.</li>
-            <li><b>Repetir erro de dado:</b> tentar 10 vezes um JSON inválido só atrasa; marque essas exceções como não repetíveis.</li>
-            <li><b>Desserializador sem tratamento:</b> um JSON quebrado falha antes do listener e o consumidor fica em loop; use o ErrorHandlingDeserializer.</li>
-            <li><b>DLT que ninguém olha:</b> mensagens acumulam ali sem alerta, e os pedidos somem do fluxo de negócio.</li>
-            </ul>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> tipos de falha em <a href="#f1">f1</a>; DLQ no RabbitMQ em <a href="#f3">f3</a>; lag em <a href="#kf6">kf6</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Spring Kafka e a DLT</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Container</b><p>Confirma o offset depois do sucesso do listener.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>DefaultErrorHandler</b><p>Poucas tentativas, depois o recuperador.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>DLT</b><p>Tira a mensagem ruim do caminho; a partição segue.</p></div></div>
+            </div>
           </div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: Spring Kafka e o tópico de erro</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>KafkaTemplate e @KafkaListener</b>
-                    <p>Publicar e consumir com pouco código; o container confirma o offset depois do sucesso.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>DefaultErrorHandler</b>
-                    <p>Tenta de novo com intervalo e, no fim, chama o recuperador.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>DLT</b>
-                    <p>O tópico de erro tira a mensagem ruim do caminho e deixa a partição seguir.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: no Kafka, uma mensagem ruim para a fila inteira</b>
-                    <p>O consumidor avança em ordem; sem DLT, a mensagem que sempre falha trava tudo o que vem depois na partição.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: tentar pouco, desviar rápido, monitorar a DLT</b>
-                    <p>Erro transitório merece poucas tentativas; erro de dado vai direto para o tópico de erro.</p>
-                  </div>
-                </div>
-              </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf5" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um evento com campo inválido entra no tópico de pedidos. O listener falha em toda tentativa e os pedidos seguintes daquela partição param. Que configuração resolve sem perder a mensagem?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O erro de dado vai direto para a DLT, guardado, e o offset avança.">DefaultErrorHandler com DLT, marcando o erro de dado como não repetível.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A partição anda, mas a mensagem se perde sem registro para reprocessar.">Capturar a exceção dentro do listener e apenas registrar no log, para o offset avançar e a partição seguir.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Commit antes do processamento esconde o erro e perde a mensagem.">Ligar o commit automático do offset para a mensagem ser marcada como lida antes de o erro acontecer.</button>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf5">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf5</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que um tópico de erro (DLT) é indispensável no Kafka?</p>
+                <span class="tf-hint">Dica: ordem dentro da partição →</span>
               </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um evento com campo inválido entra no tópico de pedidos. O listener lança exceção em toda tentativa, e os pedidos seguintes daquela partição param de ser processados.</p>
-                <p class="te-instrucao">Qual configuração resolve sem perder a mensagem?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="A mensagem ruim vai para o tópico de erro com os detalhes da falha, e a partição volta a andar.">
-                    <span class="te-letter">A</span> Configurar um DefaultErrorHandler com poucas tentativas e um DeadLetterPublishingRecoverer, marcando a exceção de dado inválido como não repetível.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A partição volta a andar, mas o evento se perde: não fica em lugar nenhum para análise e reprocessamento.">
-                    <span class="te-letter">B</span> Capturar a exceção no listener e apenas registrar no log, para o offset avançar e a partição seguir.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Isso esconde o erro e pode perder também mensagens válidas quando o consumidor cair no meio do lote.">
-                    <span class="te-letter">C</span> Ligar o commit automático do offset, para a mensagem ser marcada como lida antes do erro acontecer.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que um tópico de erro (DLT) é indispensável no Kafka?</p>
-                  <span class="tf-hint">Dica: pense na ordem dentro da partição →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Porque o consumidor do Kafka avança em ordem dentro da partição. Uma mensagem que sempre falha impede a leitura de tudo o que vem depois. O tratador tenta algumas vezes e, no fim, publica a mensagem no tópico de erro com os detalhes da falha; o offset avança e a partição volta a andar.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque o consumidor avança em ordem dentro da partição: uma mensagem que sempre falha impede a leitura de tudo o que vem depois. O tratador tenta algumas vezes e publica a mensagem na DLT com os detalhes da falha; o offset avança e a partição volta a andar.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -5932,152 +5800,130 @@ public void onPedido(PedidoCriado evento) {
 
       <article class="topic" id="kf6">
         <div class="th"><h3>Consumer lag: o número que mostra se o consumo acompanha</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">operação</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>Numa campanha, o lag do grupo de notificações subiu de algumas centenas para 2 milhões de mensagens em uma hora: os clientes recebiam o "pedido confirmado" 40 minutos depois. O time dobrou o número de consumidores, de 12 para 24, e nada mudou, porque o tópico tinha 12 partições e os 12 consumidores novos ficaram parados. O que resolveu foi tirar uma chamada síncrona lenta do processamento de cada mensagem; para a campanha seguinte, o tópico foi criado com mais partições.</p>
+          <b>Caso hipotético</b>
+          <p>Numa campanha, o lag do grupo de notificações sobe sem parar e os clientes recebem o "pedido confirmado" com dezenas de minutos de atraso. O time dobra os consumidores de 12 para 24 e nada muda: o tópico tem 12 partições e os 12 novos ficam parados. O que resolve é tirar uma chamada síncrona lenta do processamento de cada mensagem.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>O <b>consumer lag</b> é a distância, em mensagens, entre o fim do log de uma partição (a última mensagem publicada) e o último offset que o grupo confirmou. É o principal número de saúde de um consumidor Kafka: lag estável e baixo significa que o consumo acompanha a produção; lag crescendo significa que o consumidor está mais lento que os produtores, e cada mensagem nova vai esperar mais. O lag é medido por partição e por grupo, e o total do grupo é a soma.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> a fila de um caixa de banco vista pela senha. A senha chamada agora contra a última senha emitida: se a diferença cresce a cada minuto, os atendentes não estão dando conta, e quem chega agora vai esperar cada vez mais.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Saber se o consumo está em dia, disparar alerta antes de o atraso virar problema para o cliente, e decidir entre acelerar o processamento ou aumentar o paralelismo.</p>
-                <p class="repl"><b>Veio substituir:</b> olhar só a CPU e o uso de memória dos consumidores, que podem estar baixos enquanto o atraso cresce porque o tempo está indo em espera de rede.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>O lag traduz o problema técnico em impacto: atraso para o cliente. E ele expõe o teto do Kafka: escalar consumidores só ajuda até o número de partições; depois disso, é preciso deixar o processamento mais rápido ou ter mais partições.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> <b>Consumer lag</b> é a distância, em mensagens, entre o fim do log de uma partição e o último offset que o grupo confirmou. É o principal número de saúde de um consumidor Kafka: estável e baixo significa que o consumo acompanha a produção; crescendo significa que cada mensagem nova vai esperar mais.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> A fila do banco vista pela senha: a senha chamada agora contra a última emitida. Se a diferença cresce a cada minuto, os atendentes não estão dando conta, e quem chega vai esperar cada vez mais.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O broker conhece o último offset de cada partição e o grupo registra o último offset confirmado. Ferramentas de linha de comando, exportadores de métricas e painéis calculam a diferença por partição. Lag concentrado em poucas partições aponta para chave concentrada (kf1); lag alto em todas aponta para consumo lento ou consumidores de menos.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Alerte sobre o lag que cresce por alguns minutos seguidos, não sobre um pico isolado.</li><li>Se há partições sem consumidor ocupado, aumente as instâncias até o número de partições.</li><li>Se cada consumidor já tem uma partição, acelere o processamento: tire chamadas síncronas lentas, processe em lote.</li><li>Dimensione as partições para o pico previsto antes da campanha; aumentar depois muda o destino das chaves.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>O broker conhece o último offset de cada partição, e o grupo registra o último offset confirmado. A ferramenta de linha de comando, os exportadores de métricas e os painéis calculam a diferença por partição. Um lag concentrado em poucas partições aponta para chave concentrada; um lag alto em todas aponta para consumo lento ou consumidores de menos.</p>
-            </div>
+          <div class="o">
+            <h4>Converter em tempo</h4>
+            <p>Lag dividido pela taxa de consumo diz quanto tempo uma mensagem nova vai esperar. É esse número, não o lag bruto, que se compara com o que o negócio aceita de atraso.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos de comando</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-bash"># Lag por partição de um grupo (coluna LAG)
+
+        <table class="didatica">
+          <thead><tr><th>Situação</th><th>O que fazer</th></tr></thead>
+          <tbody>
+            <tr><td>Partições sem consumidor ocupado</td><td>Aumentar instâncias até o número de partições</td></tr>
+            <tr><td>Cada consumidor já com uma partição</td><td>Acelerar o processamento (tirar chamadas síncronas lentas, processar em lote)</td></tr>
+            <tr><td>Lag em poucas partições</td><td>Rever a chave: há uma entidade concentrando carga</td></tr>
+            <tr><td>Pico previsto</td><td>Dimensionar partições antes; aumentar depois muda o destino das chaves</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: olhar CPU e memória</div>
+            <div class="conteudo">Os consumidores parecem tranquilos enquanto o atraso cresce, porque o tempo está indo em espera de rede.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: lag como sinal principal</div>
+            <div class="conteudo">Alerta sobre crescimento sustentado do lag, traduzido em atraso para o cliente.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Saber se o consumo está em dia, alertar antes de o atraso chegar ao cliente e decidir entre acelerar o processamento ou aumentar o paralelismo.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>O lag traduz o problema técnico em impacto e expõe o teto do Kafka: escalar consumidores só ajuda até o número de partições. Depois disso, o caminho é processar mais rápido ou ter mais partições.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: ler o lag por partição</h4>
+        <pre><code class="language-bash"># Lag por partição de um grupo (coluna LAG)
 kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
   --describe --group notificacoes
 
-# Saída resumida:
+# Saída resumida (exemplo):
 # TOPIC            PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
 # pedidos.eventos  0          1204511         1371002         166491
 # pedidos.eventos  1          1198870         1369954         171084</code></pre>
+        <p class="vg-nota">No Spring Boot com Micrometer, o cliente Kafka expõe <code>kafka.consumer.fetch.manager.records.lag.max</code> por consumidor; para visão do grupo inteiro, use um exportador de lag no lado do cluster.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Consumidores além do número de partições:</b> os excedentes ficam parados e o lag não cai.</li>
+            <li><b>Olhar só a média do grupo:</b> uma partição com lag enorme some na média.</li>
+            <li><b>Alertar sobre pico momentâneo:</b> o lag sobe e desce em rajadas; alerte sobre crescimento sustentado.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Paralelismo dentro da partição <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Quando não dá para aumentar partições, é possível processar mensagens de uma mesma partição em paralelo mantendo ordem por chave, com bibliotecas como o Confluent Parallel Consumer. O commit fica mais complexo, porque o offset só avança até a primeira mensagem ainda não concluída.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, "Monitoring" e ferramenta "kafka-consumer-groups"; repositório "confluentinc/parallel-consumer".</span>
           </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Adicionar consumidores além do número de partições:</b> os excedentes ficam parados, e o lag não cai.</li>
-            <li><b>Olhar só a média do grupo:</b> uma partição com lag enorme, causada por chave concentrada, some na média.</li>
-            <li><b>Alertar sobre pico momentâneo:</b> o lag sobe e desce normalmente em rajadas; alerte sobre crescimento sustentado.</li>
-            <li><b>Esconder lentidão aumentando max.poll.records:</b> lotes maiores sem processamento mais rápido levam a rebalances.</li>
-            </ul>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> partições e chave em <a href="#kf1">kf1</a>; consumer group em <a href="#kf2">kf2</a>; diagnóstico no RabbitMQ em <a href="#i2">i2</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Consumer lag</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>O que é</b><p>Fim do log menos offset confirmado, por partição.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Como ler</b><p>Crescendo: consumo mais lento que a produção.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>O teto</b><p>Consumidores só ajudam até o número de partições.</p></div></div>
+            </div>
           </div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: consumer lag</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O que é</b>
-                    <p>Fim do log menos o offset confirmado, por partição e por grupo.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Como ler</b>
-                    <p>Estável e baixo: em dia. Crescendo: consumo mais lento que a produção.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>O teto</b>
-                    <p>Consumidores só ajudam até o número de partições; depois, acelere o processamento.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: mais instâncias resolvem o lag</b>
-                    <p>Só até o número de partições. Depois disso, as instâncias novas ficam paradas.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: lag é atraso para o cliente</b>
-                    <p>Converta o lag em tempo: lag dividido pela taxa de consumo diz quanto tempo uma mensagem nova vai esperar.</p>
-                  </div>
-                </div>
-              </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf6" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um tópico tem 12 partições e o grupo de notificações já tem 12 consumidores. O lag cresce sem parar e cada mensagem faz uma chamada HTTP síncrona lenta. O que reduz o lag?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Com 12 partições, consumidores além de 12 ficam parados.">Subir o grupo para 24 consumidores, para dobrar a vazão de leitura do tópico.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Retenção só evita apagar; não faz o consumo andar mais rápido.">Aumentar a retenção do tópico para as mensagens atrasadas não serem apagadas antes da leitura.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Com cada partição já ocupada, só processar mais rápido aumenta a vazão; mais partições ajudam no próximo pico.">Tirar a chamada lenta do caminho e planejar mais partições.</button>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf6">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf6</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que é consumer lag e por que mais consumidores nem sempre o reduzem?</p>
+                <span class="tf-hint">Dica: teto de partições →</span>
               </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> Um tópico tem 12 partições e o grupo de notificações já tem 12 consumidores. O lag cresce sem parar durante a campanha, e cada mensagem faz uma chamada HTTP síncrona lenta.</p>
-                <p class="te-instrucao">O que reduz o lag?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Com 12 partições, só 12 consumidores trabalham; os outros 12 ficam parados.">
-                    <span class="te-letter">A</span> Subir para 24 consumidores no grupo, para dobrar a vazão de leitura.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Isso evita perda se o atraso passar da retenção, mas não diminui o atraso.">
-                    <span class="te-letter">B</span> Aumentar a retenção do tópico, para as mensagens atrasadas não serem apagadas.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Com um consumidor por partição, o gargalo é o tempo de cada mensagem; mais partições ampliam o teto no futuro.">
-                    <span class="te-letter">C</span> Acelerar o processamento de cada mensagem, tirando a chamada síncrona lenta do caminho, e planejar mais partições para o próximo pico.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que é consumer lag e por que mais consumidores nem sempre o reduzem?</p>
-                  <span class="tf-hint">Dica: pense no teto de partições →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Lag é a diferença entre a última mensagem publicada e o último offset confirmado pelo grupo, por partição. Ele cresce quando o consumo é mais lento que a produção. Mais consumidores só ajudam até o número de partições; depois disso, é preciso processar mais rápido ou ter mais partições.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">É a diferença entre a última mensagem publicada e o último offset confirmado pelo grupo, por partição. Mais consumidores só ajudam até o número de partições; depois disso, é preciso processar mais rápido ou ter mais partições.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -6086,178 +5932,133 @@ kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
       </article>
       <article class="topic" id="kf7">
         <div class="th"><h3>Contratos de eventos: Schema Registry, Avro e compatibilidade</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">contratos</span></div></div>
+
         <div class="caso">
-          <b>O caso</b>
-          <p>O time de Pedidos renomeou o campo <code>valor</code> para <code>valorTotal</code> no evento <code>PedidoCriado</code>, publicado em JSON. O deploy passou em todos os testes do serviço. Minutos depois, os consumidores de Faturamento e de Estoque começaram a falhar na desserialização, e os tópicos de erro encheram. Ninguém tinha avisado os outros times, porque nada no pipeline sabia quem lia aquele evento. Com o schema registrado e a regra de compatibilidade ligada, a mesma mudança teria sido recusada no CI do produtor, antes do deploy.</p>
+          <b>Caso hipotético</b>
+          <p>O time de Pedidos renomeia o campo <code>valor</code> para <code>valorTotal</code> no evento <code>PedidoCriado</code>, publicado em JSON. Os testes do serviço passam. Minutos depois do deploy, Faturamento e Estoque começam a falhar na desserialização e os tópicos de erro enchem. Ninguém avisou os outros times, porque nada no pipeline sabia quem lia aquele evento.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-              <div class="pilar-header"><b>1. O que é?</b></div>
-              <p>O <b>contrato de um evento</b> é o formato que produtor e consumidores combinam: campos, tipos e o que é obrigatório. O <b>Schema Registry</b> é um serviço que guarda esses contratos com versão e aplica uma <b>regra de compatibilidade</b> a cada versão nova. O <b>Avro</b> é o formato binário mais usado com ele: o schema é um JSON que descreve os campos, e a mensagem carrega só os valores, mais o número do schema que a escreveu.</p>
-            </div>
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia:</b> a tomada padronizada. O fabricante do aparelho e o eletricista não se conhecem, mas os dois seguem a mesma norma. Uma tomada nova pode ganhar um pino de aterramento, desde que os plugues antigos continuem encaixando. Quem verifica isso é o órgão de normas, não cada eletricista.</p></div>
-            <div class="duo">
-              <div class="pilar-box p-serve">
-                <h4>2. Para que serve?</h4>
-                <p>Deixar um time mudar o evento sem quebrar quem lê, e descobrir a mudança incompatível no CI de quem a fez, não em produção. Também documenta o que cada tópico carrega.</p>
-                <p class="repl"><b>Veio substituir:</b> o JSON sem contrato, em que o formato do evento vivia só no código do produtor e os consumidores descobriam a mudança quando quebravam.</p>
-              </div>
-              <div class="pilar-box p-importa">
-                <h4>4. Por que importa?</h4>
-                <p>No Kafka, o produtor não sabe quem consome, e o evento fica guardado pela retenção. Uma mudança de formato afeta consumidores que você não conhece e mensagens antigas que ainda vão ser relidas num replay. Sem contrato verificado, cada mudança de evento vira uma negociação entre times.</p>
-              </div>
-            </div>
+        <div class="direto">
+          <b>O que é:</b> O <b>contrato</b> de um evento é o formato que produtor e consumidores combinam: campos, tipos e o que é obrigatório. O <b>Schema Registry</b> guarda esses contratos com versão e aplica uma <b>regra de compatibilidade</b> a cada versão nova. <b>Avro</b> é o formato binário mais usado com ele: o schema é um JSON que descreve os campos, e a mensagem carrega só os valores e o número do schema que a escreveu.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> A tomada padronizada. Fabricante e eletricista não se conhecem, mas seguem a mesma norma. Uma tomada nova pode ganhar um pino a mais, desde que os plugues antigos continuem encaixando; quem verifica isso é o órgão de normas, não cada eletricista.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Ao publicar, o serializador busca o schema no registry (e guarda em cache), recebe um id numérico e escreve: 1 byte fixo, 4 bytes com o id e os valores em Avro. O consumidor lê o id, busca o schema que escreveu a mensagem e converte para o schema que ele conhece. É essa conversão que permite versões diferentes dos dois lados.</p>
           </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-              <div class="pilar-header"><b>3. Como usar / Como aplicar?</b></div>
-              <ul><li>Escreva o schema Avro (<code>.avsc</code>) no repositório do produtor e gere as classes Java a partir dele.</li><li>Use a compatibilidade <code>BACKWARD</code> (o padrão) ou <code>FULL</code> por tópico, e escolha de propósito.</li><li>Em produção, desligue o registro automático (<code>auto.register.schemas=false</code>): quem registra é o pipeline.</li><li>No CI do produtor, rode a checagem de compatibilidade contra o registry antes do deploy.</li><li>Campo novo sempre com <code>default</code>; nunca renomeie nem mude o tipo de um campo existente.</li></ul>
-            </div>
-            <div class="pilar-card p-funciona">
-              <div class="pilar-header"><b>5. Como funciona por baixo dos panos?</b></div>
-              <p>Ao publicar, o serializador procura o schema no registry (e guarda em cache), recebe um <b>id</b> numérico e escreve a mensagem como: 1 byte fixo, 4 bytes com o id e os valores em Avro. O consumidor lê o id, busca o schema que escreveu a mensagem e converte para o schema que ele próprio conhece. É essa conversão que permite versões diferentes dos dois lados. Com <code>BACKWARD</code>, o schema novo consegue ler dados escritos com o anterior: dá para adicionar campo com valor padrão e remover campo, e os <b>consumidores atualizam primeiro</b>. Com <code>FORWARD</code> é o inverso: o schema antigo lê dados novos, e os produtores atualizam primeiro. <code>FULL</code> exige os dois.</p>
-            </div>
+          <div class="o">
+            <h4>As regras de compatibilidade</h4>
+            <p><b>BACKWARD</b> (padrão): o schema novo lê dados escritos com o anterior; pode adicionar campo com default e remover campo; consumidores atualizam primeiro. <b>FORWARD</b>: o schema antigo lê dados novos; produtores atualizam primeiro. <b>FULL</b>: as duas coisas.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-            <div class="pilar-header code-studio-header">
-              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-              <div class="cs-title"><b>6. Exemplos com a linguagem Java</b></div>
-              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-            </div>
-            <pre><code class="language-java">// src/main/avro/PedidoCriado.avsc  (versão 2: campo novo COM default)
-{
-  "type": "record",
-  "name": "PedidoCriado",
-  "namespace": "br.com.orderflow.eventos",
-  "fields": [
-    { "name": "pedidoId", "type": "string" },
-    { "name": "valor",    "type": { "type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2 } },
-    { "name": "canal",    "type": "string", "default": "site" }
-  ]
-}
 
-// application.yml (produtor e consumidor)
-spring:
-  kafka:
-    producer:
-      value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
-    consumer:
-      value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
-    properties:
-      schema.registry.url: http://localhost:8081
-      auto.register.schemas: false      # em produção, o pipeline registra
-      specific.avro.reader: true        # devolve a classe gerada, não um GenericRecord
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: JSON sem contrato</div>
+            <div class="conteudo">O formato vivia só no código do produtor e os consumidores descobriam a mudança quando quebravam.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: schema versionado e checado</div>
+            <div class="conteudo">A mudança incompatível é recusada no CI de quem a fez, antes de qualquer deploy.</div>
+          </div>
+        </div>
 
-// o código não muda: a classe PedidoCriado é gerada a partir do .avsc
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Deixar um time evoluir o evento sem quebrar quem lê, e documentar o que cada tópico carrega.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>No Kafka, o produtor não sabe quem consome, e o evento fica guardado pela retenção. Uma mudança de formato afeta consumidores desconhecidos e mensagens antigas que ainda vão ser relidas num replay (kf3).</p>
+          </div>
+        </div>
+
+        <h4>Como usar: Avro com Schema Registry no Spring Kafka</h4>
+        <pre><code class="language-java">// src/main/avro/PedidoCriado.avsc (versão 2: campo novo COM default)
+// { "type": "record", "name": "PedidoCriado", "namespace": "br.com.orderflow.eventos",
+//   "fields": [
+//     { "name": "pedidoId", "type": "string" },
+//     { "name": "valor", "type": { "type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2 } },
+//     { "name": "canal", "type": "string", "default": "site" } ] }
+
+// application.yml
+// spring.kafka.producer.value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
+// spring.kafka.consumer.value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
+// spring.kafka.properties.schema.registry.url: http://localhost:8081
+// spring.kafka.properties.auto.register.schemas: false   // em produção, o pipeline registra
+// spring.kafka.properties.specific.avro.reader: true     // devolve a classe gerada
+
 @KafkaListener(topics = "pedidos.eventos", groupId = "faturamento")
-public void onPedido(PedidoCriado evento) {
+void onPedido(PedidoCriado evento) {                       // classe gerada a partir do .avsc
     faturamento.registrar(evento.getPedidoId(), evento.getValor());
 }
 
 // CI do produtor: falha o build se o schema novo quebrar a compatibilidade
 // mvn io.confluent:kafka-schema-registry-maven-plugin:test-compatibility</code></pre>
-          </div>
-          <div class="gotcha">
-            <b>7. Onde "quebra" em produção?</b>
-            <ul>
-            <li><b>Campo novo sem default:</b> o consumidor com o schema novo não consegue ler as mensagens antigas no replay. Com <code>BACKWARD</code>, o registry recusa.</li>
-            <li><b>Renomear ou mudar o tipo:</b> para o Avro é remover um campo e criar outro. Crie o campo novo, migre os consumidores e só depois remova o antigo.</li>
+        <p class="vg-nota">Laboratório no OrderFlow: registre <code>PedidoCriado</code> na versão 1; adicione um campo sem default e veja a checagem falhar; adicione com default, atualize o consumidor e só depois o produtor. Pronto quando o pipeline recusa a versão incompatível e aceita a compatível.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Campo novo sem default:</b> o schema novo não lê as mensagens antigas no replay; com BACKWARD, o registry recusa.</li>
+            <li><b>Renomear ou mudar o tipo:</b> para o Avro é remover um campo e criar outro. Crie o novo, migre os consumidores e só depois remova o antigo.</li>
             <li><b>Registro automático em produção:</b> qualquer serviço com um schema errado registra uma versão nova sem revisão.</li>
-            <li><b>Ordem de deploy trocada:</b> com <code>BACKWARD</code>, publicar o produtor antes dos consumidores pode entregar a eles um formato que ainda não conhecem.</li>
-            <li><b>Registry fora do ar:</b> serializadores usam cache, mas um schema nunca visto não é resolvido. O registry precisa da mesma disponibilidade do broker.</li>
-            </ul>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Registry também é infraestrutura crítica <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Serializadores usam cache, mas um schema nunca visto não é resolvido com o registry fora do ar. Ele precisa da mesma disponibilidade do broker. JSON Schema e Protobuf também são suportados pelo Schema Registry, com as mesmas regras de compatibilidade.</p>
+            <span class="alem-src">Fontes: documentação do Confluent Schema Registry ("Schema Evolution and Compatibility", "Wire Format"); especificação do Apache Avro ("Schema Resolution").</span>
           </div>
-          <div class="cs"><b>Laboratório no OrderFlow.</b><br>1. Suba o Schema Registry no Compose e registre <code>PedidoCriado</code> na versão 1.<br>2. Adicione um campo sem valor padrão e rode a checagem de compatibilidade: ela deve falhar.<br>3. Adicione o mesmo campo com valor padrão, atualize o consumidor e só depois o produtor.<br><b>Pronto quando:</b> o pipeline recusa a versão incompatível, aceita a compatível, e o consumidor antigo continua lendo as mensagens novas. <b>No plano de prática:</b> <a href="../lab/plano-de-pratica.html#m03">marco 03</a>.</div>
-          <!-- ==================== FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de fixação: contratos de eventos</h4>
-              </div>
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Schema versionado</b>
-                    <p>O formato do evento fica num registry, com versão, e não só no código do produtor.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Regra de compatibilidade</b>
-                    <p>BACKWARD: o schema novo lê dados antigos, e os consumidores atualizam primeiro.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Checagem no CI</b>
-                    <p>A mudança incompatível é recusada no pipeline do produtor, antes do deploy.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">!</span>
-                  <div>
-                    <b>Pegadinha: adicionar campo é sempre seguro?</b>
-                    <p>Só com valor padrão. Sem default, o schema novo não lê as mensagens antigas que ainda estão no tópico.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">i</span>
-                  <div>
-                    <b>Modelo mental: o evento é uma API pública</b>
-                    <p>Trate o schema como trata um endpoint REST usado por outros times: só evolui por adição, e remoção passa por transição.</p>
-                  </div>
-                </div>
-              </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> replay em <a href="#kf3">kf3</a>; DLT em <a href="#kf5">kf5</a>; conversor no RabbitMQ em <a href="#h2">h2</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Contratos de eventos</h4>
             </div>
-            <div class="topico-exercicio" data-exercise-id="ex-msg-kf7">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #kf7</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">+50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário:</strong> O tópico de pedidos usa Avro com compatibilidade BACKWARD e retenção de 7 dias. O time quer incluir o campo <code>canal</code> no evento, e três serviços de outros times consomem esse tópico.</p>
-                <p class="te-instrucao">Qual é a forma correta de fazer a mudança?</p>
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Sem default, o schema novo não consegue ler as mensagens dos últimos 7 dias, e o registry recusa a versão.">
-                    <span class="te-letter">A</span> Adicionar o campo como obrigatório, sem default, e publicar o produtor primeiro para os consumidores já receberem o dado completo.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O default permite ler as mensagens antigas, e atualizar os consumidores primeiro é a ordem que o BACKWARD garante.">
-                    <span class="te-letter">B</span> Adicionar o campo com default, checar no CI e atualizar os consumidores antes do produtor.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Um tópico novo a cada campo multiplica tópicos e obriga todos os consumidores a migrar, que é o que o contrato compatível evita.">
-                    <span class="te-letter">C</span> Criar um tópico novo, pedidos.eventos.v2, e pedir que os três times migrem os consumidores para ele.
-                  </button>
-                </div>
-                <div class="te-feedback" hidden></div>
-              </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Schema versionado</b><p>O formato fica no registry, não só no código.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>BACKWARD</b><p>Novo lê antigo; consumidores atualizam primeiro.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Checagem no CI</b><p>Mudança incompatível recusada antes do deploy.</p></div></div>
             </div>
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">FLASHCARD · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que a compatibilidade BACKWARD garante, e quem atualiza primeiro?</p>
-                  <span class="tf-hint">Dica: pense em quem lê as mensagens antigas →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">RESPOSTA</div>
-                  <p class="tf-resposta">Garante que o schema novo consegue ler dados escritos com o schema anterior. Por isso é permitido adicionar campo com default e remover campo, e os consumidores atualizam antes dos produtores.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-kf7" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O tópico de pedidos usa Avro com compatibilidade BACKWARD e retenção de 7 dias. O time quer incluir o campo <code>canal</code>, e três serviços de outros times consomem o tópico. Como fazer a mudança?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Sem default, o schema novo não lê as mensagens antigas; o registry recusa em BACKWARD.">Adicionar o campo como obrigatório e publicar o produtor primeiro para os consumidores já receberem o dado completo.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Com default a mudança é compatível; em BACKWARD, consumidores atualizam antes.">Campo com default, checagem no CI, consumidores antes do produtor.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Um tópico novo para uma mudança compatível obriga três times a migrar sem necessidade.">Criar um tópico novo, pedidos.eventos.v2, e pedir que os três times migrem seus consumidores para ele.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que a compatibilidade BACKWARD garante, e quem atualiza primeiro?</p>
+                <span class="tf-hint">Dica: quem lê as mensagens antigas →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Garante que o schema novo lê dados escritos com o anterior. Por isso é permitido adicionar campo com default e remover campo, e os consumidores atualizam antes dos produtores.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>

@@ -274,7 +274,6 @@ test('10. Contrato de correspondência e ordem dos pilares no chassi (Como usar 
     'trilhas/arquitetura.html',
     'trilhas/docker-kubernetes.html',
     'trilhas/java.html',
-    'trilhas/mensageria.html',
     'trilhas/nuvem.html',
     'trilhas/spring.html'
   ];
@@ -315,11 +314,12 @@ test('10. Contrato de correspondência e ordem dos pilares no chassi (Como usar 
   }
 
   // Garante que todos os 5 pilares foram amplamente inspecionados (mais de 1350 blocos verificados)
-  assert.ok(totalUsar >= 270, `Esperado validar ao menos 270 blocos 'Como usar', mas encontrados ${totalUsar}`);
-  assert.ok(totalImporta >= 270, `Esperado validar ao menos 270 blocos 'Por que importa', mas encontrados ${totalImporta}`);
-  assert.ok(totalOque >= 270, `Esperado validar ao menos 270 blocos 'O que é', mas encontrados ${totalOque}`);
-  assert.ok(totalServe >= 270, `Esperado validar ao menos 270 blocos 'Para que serve', mas encontrados ${totalServe}`);
-  assert.ok(totalFunciona >= 270, `Esperado validar ao menos 270 blocos 'Como funciona', mas encontrados ${totalFunciona}`);
+  // Piso 250: mensageria e IA migraram para o chassi didatico (sem rotulos numerados).
+  assert.ok(totalUsar >= 250, `Esperado validar ao menos 250 blocos 'Como usar', mas encontrados ${totalUsar}`);
+  assert.ok(totalImporta >= 250, `Esperado validar ao menos 250 blocos 'Por que importa', mas encontrados ${totalImporta}`);
+  assert.ok(totalOque >= 250, `Esperado validar ao menos 250 blocos 'O que é', mas encontrados ${totalOque}`);
+  assert.ok(totalServe >= 250, `Esperado validar ao menos 250 blocos 'Para que serve', mas encontrados ${totalServe}`);
+  assert.ok(totalFunciona >= 250, `Esperado validar ao menos 250 blocos 'Como funciona', mas encontrados ${totalFunciona}`);
 });
 
 test('11. Inventário de documentos consistente entre Acervo, busca global e README', () => {

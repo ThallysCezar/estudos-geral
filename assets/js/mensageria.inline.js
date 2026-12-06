@@ -370,16 +370,16 @@ paint();onScroll();
  ok.addEventListener("click",function(){var id=cid();if(id){delete rev[id];save();}go(1);});
  no.addEventListener("click",function(){var id=cid();if(id){rev[id]=1;save();}go(1);});
  mB.addEventListener("click",function(){
-  test=!test;mB.textContent=test?"🎯 teste":"📖 estudo";mB.classList.toggle("on",test);
+  test=!test;mB.textContent=test?"teste":"estudo";mB.classList.toggle("on",test);
   if(P.classList.contains("on")&&cur>=0)open(cur);
  });
  rB.addEventListener("click",function(){
   var k=Object.keys(rev);if(!k.length)return;
-  if(!test){test=true;mB.textContent="🎯 teste";mB.classList.add("on");}
+  if(!test){test=true;mB.textContent="teste";mB.classList.add("on");}
   for(var i=0;i<flat.length;i++){if(rev[flat[i]._id]){open(i);break;}}
  });
  function pr(){
-  var n=Object.keys(rev).length;rB.hidden=n===0;rB.textContent="🎯 revisar ("+n+")";
+  var n=Object.keys(rev).length;rB.hidden=n===0;rB.textContent="revisar ("+n+")";
   document.querySelectorAll(".node").forEach(function(b){b.classList.toggle("torev",!!rev[flat[+b.dataset.i]._id]);});
  }
  pr();

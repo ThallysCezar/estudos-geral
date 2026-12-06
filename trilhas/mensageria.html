@@ -4306,173 +4306,133 @@ class PedidoMensageriaIT {
       <!-- i1 -->
             <!-- i1 -->
       <article class="topic" id="i1">
-        <div class="th"><h3>Quorum queues e alta disponibilidade</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">alta disponibilidade & quorum</span></div></div>
+        <div class="th"><h3>Quorum queues e alta disponibilidade</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">operação</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um cluster RabbitMQ utilizando filas clássicas espelhadas (Mirrored Queues) sofreu uma partição de rede temporária no data center. A sincronização de espelhos causou bloqueio de todas as filas e perda de mensagens por split-brain. A migração completa para Quorum Queues, que utilizam o algoritmo de consenso Raft para replicação distribuída entre os nós, garantiu alta disponibilidade sem inconsistências sob falhas de rede.</p>
+          <b>Caso hipotético</b>
+          <p>Um cluster de três nós usa classic queues. O nó que hospeda a fila de liquidação perde o disco. A fila existia só nele: as mensagens se perdem e a fila fica indisponível até o nó voltar. Com uma quorum queue, os outros dois nós teriam cópias e um deles assumiria em segundos.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p><strong>Quorum Queues</strong> é o tipo moderno de fila replicada introduzido no RabbitMQ 3.8+ que substituiu completamente as antigas e frágeis <em>Mirrored Queues</em>. É baseado no algoritmo formal de consenso distribuído <strong>Raft</strong>, mantendo um quórum de maioria entre os nós do cluster para garantir que nenhuma mensagem seja perdida mesmo durante partições de rede (*Network Splits*).</p>
+        <div class="direto">
+          <b>O que é:</b> Quorum queue é o tipo de fila replicada do RabbitMQ, disponível desde a versão 3.8, baseado no algoritmo de consenso <b>Raft</b>. Cada fila tem um líder e seguidores em nós diferentes; uma mensagem só é confirmada depois de gravada na maioria das réplicas. Substitui as classic mirrored queues, que foram descontinuadas e removidas no RabbitMQ 4.0.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Mirrored Queue clássica era como um comitê onde se um membro sumisse no banheiro, todo mundo ficava paralisado ou brigando por liderança. Quorum Queue com algoritmo Raft é uma votação democrática onde basta a maioria simples (2 de 3 nós, ou 3 de 5 nós) estar de pé para o governo continuar funcionando normalmente.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Um livro de atas assinado por um conselho de três. Uma decisão só vale quando dois assinam. Se um conselheiro some, os outros dois continuam decidindo; se dois somem, nada novo é registrado até alguém voltar, mas o que já foi assinado não se perde.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Garante <strong>Alta Disponibilidade e Tolerância a Falhas</strong> em ambientes de produção com RabbitMQ em cluster (AWS, Kubernetes, GCP). Se um nó do cluster queimar ou o servidor reiniciar, outro nó assume a liderança da fila em milissegundos sem perda de mensagens confirmadas.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O líder recebe as publicações e as replica num log para os seguidores. Quando a maioria grava, a entrada é confirmada e o publisher confirm (d2) é enviado. Se o líder cai, os seguidores elegem um novo entre os que têm o log mais atualizado. Os consumidores se reconectam ao novo líder. Com N réplicas, a fila tolera a perda de (N-1)/2 nós.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>As filas espelhadas legadas (<em>Mirrored Queues / HA</em>) foram descontinuadas oficialmente no RabbitMQ 3.13 e removidas no RabbitMQ 4.0. Se você estiver construindo sistemas novos com Spring Boot 3+, <strong>Quorum Queues é o único padrão suportado</strong> para alta disponibilidade.</p>
+          <div class="o">
+            <h4>O que muda em relação às classic</h4>
+            <p>Quorum queues são sempre duráveis e não aceitam ser exclusivas ou temporárias. Têm limite de entregas (<code>x-delivery-limit</code>) para tratar poison messages (f3). Usam mais disco e rede por mensagem, por causa da replicação. Classic queues continuam boas para dados temporários e filas que não precisam sobreviver à perda de um nó.</p>
           </div>
         </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Declare a fila como Quorum Queue usando <code>QueueBuilder.quorum()</code>:</p>
-          <pre><code class="language-java">@Configuration
-public class QuorumQueueConfig {
 
-    @Bean
-    public Queue pedidosQuorumQueue() {
-        return QueueBuilder.quorum("pedidos.v1.quorum")
-            .withArgument("delivery-limit", 5) // Move para DLQ após 5 tentativas de falha automaticamente!
+        <table class="didatica">
+          <thead><tr><th>Nós no cluster</th><th>Maioria</th><th>Quedas toleradas</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>1</td><td>0</td></tr>
+            <tr><td>2</td><td>2</td><td>0</td></tr>
+            <tr><td>3</td><td>2</td><td>1</td></tr>
+            <tr><td>5</td><td>3</td><td>2</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: classic mirrored queues</div>
+            <div class="conteudo">Espelhamento com problemas conhecidos de sincronização e comportamento difícil em partições de rede. Removido no RabbitMQ 4.0.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: consenso por maioria</div>
+            <div class="conteudo">Replicação com regras formais: o que foi confirmado está na maioria e sobrevive à perda de uma minoria dos nós.</div>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Manter filas de negócio disponíveis e sem perda quando um nó do cluster cai, reinicia ou perde o disco.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>É o tipo de fila recomendado para dados que não podem ser perdidos em produção com cluster. Junto com publisher confirms, o ack do broker passa a significar "está na maioria dos nós", não só "está no disco de um nó".</p>
+          </div>
+        </div>
+
+        <h4>Como usar: quorum queue no Spring</h4>
+        <pre><code class="language-java">@Bean
+Queue liquidacao() {
+    return QueueBuilder.durable("financeiro.liquidacao")
+            .quorum()                                // x-queue-type: quorum
+            .deliveryLimit(5)                        // poison message vai para a DLX
+            .deadLetterExchange("financeiro.dlx")
             .build();
-    }
 }</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O algoritmo Raft elege um líder (Leader Replica) e mantém seguidores (Followers). Toda mensagem publicada é replicada pelo líder para os seguidores. O líder <strong>SÓ envia o Publisher Confirm</strong> para a sua aplicação Java após a maioria dos nós do quórum ter gravado os bytes no log persistente em disco (WAL).</p>
-        </div>
-          </div>
-        </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-yaml"># Política global de Quorum Queues aplicada via rabbitmq.conf ou RabbitMQ Operator:
-# pattern: ^.*
-# definition: {"queue-type": "quorum"}</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">O número de réplicas segue o padrão do broker (limitado ao tamanho do cluster) e pode ser ajustado com <code>x-quorum-initial-group-size</code> ou por policy.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Cluster de 2 nós:</strong> Em um cluster de apenas 2 nós, o quórum de maioria é 2 (50% + 1). Se 1 nó cair, a maioria é perdida e o cluster <strong>fica travado sem aceitar escritas</strong>! Clusters com Quorum Queues DEVEM ter SEMPRE número ímpar de nós: <strong>3, 5 ou 7 nós</strong>.</li>
-            <li><strong>Não suporta mensagens transitórias (Non-durable):</strong> Quorum Queues só aceitam mensagens persistentes gravadas em disco.</li>
+            <li><b>Cluster com número par de nós:</b> 2 nós toleram zero quedas, como 1; 4 toleram uma, como 3. Use 3 ou 5.</li>
+            <li><b>Converter fila existente:</b> não é possível mudar o tipo de uma fila declarada. Crie a quorum queue com outro nome e migre produtores e consumidores.</li>
+            <li><b>Filas muito longas:</b> quorum queues mantêm o log em disco e índice em memória; backlogs enormes aumentam a recuperação. Para histórico longo, use streams (j1).</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Quorum Queues e Alta Disponibilidade (O Fim das Mirrored Queues)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>A Morte das Filas Espelhadas (Classic Mirrored Queues)</b>
-                    <p>O modelo antigo de espelhamento do RabbitMQ era complexo, sofria de problemas de sincronização de rede e foi formalmente depreciado e removido.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Quorum Queues (Baseadas no Algoritmo Raft)</b>
-                    <p>Filas replicadas modernas baseadas no algoritmo de consenso Raft. Distribuem réplicas entre nós do cluster com eleição de líder e tolerância estrita a partições de rede.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Durabilidade com Consenso Distribuído</b>
-                    <p>Em uma quorum queue, publisher confirms dependem do protocolo de replicação e da confirmação do quorum necessário, conforme a versão e o estado do cluster. Isso melhora a tolerância a falhas, mas não elimina todos os cenários de perda: considere persistência, confirmação do publisher, falhas correlacionadas, políticas operacionais e restauração.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Partição de rede <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Numa partição, só o lado com a maioria das réplicas de uma fila continua aceitando publicações nela; o lado minoritário para. Isso evita dois líderes aceitando escritas diferentes (split-brain), ao custo de indisponibilidade no lado menor.</p>
+            <span class="alem-src">Fontes: documentação do RabbitMQ, "Quorum Queues", "Classic Queue Mirroring" (aviso de remoção) e "Clustering and Network Partitions"; Diego Ongaro e John Ousterhout, "In Search of an Understandable Consensus Algorithm" (Raft).</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Clusters com Número Par de Nós:</b>
-                    <p>Nunca monte clusters de Quorum Queues com 2 ou 4 nós! O algoritmo Raft exige <strong>maioria estrita</strong>. Se você tiver 2 nós e 1 cair, você tem 50% (não tem maioria) e o cluster para de aceitar escritas. Use sempre números ímpares: 3, 5 ou 7 nós.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em novas aplicações e clusters modernos do RabbitMQ: adote SEMPRE <strong>Quorum Queues</strong> (<code>x-queue-type: quorum</code>) para todas as filas que exigem alta disponibilidade e tolerância a falhas.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> durabilidade em <a href="#d1">d1</a>; publisher confirms em <a href="#d2">d2</a>; limite de entregas e DLQ em <a href="#f3">f3</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Quorum queues</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Raft</b><p>Líder e seguidores; confirma na maioria.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Nós ímpares</b><p>3 toleram uma queda; 5 toleram duas.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Substitui o espelhamento</b><p>Mirrored queues foram removidas no 4.0.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-i1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Uma fila de liquidação precisa tolerar a queda de um dos três nós do cluster sem perder mensagens confirmadas. Que tipo de fila usar?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A quorum queue replica por Raft e confirma na maioria; com três nós, tolera a perda de um.">Quorum queue, replicada por consenso na maioria dos nós.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O espelhamento clássico foi removido no RabbitMQ 4.0 e tinha problemas conhecidos de sincronização.">Classic mirrored queue com a política ha-mode: all, espelhando a fila em todos os nós do cluster.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Uma fila não durável some no reinício; não há replicação eventual entre nós para ela.">Uma fila transitória com TTL longo e replicação eventual entre os nós em segundo plano.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Por que um cluster de dois nós não dá alta disponibilidade para quorum queues?</p>
+                <span class="tf-hint">Dica: maioria de dois →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Porque a maioria de 2 é 2. Se um nó cai, sobra um, que não é maioria, e a fila para de aceitar publicações. É preciso pelo menos 3 nós para tolerar uma queda.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-i1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #i1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Você precisa declarar uma fila de alta disponibilidade de liquidação financeira no RabbitMQ 3.12+ que tolere a queda física de um dos 3 nós do cluster sem nenhuma perda de mensagens.</p>
-                
-                <p class="te-instrucao">Qual o tipo de fila que deve ser especificado no argumento 'x-queue-type'?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Quorum Queues são o padrão oficial e moderno do RabbitMQ para alta disponibilidade, substituindo com superioridade técnica as antigas filas espelhadas.">
-                    <span class="te-letter">A</span> Quorum Queues (x-queue-type: quorum), utilizando consenso Raft para replicação entre a maioria dos nós.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Mirrored Queues foram depreciadas e formalmente removidas nas versões modernas do RabbitMQ em favor das Quorum Queues.">
-                    <span class="te-letter">B</span> Classic Mirrored Queues com política ha-mode: all aplicando espelhamento síncrono de memória entre todas as réplicas ativas do broker.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Filas transitórias são voláteis e perdem dados caso instâncias do cluster sejam reinicializadas.">
-                    <span class="te-letter">C</span> Transient Queues configuradas com TTL de persistência em disco operando sob protocolo de replicação eventual ponto a ponto.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Por que as Quorum Queues baseadas no algoritmo Raft são superiores às antigas Mirrored Queues no RabbitMQ?</p>
-                  <span class="tf-hint">Dica: Pense em consenso distribuído seguro, recuperação previsível e prevenção de corrupção em partições de rede →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Porque o algoritmo <strong>Raft garante consenso formal de maioria</strong>: uma mensagem só é confirmada após ser persistida na maioria dos nós do quórum. Ele elimina as anomalias de sincronização e perda de dados em partições de rede (split-brain) que atormentavam as antigas Mirrored Queues, oferecendo <strong>recuperação determinística e alta segurança de dados</strong>.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="i1">marcar dominado</button>
@@ -4480,178 +4440,141 @@ public class QuorumQueueConfig {
 
       <!-- i2 -->
       <article class="topic" id="i2">
-        <div class="th"><h3>Diagnóstico: os quatro números que resolvem quase tudo</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">alta disponibilidade & quorum</span></div></div>
+        <div class="th"><h3>Diagnóstico: os quatro números que resolvem quase tudo</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">operação</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Durante um incidente crítico em que o processamento de pedidos parecia congelado, uma consulta de 30 segundos ao painel do RabbitMQ Management revelou o número `messages_unacknowledged` em 35.000 com `deliver_rate` zerado. O diagnóstico identificou instantaneamente que os consumidores haviam travado em um pool de banco bloqueado, permitindo reiniciar os serviços certos sem derrubar o broker.</p>
+          <b>Caso hipotético</b>
+          <p>Os pedidos "param de andar". O time lê logs por meia hora até alguém abrir o painel do RabbitMQ: a fila tem milhares de mensagens unacked, igual ao total de prefetch dos consumidores, e a taxa de entrega está em zero. Os consumidores estavam vivos, mas presos numa chamada externa sem timeout. A resposta estava em quatro números.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O <strong>Quarteto Dourado de Diagnóstico do RabbitMQ</strong>: as 4 métricas essenciais que você deve olhar no painel de monitoramento (Prometheus/Grafana ou RabbitMQ Management) durante qualquer incidente em produção para saber em menos de 30 segundos exatamente onde está a falha.</p>
+        <div class="direto">
+          <b>O que é:</b> Quatro métricas por fila que localizam a maioria dos problemas: <b>messages ready</b> (esperando entrega), <b>messages unacked</b> (entregues e não confirmadas), <b>consumers</b> (quantos consumidores estão ligados) e a comparação entre <b>taxa de publicação</b> e <b>taxa de ack</b>.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> São os sinais vitais do paciente na emergência: pressão arterial, frequência cardíaca, oxigenação e temperatura. O médico não pede uma tomografia inteira antes de checar esses quatro dados fundamentais.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Sinais vitais na emergência. Antes de pedir exames caros, o médico mede pressão, pulso, oxigenação e temperatura. Na maioria das vezes, isso já diz onde está o problema.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite diagnosticar instantaneamente se a culpa da fila acumulada é do consumidor lento, do produtor descontrolado, de mensagens presas em Unacked ou de falta de consumidores ativos.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O broker mantém contadores por fila e por canal. O plugin de gerenciamento mostra esses números e taxas no painel; o plugin <code>rabbitmq_prometheus</code> os expõe em <code>/metrics</code> (porta 15692 por padrão) para Prometheus e Grafana. As taxas do painel são amostradas; para alertas, use as métricas do Prometheus.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Durante uma crise de produção de Black Friday, você não tem tempo para ler milhões de linhas de log. Olhar esses 4 números diz se você precisa escalar mais réplicas de consumidores (HPA no Kubernetes) ou reiniciar um consumidor travado em deadlock.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Os 4 números vitais de cada fila:</p>
-          <ol>
-            <li><strong>Messages Ready:</strong> Quantas mensagens estão na fila esperando para ser entregues. (Se estiver crescendo sem parar: os consumidores não estão dando conta ou caíram).</li>
-            <li><strong>Messages Unacknowledged:</strong> Quantas mensagens estão nas mãos dos consumidores sendo processadas agora. (Se estiver travado no valor do prefetch: o consumidor travou ou esqueceu de dar ACK).</li>
-            <li><strong>Consumer Count:</strong> Quantas threads consumidoras estão conectadas agora. (Se for 0: o pod consumidor morreu e a fila está abandonada).</li>
-            <li><strong>Publish vs Deliver/Ack Rate:</strong> A taxa de entrada (msgs/s) comparada com a taxa de saída. (Se Publish &gt; Deliver, a fila crescerá).</li>
-          </ol>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O plugin <code>rabbitmq_prometheus</code> expõe essas métricas nativamente na porta <code>15692</code> no endpoint <code>/metrics</code> com formato padrão do OpenMetrics, sem onerar a CPU do cluster.</p>
-        </div>
+          <div class="o">
+            <h4>Como ler cada combinação</h4>
+            <p><b>Ready subindo, consumers 0:</b> consumidores caíram ou não conectam. <b>Ready subindo, unacked no teto do prefetch:</b> consumidores lentos ou presos. <b>Ready subindo, consumidores ociosos:</b> prefetch ou concorrência baixos demais. <b>Publicação maior que ack por muito tempo:</b> a fila vai crescer até um alarme (d3).</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-text"># Métricas chave do Prometheus para dashboard do Grafana:
-rabbitmq_queue_messages_ready{queue="pedidos.processar"}
-rabbitmq_queue_messages_unacked{queue="pedidos.processar"}
-rabbitmq_queue_consumers{queue="pedidos.processar"}
-rate(rabbitmq_queue_messages_published_total[1m])
-rate(rabbitmq_queue_messages_delivered_total[1m])</code></pre>
+
+        <table class="didatica">
+          <thead><tr><th>Sintoma</th><th>Causa provável</th><th>Primeira ação</th></tr></thead>
+          <tbody>
+            <tr><td>consumers = 0, ready crescendo</td><td>Pods caídos, credencial, rede</td><td>Ver os pods e os logs de conexão</td></tr>
+            <tr><td>unacked = prefetch total, entrega 0</td><td>Consumidor travado ou ack esquecido</td><td>Thread dump; timeouts em chamadas externas</td></tr>
+            <tr><td>publicação &gt; ack contínuo</td><td>Capacidade de consumo insuficiente</td><td>Escalar consumidores, revisar prefetch</td></tr>
+            <tr><td>conexões em <code>blocked</code></td><td>Alarme de memória ou disco</td><td>Ver alarmes do nó (d3)</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: diagnóstico pelos logs</div>
+            <div class="conteudo">Procurar exceções em milhares de linhas enquanto a fila cresce, sem saber se o problema está no produtor, no broker ou no consumidor.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: quatro números primeiro</div>
+            <div class="conteudo">Em segundos, saber de que lado está o problema; logs e traces entram depois, já com o alvo definido.</div>
+          </div>
         </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Localizar rapidamente se o gargalo está na entrada, no consumo ou no próprio broker, e alertar antes de o cliente perceber.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Filas escondem problemas: o produtor recebe sucesso e o atraso só aparece depois. Alertas sobre esses números (consumidores zerados, idade ou tamanho da fila, DLQ maior que zero) transformam acúmulo silencioso em incidente visível.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: métricas do lado da aplicação com Micrometer</h4>
+        <pre><code class="language-java">// application.yml
+// management.endpoints.web.exposure.include: health,prometheus
+// spring.rabbitmq.listener.simple.observation-enabled: true   // traces por mensagem
+
+@Component
+class ProfundidadeFila {
+    ProfundidadeFila(AmqpAdmin admin, MeterRegistry registry) {
+        Gauge.builder("fila.mensagens.prontas", admin,
+                a -&gt; {
+                    QueueInformation info = a.getQueueInfo("pedidos.processar");
+                    return info == null ? -1 : info.getMessageCount();
+                })
+             .tag("fila", "pedidos.processar")
+             .register(registry);
+    }
+}</code></pre>
+        <p class="vg-nota">A fonte principal das métricas de fila é o próprio broker (plugin Prometheus). A métrica do lado da aplicação serve como complemento, por exemplo para alertar por serviço.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Ignorar o gráfico de Publish vs Ack Rate:</strong> Se a taxa de publicação for 500 msgs/s e a taxa de consumo for 400 msgs/s, a fila acumulará 6.000 mensagens a cada minuto. Mesmo que pareça "tudo funcionando", em poucas horas o disco do servidor estoura.</li>
+            <li><b>Sem alerta de consumidores zerados:</b> a fila aceita publicações normalmente e acumula até um alarme de disco parar todos.</li>
+            <li><b>Olhar só o tamanho da fila:</b> uma fila grande e estável pode estar saudável; uma pequena com ack zero, não. Compare as taxas.</li>
+            <li><b>Esquecer a DLQ:</b> ela também é uma fila. Profundidade maior que zero merece alerta (f3).</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Diagnóstico e Observabilidade (Os Quatro Números Que Resolvem Quase Tudo)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>1. Messages Ready (Fila Acumulando)</b>
-                    <p>Mensagens esperando para serem consumidas. Se o número só sobe, seus consumidores estão mais lentos que a taxa de produção (gargalo de vazão ou consumidores travados).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>2. Messages Unacknowledged (Mensagens em Voo)</b>
-                    <p>Mensagens entregues para consumidores que ainda não enviaram o ACK. Se estiver alto e constante, verifique o <code>prefetch</code> e tarefas bloqueadas por I/O síncrono.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>3. Publish Rate vs Consumer Ack Rate</b>
-                    <p>Se Publish Rate = 500/s e Ack Rate = 200/s, o acúmulo é matemático: 300 mensagens por segundo enchendo a memória e o disco do cluster.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>4. Consumer Count (Quantidade de Ouvintes)</b>
-                    <p>Se Consumer Count = 0 em uma fila com mensagens prontas, seus Pods de consumo caíram ou não conseguiram se autenticar no broker!</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> rabbitmq-diagnostics <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Na linha de comando, <code>rabbitmq-diagnostics status</code>, <code>alarms</code>, <code>memory_breakdown</code> e <code>list_queues name messages_ready messages_unacknowledged consumers</code> dão a mesma visão sem painel. O RabbitMQ também publica dashboards oficiais de Grafana para as métricas do plugin Prometheus.</p>
+            <span class="alem-src">Fontes: documentação do RabbitMQ, "Monitoring", "Monitoring with Prometheus and Grafana" e "rabbitmq-diagnostics"; documentação do Spring AMQP, "Micrometer Observation".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Ignorar o Alerta de 'Consumer Count = 0':</b>
-                    <p>Se o número de consumidores cair para zero, as mensagens continuarão sendo aceitas e acumuladas na fila silenciosamente até que o disco do RabbitMQ atinja 100% e bloqueie todas as conexões da empresa. Monitore filas com <code>consumers == 0 and ready > 0</code>.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Abra o painel do RabbitMQ ou Grafana: olhe a diferença entre Publish Rate e Ack Rate. Essa derivada matemática diz imediatamente se a saúde do sistema está estável ou em colapso.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> unacked e prefetch em <a href="#e1">e1</a> e <a href="#e2">e2</a>; alarmes em <a href="#d3">d3</a>; DLQ em <a href="#f3">f3</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Quatro números</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Ready e consumers</b><p>Acúmulo e se há alguém consumindo.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Unacked</b><p>No teto do prefetch: consumidor lento ou preso.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Taxas</b><p>Publicação maior que ack faz a fila crescer.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-i2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> A fila <code>pedidos.processar</code> mostra: ready 45.200 e subindo, unacked 0, consumers 0, publicação 120/s. Qual o diagnóstico imediato?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Problema no banco do consumidor apareceria com consumidores conectados e unacked alto.">O pool de conexões do banco usado pelos consumidores se esgotou e eles não conseguem gravar os eventos.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Sem consumidores, nada é entregue; por isso unacked é zero e ready só cresce.">Não há consumidores conectados: os pods caíram ou não conseguem conectar.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="As mensagens chegam à fila; o roteamento está funcionando.">Os bindings da exchange topic estão incompatíveis e congestionam o roteamento para as filas de trabalho.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que indica unacked alto e parado no valor do prefetch?</p>
+                <span class="tf-hint">Dica: entregue, mas não confirmada →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Que os consumidores receberam o máximo permitido e não estão confirmando: estão lentos, presos numa chamada sem timeout ou esqueceram o ack em algum caminho. O broker para de entregar até chegar um ack.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-i2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #i2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> O painel do RabbitMQ exibe os seguintes números para a fila 'pedidos.processar':<br>- Messages Ready: 45.200 (crescendo)<br>- Messages Unacknowledged: 0<br>- Consumer Count: 0<br>- Publish Rate: 120/s</p>
-                
-                <p class="te-instrucao">Qual é o diagnóstico operacional imediato?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Com zero mensagens não-reconhecidas (Unack = 0), nenhum consumidor está processando nada; o problema não é lentidão de banco.">
-                    <span class="te-letter">A</span> Esgotamento do buffer pool de conexões do banco de dados relacional onde os eventos consumidos são persistidos.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Com zero consumidores, as mensagens acumulam sem ninguém para ler. O foco da investigação deve ser reestabelecer as aplicações consumidoras.">
-                    <span class="te-letter">B</span> Ausência total de consumidores conectados (Consumer Count = 0); os workers de aplicação caíram ou falharam na autenticação com o broker.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Messages Ready crescendo a 120/s indica que o roteamento está funcionando perfeitamente; o gargalo é a falta de consumidores ativos.">
-                    <span class="te-letter">C</span> Congestionamento nos índices da exchange do tipo Topic gerado por incompatibilidade de bindings entre as filas de trabalho.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que indica quando o número de 'Messages Unacknowledged' em uma fila do RabbitMQ está muito alto e travado?</p>
-                  <span class="tf-hint">Dica: Pense em prefetch configurado muito alto ou consumidores lentos segurando tarefas sem dar ACK →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Indica que o broker entregou essas mensagens aos consumidores, mas <strong>eles ainda não enviaram o ACK de confirmação</strong>. Geralmente é sintoma de: 1) <strong>Prefetch Count configurado alto demais</strong>; ou 2) <strong>Consumidores travados ou executando operações bloqueantes demoradas</strong> (como chamadas de banco ou HTTP externas que entraram em hang).</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="i2">marcar dominado</button>
@@ -4659,170 +4582,131 @@ rate(rabbitmq_queue_messages_delivered_total[1m])</code></pre>
 
       <!-- i3 -->
       <article class="topic" id="i3">
-        <div class="th"><h3>Capacidade, limites e segurança</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">alta disponibilidade & quorum</span></div></div>
+        <div class="th"><h3>Capacidade, limites e segurança</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">operação</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma credencial vazada de um microsserviço de relatórios secundário foi utilizada para deletar acidentalmente uma fila de produção contendo 80.000 transações bancárias. O incidente ocorreu porque todos os serviços utilizavam o Virtual Host padrão `/` com o mesmo usuário de admin. A segregação em vhosts dedicados com permissões estritas de leitura e escrita isolou o raio de explosão e garantiu conformidade de segurança.</p>
+          <b>Caso hipotético</b>
+          <p>Todos os serviços usam o mesmo usuário administrador no mesmo vhost. A credencial de um serviço de relatórios vaza num repositório, e um script de teste com ela apaga uma fila de produção cheia de transações. Com um usuário por serviço e permissões mínimas, aquela credencial não poderia ter apagado nada.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O conjunto de regras de dimensionamento, limites operacionais e segurança corporativa: isolamento de ambientes com <strong>Virtual Hosts (VHosts)</strong>, controle de acesso baseado em usuários e permissões de regex (Configure, Write, Read), criptografia de tráfego com <strong>TLS/SSL</strong> e definição de políticas de expiração de filas (<code>max-length</code> e <code>overflow</code>).</p>
+        <div class="direto">
+          <b>O que é:</b> O conjunto de controles que protege o broker e os dados: <b>vhosts</b> (espaços isolados de exchanges, filas e permissões), <b>usuários e permissões</b> (configure, write e read, por expressão regular de nome), <b>limites de fila</b> (<code>x-max-length</code>, <code>x-max-length-bytes</code>, <code>x-message-ttl</code>, com comportamento de <code>overflow</code> definido) e <b>TLS</b> na conexão.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> VHosts são os diferentes apartamentos de um mesmo edifício de condomínio. Cada morador tem a chave da sua porta, sua conta de luz individual e não consegue ver o que acontece dentro do apartamento do vizinho, embora todos usem a mesma estrutura física do prédio.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Um prédio. Vhosts são os apartamentos: cada um com sua chave. Permissões são o que cada chave abre. Limites de fila são a capacidade máxima de cada cômodo. TLS é a correspondência lacrada no caminho.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite que múltiplos times e múltiplos microsserviços compartilhem o mesmo cluster de RabbitMQ sem risco de um time apagar a fila do outro ou ler dados confidenciais de pagamentos.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cada conexão escolhe um vhost; recursos de vhosts diferentes não se enxergam. Cada operação AMQP é checada contra as permissões do usuário naquele vhost: <b>configure</b> (declarar e apagar), <b>write</b> (publicar numa exchange, ligar bindings) e <b>read</b> (consumir de uma fila). Quando uma fila atinge seu limite, o broker aplica o overflow: <code>drop-head</code> (padrão, descarta as mais antigas, para a DLX se houver), <code>reject-publish</code> ou <code>reject-publish-dlx</code>.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Sem a política de <code>overflow</code>, uma aplicação de logging descontrolada pode enfileirar 10 milhões de mensagens e derrubar o RabbitMQ de toda a companhia. A política garante que a fila atue como um <em>Ring Buffer</em> com tamanho teto previsível.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Configure políticas defensivas de limite de fila para proteção contra estouro de disco:</p>
-          <pre><code class="language-bash"># Configura política para descartar as mais antigas se a fila ultrapassar 100 mil mensagens:
-rabbitmqctl set_policy FilaLimitada "^pedidos."   '{"max-length": 100000, "overflow": "drop-head"}'   --apply-to queues</code></pre>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O RabbitMQ isola recursos por VHost. Cada VHost possui suas próprias exchanges, filas, bindings e permissões independentes. A autenticação negocia certificados TLS e aplica regras de regex em cada comando AMQP (ex: permissão de escrita apenas em exchanges que comecem com <code>pedidos.*</code>).</p>
-        </div>
+          <div class="o">
+            <h4>Policies em vez de argumentos</h4>
+            <p>Limites, TTL, DLX e tipo de réplica podem ser aplicados por <b>policy</b> no broker, por padrão de nome de fila. Policies podem ser alteradas sem redeclarar a fila; argumentos fixos na declaração, não. A operação controla os limites num lugar só.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-yaml"># Conectando com SSL/TLS e VHost dedicado no Spring Boot
-spring:
-  rabbitmq:
-    host: amqp.empresa.internal
-    port: 5671 # Porta padrão AMQP com TLS
-    virtual-host: /vendas
-    ssl:
-      enabled: true
-      verify-hostname: true</code></pre>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: um usuário para tudo</div>
+            <div class="conteudo">Credencial de administrador compartilhada, filas sem limite e conexão sem criptografia: um vazamento ou um produtor descontrolado afeta todos.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: menor privilégio e limites</div>
+            <div class="conteudo">Um usuário por serviço, com permissões só no que usa; filas com limite e overflow definidos; TLS entre aplicação e broker.</div>
+          </div>
         </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Permitir que vários times e serviços compartilhem um cluster sem que o erro ou o vazamento de um afete os outros, e impedir que uma fila sem controle encha o disco.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>O broker concentra dados sensíveis de muitos serviços. Sem isolamento, o menor elo define a segurança de todos; sem limites, uma fila esquecida dispara alarmes que param o cluster inteiro (d3).</p>
+          </div>
+        </div>
+
+        <h4>Como usar: limites na fila e conexão segura no Spring</h4>
+        <pre><code class="language-java">// Dados de sensor perdem valor em 10 minutos: TTL e limite com descarte dos mais antigos
+@Bean
+Queue telemetria() {
+    return QueueBuilder.durable("iot.temperatura")
+            .ttl(600_000)                       // x-message-ttl: 10 minutos
+            .maxLength(1_000_000)               // x-max-length
+            .overflow(QueueBuilder.Overflow.dropHead)
+            .build();
+}
+
+// application.yml
+// spring.rabbitmq.virtual-host: /pedidos
+// spring.rabbitmq.username: ${RABBIT_USER}        // usuário só deste serviço
+// spring.rabbitmq.password: ${RABBIT_PASSWORD}
+// spring.rabbitmq.ssl.enabled: true
+// spring.rabbitmq.port: 5671</code></pre>
+        <p class="vg-nota">Permissão mínima, no broker: produtor com write só na exchange que publica; consumidor com read só na fila que consome; configure só para quem declara a topologia (ou ninguém, se a topologia vier por definição da operação).</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Usar o usuário padrão <code>guest:guest</code> fora de localhost:</strong> O RabbitMQ bloqueia por padrão o login de <code>guest</code> vindo de fora de localhost. Crie sempre usuários com senhas fortes e permissões específicas para cada aplicação.</li>
+            <li><b>Usuário <code>guest</code>:</b> por padrão só conecta de localhost; não abra essa restrição. Crie usuários próprios.</li>
+            <li><b><code>drop-head</code> sem DLX em dado de negócio:</b> as mensagens mais antigas somem em silêncio. Para pedidos, prefira <code>reject-publish</code> e trate a recusa no produtor.</li>
+            <li><b>Permissão <code>.*</code> em tudo:</b> é o mesmo que administrador naquele vhost. Restrinja pelo padrão de nomes do serviço.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Capacidade, Limites e Segurança no Broker</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>Políticas de Limite de Fila (Queue Length Limits)</b>
-                    <p>Configurar <code>x-max-length</code> (máximo de mensagens) e <code>x-overflow</code>: <code>drop-head</code> (descarta as mais velhas ou manda para DLQ) ou <code>reject-publish</code> (recusa novas escritas).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Virtual Hosts (vhosts) Como Unidades de Isolamento</b>
-                    <p>Um vhost no RabbitMQ funciona como um banco de dados isolado no PostgreSQL. Permite separar permissões, usuários, filas e exchanges entre aplicações e ambientes (ex: <code>/ecommerce</code>, <code>/financeiro</code>).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Segurança de Conexão (TLS) e Autenticação</b>
-                    <p>Tráfego na porta 5671 com TLS 1.3 obrigatório. Autenticação por usuários dedicados com permissões restritas de leitura/escrita por regex de exchange/fila (evite usar o usuário 'guest' padrão).</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Limites por vhost e por usuário <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Além dos limites de fila, o RabbitMQ aceita limites por vhost (número máximo de conexões e de filas) e por usuário (conexões e canais). Eles evitam que um serviço com vazamento de conexões esgote o broker para todos.</p>
+            <span class="alem-src">Fontes: documentação do RabbitMQ, "Virtual Hosts", "Access Control", "Queue Length Limit", "Policies", "TLS Support" e "Per-vhost and per-user limits".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Usar o Usuário 'guest:guest' em Produção:</b>
-                    <p>Por segurança nativa, o RabbitMQ só aceita o usuário padrão 'guest' a partir de conexões vindas de <code>localhost</code>. Tentar conectar com 'guest' de outro contêiner ou servidor pela rede falhará com erro de autenticação! Crie sempre usuários dedicados com senhas fortes.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Aplique o princípio do menor privilégio no RabbitMQ: o produtor só tem permissão de 'write' na Exchange; o consumidor só tem permissão de 'read' na sua própria Fila.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> alarmes em <a href="#d3">d3</a>; DLX em <a href="#f3">f3</a>; configuração base em <a href="#h1">h1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Capacidade e segurança</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Isolamento</b><p>Vhost por domínio, usuário por serviço.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Permissões</b><p>Configure, write e read só no necessário.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Limites</b><p>Tamanho, TTL e overflow definidos por policy.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-i3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Uma fila recebe leituras de sensores que perdem o valor após dez minutos. O objetivo é impedir que ela ocupe todo o disco do broker. Qual configuração resolve?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Controle na rede é grosseiro e não resolve a fila que já cresceu; o limite deve estar na fila.">Pausar as conexões dos sensores no balanceador sempre que o disco do nó passar de 80% de uso.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Guardar só em memória troca disco cheio por memória cheia e perde tudo no reinício.">Desligar a gravação em disco do broker para que as leituras fiquem apenas em memória volátil.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="TTL descarta o que perdeu valor e o limite com drop-head mantém a fila num tamanho máximo.">TTL de dez minutos e <code>x-max-length</code> com overflow <code>drop-head</code>.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Para que servem os vhosts no RabbitMQ?</p>
+                <span class="tf-hint">Dica: espaços isolados →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">São espaços lógicos isolados dentro do mesmo broker, cada um com suas exchanges, filas, bindings e permissões. Separam domínios ou ambientes, de modo que um usuário de um vhost não enxerga nem altera nada de outro.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-i3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #i3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Uma fila de alertas de temperatura de sensores IoT recebe 100.000 mensagens/s. Os dados perdem o valor após 10 minutos. O administrador quer evitar que a fila consuma todo o disco do servidor caso os consumidores oscilem.</p>
-                
-                <p class="te-instrucao">Quais parâmetros de configuração na fila implementam a proteção automática de capacidade?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Dispositivos IoT muitas vezes não suportam controle síncrono de backpressure e podem sofrer perda de conexões em campo.">
-                    <span class="te-letter">A</span> Pausar os sockets TCP dos dispositivos IoT em nível de balanceador de carga sempre que o consumo de espaço em disco no nó ultrapassar 80%.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Desativar persistência pode levar a falhas catastróficas por Out of Memory quando a taxa de ingestão ultrapassa a capacidade da RAM.">
-                    <span class="te-letter">B</span> Desativar a gravação de logs de transação no sistema de arquivos do RabbitMQ para que as mensagens permaneçam apenas na memória volátil.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Combinar TTL com limites de tamanho máximo e política de descarte protege o broker contra esgotamento catastrófico de recursos em workloads de alta ingestão de telemetria.">
-                    <span class="te-letter">C</span> Definir x-message-ttl: 600000 (10 minutos) e configurar x-max-length com política x-overflow: drop-head para descartar dados defasados.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Para que servem os 'Virtual Hosts' (vhosts) no RabbitMQ e como auxiliam na governança corporativa?</p>
-                  <span class="tf-hint">Dica: Pense em partições lógicas multi-tenant isolando ambientes e permissões dentro do mesmo broker →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">Os <strong>Virtual Hosts (vhosts)</strong> atuam como <strong>partições lógicas completamente isoladas</strong> dentro de uma mesma instância ou cluster do RabbitMQ (semelhante a bancos de dados diferentes em um mesmo SGBD). Permitem <strong>isolar totalmente filas, exchanges, bindings e permissões de usuários</strong> entre diferentes domínios de negócio ou ambientes (dev, staging, prod).</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="i3">marcar dominado</button>
@@ -4838,200 +4722,134 @@ spring:
       <!-- j1 -->
             <!-- j1 -->
       <article class="topic" id="j1">
-        <div class="th"><h3>Fila e log: o mesmo problema visto de dois jeitos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">observabilidade & métricas</span></div></div>
+        <div class="th"><h3>Fila e log: o mesmo problema visto de dois jeitos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">panorama</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma equipe tentou usar o RabbitMQ para armazenar 5 meses de histórico de telemetria de sensores de IoT (300 milhões de mensagens) para auditoria e replay. Como o RabbitMQ foi desenhado como fila efêmera (onde a mensagem é deletada após o ack), o acúmulo de milhões de mensagens degradou a memória e os índices do broker. A separação arquitetural direcionando telemetria para o Apache Kafka e mantendo o RabbitMQ para comandos transacionais estabilizou o sistema.</p>
+          <b>Caso hipotético</b>
+          <p>Um time guarda meses de telemetria em filas do RabbitMQ "para poder reprocessar depois". As filas crescem sem parar, o broker fica lento e, para reler, alguém precisa consumir e republicar tudo. O problema não era o RabbitMQ: era usar fila, que apaga o que foi consumido, para um caso de log, que guarda.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O grande divisor de águas arquitetural da computação distribuída:</p>
-            <ul>
-              <li><strong>RabbitMQ (Smart Broker / Dumb Consumer):</strong> Modelo de <strong>Fila Tradicional</strong>. O broker rastreia o estado de cada mensagem individualmente. Quando o consumidor confirma com ACK, a mensagem é <strong>deletada da fila</strong> para liberar espaço.</li>
-              <li><strong>Apache Kafka (Dumb Broker / Smart Consumer):</strong> Modelo de <strong>Commit Log Imutável Particionado</strong>. As mensagens são apenas anexadas no final de um arquivo de log sequencial em disco e <strong>NÃO são deletadas após o consumo</strong>! Os consumidores apenas movem um ponteiro numérico (o <em>Offset</em>). Múltiplos consumidores podem ler o mesmo log em velocidades totalmente diferentes e você pode "rebobinar a fita" (reler o passado).</li>
-            </ul>
+        <div class="direto">
+          <b>O que é:</b> Dois modelos de mensageria. <b>Fila</b> (RabbitMQ classic e quorum queues, SQS): o broker acompanha cada mensagem, entrega a um consumidor e a apaga depois do ack. <b>Log</b> (Kafka, RabbitMQ Streams, Kinesis): as mensagens são anexadas a um log ordenado e ficam lá pelo período de retenção; cada consumidor guarda a própria posição (offset) e pode reler.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> O <strong>RabbitMQ</strong> é o triturador de papel ou a lista de afazeres: você faz a tarefa e risca da lista (a tarefa some). O <strong>Kafka</strong> é a fita cassete ou o gravador de áudio: a música fica gravada na fita para sempre; você pode ouvir, pausar, avançar ou rebobinar a fita para ouvir a mesma música de novo quantas vezes quiser.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Fila é a lista de tarefas: feita, riscada, some. Log é a gravação de um programa: quem chega depois assiste do começo, e cada pessoa pausa e volta no ponto em que estava, sem apagar nada para os outros.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite escolher a ferramenta certa para o problema certo: RabbitMQ para <strong>filas de trabalho com roteamento complexo e retries finos</strong>; Kafka para <strong>Event Sourcing, Datalakes, Telemetria e Stream Processing em escala de milhões de eventos por segundo</strong>.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Na fila, o broker guarda o estado por mensagem (pronta, entregue, confirmada) e distribui entre consumidores concorrentes. No log, o broker só anexa e serve leituras sequenciais; o estado fica no consumidor (offset). O paralelismo vem de partições: dentro de uma partição há ordem, e cada partição é lida por um consumidor do grupo. A leitura sequencial do disco é o que permite alta vazão.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Usar Kafka para uma fila simples de envio de e-mails com retry individual gera enorme dor de cabeça operacional (uma mensagem com erro na partição trava todas as mensagens sadias atrás dela). Usar RabbitMQ para ingerir 500 milhões de eventos de telemetria por dia estourará a memória do cluster. Cada um reina no seu domínio.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>O guia de decisão definitivo:</p>
-          <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:0.85rem;">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border);text-align:left;">
-                <th style="padding:6px;">Requisito</th>
-                <th style="padding:6px;">RabbitMQ</th>
-                <th style="padding:6px;">Apache Kafka</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:6px;">Roteamento flexível (Direct, Topic, Fanout)</td>
-                <td style="padding:6px;color:var(--ok);">Excelente (Nativo)</td>
-                <td style="padding:6px;color:var(--warn);">Básico (Apenas por Tópico/Partição)</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:6px;">Throughput Máximo</td>
-                <td style="padding:6px;">~50.000 a 100.000 msgs/s</td>
-                <td style="padding:6px;color:var(--ok);">&gt; 1.000.000 msgs/s por nó</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:6px;">Replay / Releitura do histórico passado</td>
-                <td style="padding:6px;color:var(--danger);">Não (Mensagem comitada é deletada)</td>
-                <td style="padding:6px;color:var(--ok);">Excelente (Basta resetar o Offset)</td>
-              </tr>
-              <tr>
-                <td style="padding:6px;">Retries individuais e DLQs por mensagem</td>
-                <td style="padding:6px;color:var(--ok);">Nativo com NACK e DLX</td>
-                <td style="padding:6px;color:var(--warn);">Exige tópicos adicionais manuais</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>O Kafka atinge throughput estonteante porque utiliza <strong>Zero-Copy (chamada de sistema <code>sendfile</code> do Linux)</strong>: ele transfere os bytes do log do disco diretamente para o socket de rede da placa de rede, sem copiar os bytes para a memória da JVM! Já o RabbitMQ gerencia estados individuais de mensagens na memória Erlang com Mnesia.</p>
-        </div>
+          <div class="o">
+            <h4>RabbitMQ também tem log</h4>
+            <p>Desde a versão 3.9, <b>RabbitMQ Streams</b> oferecem o modelo de log dentro do RabbitMQ: retenção por tempo ou tamanho, leitura a partir de um offset e super streams com partições. Escolher entre fila e log não obriga a trocar de produto.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// No Kafka com Spring-Kafka: consumindo com Consumer Group
-@KafkaListener(topics = "pedidos.events", groupId = "faturamento-group")
-public void ouvirKafka(ConsumerRecord&lt;String, String&gt; record) {
-    // Chave garante partição ordenada; Offset marca a posição no log:
-    log.info("Lido do Kafka partição {} offset {}: {}", record.partition(), record.offset(), record.value());
-}</code></pre>
+
+        <table class="didatica">
+          <thead><tr><th>Critério</th><th>Fila</th><th>Log</th></tr></thead>
+          <tbody>
+            <tr><td>Depois do consumo</td><td>Mensagem apagada</td><td>Mensagem fica até a retenção</td></tr>
+            <tr><td>Releitura</td><td>Não (só via DLQ e replay)</td><td>Sim, por offset</td></tr>
+            <tr><td>Falha de uma mensagem</td><td>Retry e DLQ por mensagem</td><td>Bloqueia a partição se tratada no lugar</td></tr>
+            <tr><td>Bom para</td><td>Tarefas, comandos, roteamento</td><td>Eventos para vários leitores, histórico, streaming</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: uma ferramenta para tudo</div>
+            <div class="conteudo">Fila usada como histórico, ou log usado como fila de tarefas com retry por mensagem: os dois ficam difíceis de operar.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: modelo escolhido pelo uso</div>
+            <div class="conteudo">Trabalho a fazer em fila; fatos que vários leitores precisam e podem reler em log.</div>
+          </div>
         </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Escolher o modelo certo para cada fluxo: tarefas com confirmação e retry individual de um lado; eventos com releitura e vários consumidores independentes do outro.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>A escolha muda como se trata falha, ordem, retenção e reprocessamento. É uma das perguntas mais comuns em entrevistas de arquitetura, e respondê-la por modelo, não por marca, mostra entendimento.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: o mesmo evento nos dois modelos no Spring</h4>
+        <pre><code class="language-java">// Fila (RabbitMQ): cada pedido é trabalho a fazer, uma vez, por um consumidor
+@RabbitListener(queues = "faturamento.pedidos")
+void faturar(PedidoCriado ev) { faturamento.emitir(ev); }
+
+// Log (Kafka): o histórico de pedidos, relido por quem precisar
+@KafkaListener(topics = "pedidos", groupId = "analytics")
+void registrar(PedidoCriado ev) { analytics.registrar(ev); }   // novo grupo pode reler desde o início
+
+// Produtor Kafka: a chave define a partição e a ordem por pedido
+kafkaTemplate.send("pedidos", ev.pedidoId().toString(), ev);</code></pre>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Head-of-Line Blocking no Kafka por Poison Message:</strong> Como o Kafka é um log ordenado sequencial por partição, se a mensagem no offset 100 falhar e seu código fizer retry bloqueante na partição, <strong>a partição inteira congela</strong> e nenhuma mensagem subsequente é lida até que o erro seja resolvido ou a mensagem seja pulada.</li>
+            <li><b>Retry bloqueante numa partição:</b> no log, a mensagem que falha segura todas as seguintes daquela partição. Use tópicos de retry e DLT, como as filas de espera do RabbitMQ.</li>
+            <li><b>Fila como arquivo histórico:</b> filas longas pesam na memória e na recuperação do broker. Histórico é caso de log ou de banco.</li>
+            <li><b>Achar que log não duplica:</b> o consumidor também reprocessa depois de falha antes de gravar o offset. Idempotência continua necessária (g1).</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Fila vs Log Distribuído (RabbitMQ vs Apache Kafka)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Modelo de Fila (RabbitMQ / SQS)</b>
-                    <p>Smart Broker, Dumb Consumer. O broker gerencia o estado de cada mensagem individual, controla quem leu, remove a mensagem após o ACK e roteia com flexibilidade complexa.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>O Modelo de Log Distribuído (Kafka / Kinesis)</b>
-                    <p>Dumb Broker, Smart Consumer. O broker armazena um log imutável ordenado em disco (append-only commit log). As mensagens NÃO são apagadas após a leitura! O consumidor gerencia seu próprio cursor (Offset).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>A Decisão Técnica de Arquitetura</b>
-                    <p>RabbitMQ: tarefas de negócio transacionais individuais, roteamento flexível, retry complexo por mensagem, filas de trabalho.<br>Kafka: eventos analíticos em massa, streaming em tempo real, capacidade de rebobinar o tempo e reler terabytes de eventos passados.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Zero-copy <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>O Kafka usa a chamada de sistema <code>sendfile</code> para enviar trechos do log do cache de páginas do sistema operacional direto para o socket, sem copiar os bytes para a memória da JVM. Isso vale quando não há TLS no broker; com TLS, os dados precisam passar pela criptografia.</p>
+            <span class="alem-src">Fontes: documentação do Apache Kafka, "Design" (persistence e efficiency); documentação do RabbitMQ, "Streams" e "Super Streams".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Usar Kafka como uma 'Fila Simples' de Tarefas:</b>
-                    <p>Tentar usar o Kafka para processar tarefas heterogêneas com tempos variáveis (ex: uma tarefa leva 10ms e outra 5 minutos) gera travamento na partição (Head-of-Line Blocking), pois o Kafka entrega blocos sequenciais rígidos. Para filas de trabalho com concorrência individual, o RabbitMQ é muito superior.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Pergunte ao time: 'Precisamos apagar a mensagem após o processamento com confirmação granular por item?' → RabbitMQ. 'Precisamos guardar o histórico de eventos por 30 dias para múltiplos times reprocessarem quando quiserem?' → Kafka.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> ordem e partição por chave em <a href="#e3">e3</a>; filas de espera em <a href="#f2">f2</a>; quorum queues em <a href="#i1">i1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Fila e log</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Fila</b><p>Estado por mensagem; apaga depois do ack.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Log</b><p>Retém; cada consumidor guarda seu offset.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Escolha</b><p>Tarefa em fila; fato para vários leitores em log.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-j1" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> Um time de dados precisa reprocessar os cliques dos últimos 14 dias para treinar um modelo novo, sem atrapalhar os consumidores atuais. Qual modelo suporta isso nativamente?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O log retém os eventos e um novo grupo de consumidores lê a partir do offset que quiser.">Log, como Kafka ou RabbitMQ Streams, com um novo grupo lendo desde o início da retenção.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Numa fila, a mensagem confirmada é apagada; não há o que reler.">Fila tradicional do RabbitMQ, que guarda as mensagens já confirmadas para execução posterior.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Pub/Sub do Redis não guarda nada; quem não estava inscrito no momento perde a mensagem.">Redis Pub/Sub, que mantém os eventos publicados em listas para consultas retroativas.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Qual a diferença no ciclo de vida de uma mensagem entre fila e log?</p>
+                <span class="tf-hint">Dica: o que acontece depois do consumo →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Na fila, a mensagem é apagada depois do ack do consumidor. No log, ela fica até a retenção vencer; o consumo só avança o offset daquele consumidor, e outros podem ler ou reler independentemente.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-j1">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #j1</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Um time de Data Science precisa reprocessar os dados de telemetria de cliques dos usuários dos últimos 14 dias para treinar um novo modelo de inteligência artificial.</p>
-                
-                <p class="te-instrucao">Qual arquitetura (Fila Tradicional vs Log Distribuído) suporta nativamente esse caso de uso?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="A persistência imutável baseada em log com offsets independentes por consumidor é a grande revolução trazida pelo Kafka para análise de streams de dados.">
-                    <span class="te-letter">A</span> Log Distribuído (Apache Kafka); armazena eventos imutáveis durante a retenção configurada, permitindo que novos grupos de consumidores reposicionem o offset.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="No RabbitMQ tradicional, a mensagem é desalocada e destruída da fila assim que o consumidor emite o ACK.">
-                    <span class="te-letter">B</span> RabbitMQ tradicional; mensagens consumidas permanecem armazenadas no storage histórico de réplicas e podem ser reexecutadas sob demanda.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Redis Pub/Sub é volátil (fire-and-forget); mensagens não entregues a inscritos conectados no momento são perdidas imediatamente.">
-                    <span class="te-letter">C</span> Redis Pub/Sub; os eventos publicados nos canais de streaming permanecem armazenados em listas ligadas para auditorias retroativas.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual a diferença essencial no ciclo de vida de uma mensagem entre o RabbitMQ (Fila) e o Apache Kafka (Log)?</p>
-                  <span class="tf-hint">Dica: Pense no que acontece com a mensagem imediatamente após ela ser consumida com sucesso →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">No <strong>RabbitMQ (Fila)</strong>, a mensagem é <strong>apagada/desalocada do broker assim que o consumidor envia o ACK de confirmação</strong>. No <strong>Apache Kafka (Log)</strong>, a mensagem <strong>NÃO é apagada após a leitura</strong>; ela permanece gravada no disco imutável durante todo o período de retenção (dias ou meses), permitindo que qualquer consumidor releia o histórico ajustando seu Offset.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="j1">marcar dominado</button>
@@ -5039,204 +4857,138 @@ public void ouvirKafka(ConsumerRecord&lt;String, String&gt; record) {
 
       <!-- j2 -->
       <article class="topic" id="j2">
-        <div class="th"><h3>Brokers gerenciados: o mapa de tradução</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">observabilidade & métricas</span></div></div>
+        <div class="th"><h3>Brokers gerenciados: o mapa de tradução</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">panorama</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p><b>Cenário hipotético:</b> uma equipe migra RabbitMQ autogerenciado para um broker gerenciado e encontra limites de conexões, canais ou I/O diferentes dos esperados. Dimensionamento, arquitetura de filas, rede e contrato do serviço precisam ser validados em teste. Um serviço gerenciado muda o trabalho operacional, mas custo e disponibilidade dependem do plano, configuração, workload e operação da equipe.</p>
+          <b>Caso hipotético</b>
+          <p>Uma equipe migra de RabbitMQ próprio para SQS. Um consumidor de relatórios leva mais que o visibility timeout da fila; a mensagem fica visível de novo enquanto ainda está em processamento, e outro consumidor a pega. Os relatórios saem duplicados. O conceito era o mesmo do ack; o nome e o mecanismo, não.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O <strong>Mapa de Tradução Conceitual</strong> para serviços de mensageria gerenciados em nuvem (<strong>AWS SQS/SNS</strong>, <strong>Google Cloud Pub/Sub</strong>, <strong>Azure Service Bus</strong> e <strong>AWS Amazon MQ</strong>): como mapear exchanges, tópicos e filas do RabbitMQ para os serviços nativos de cada provedor de nuvem pública.</p>
+        <div class="direto">
+          <b>O que é:</b> Um mapa entre os conceitos desta trilha e os serviços gerenciados de nuvem. <b>Amazon MQ for RabbitMQ</b> é o próprio RabbitMQ gerenciado. <b>SQS</b> é fila; <b>SNS</b> é publicação para vários assinantes. <b>Azure Service Bus</b> tem filas e tópicos com assinaturas. <b>Google Cloud Pub/Sub</b> tem tópicos e assinaturas. Os padrões (ack, retry, DLQ, idempotência) continuam valendo; mudam os nomes e os limites.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o adaptador universal de tomadas. O plugue elétrico muda na Europa, nos EUA e no Brasil, mas a eletricidade (220V/110V) que alimenta o seu notebook é rigorosamente a mesma.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Adaptador de tomada. O formato do plugue muda de país para país, mas a eletricidade e o aparelho são os mesmos. Só é preciso conferir a voltagem antes de ligar.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Permite desenhar arquiteturas de mensageria portáteis na nuvem, aproveitando serviços Serverless gerenciados (onde você paga apenas por mensagem trafegada e não gerencia servidores nem patches de sistema operacional).</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>No SQS não há ack por canal: ao receber, a mensagem fica invisível pelo <b>visibility timeout</b>; o consumidor a apaga quando termina. Se não apagar a tempo, ela volta a ficar visível e é reentregue. A DLQ é configurada por <b>redrive policy</b>, com número máximo de recebimentos. O fanout é feito com SNS publicando para várias filas SQS.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>O famoso padrão <strong>SNS + SQS Fanout</strong> na AWS é a implementação exata de uma Exchange Fanout ligada a múltiplas Filas: o produtor publica em 1 tópico SNS; o SNS replica para 5 filas SQS independentes; cada microsserviço consome da sua própria fila SQS com segurança e isolamento de falhas.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>A tabela de tradução direta de equivalências:</p>
-          <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:0.85rem;">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border);text-align:left;">
-                <th style="padding:6px;">Conceito AMQP</th>
-                <th style="padding:6px;">AWS</th>
-                <th style="padding:6px;">Google Cloud (GCP)</th>
-                <th style="padding:6px;">Azure</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:6px;">Fila com ACK e DLQ</td>
-                <td style="padding:6px;">AWS SQS (Simple Queue Service)</td>
-                <td style="padding:6px;">Cloud Pub/Sub Subscription</td>
-                <td style="padding:6px;">Azure Service Bus Queue</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:6px;">Exchange Fanout / Topic</td>
-                <td style="padding:6px;">AWS SNS (Simple Notification Service)</td>
-                <td style="padding:6px;">Cloud Pub/Sub Topic</td>
-                <td style="padding:6px;">Azure Service Bus Topic</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:6px;">Padrão Fanout-to-Queues</td>
-                <td style="padding:6px;">SNS Topic subscrito por múltiplas SQS</td>
-                <td style="padding:6px;">1 Topic com múltiplas Subscriptions</td>
-                <td style="padding:6px;">1 Topic com múltiplas Subscriptions</td>
-              </tr>
-              <tr>
-                <td style="padding:6px;">RabbitMQ Nativo Gerenciado</td>
-                <td style="padding:6px;">Amazon MQ for RabbitMQ</td>
-                <td style="padding:6px;">CloudAMQP no GCP Marketplace</td>
-                <td style="padding:6px;">CloudAMQP no Azure Marketplace</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>No Spring Cloud AWS (<code>io.awspring.cloud:spring-cloud-aws-starter-sqs</code>), a anotação <code>@SqsListener</code> opera de forma extremamente similar ao <code>@RabbitListener</code>, convertendo JSONs e gerenciando visibilidade e acks automaticamente.</p>
-        </div>
+          <div class="o">
+            <h4>No Spring</h4>
+            <p>Spring Cloud AWS oferece <code>@SqsListener</code>, parecido com <code>@RabbitListener</code>: converte JSON e apaga a mensagem quando o método termina sem exceção. Spring Cloud Azure e Spring Cloud GCP têm integrações equivalentes para Service Bus e Pub/Sub.</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Consumindo fila AWS SQS com Spring Cloud AWS moderno
-@Component
-public class SqsPedidoConsumer {
 
-    @SqsListener("pedidos-processar-queue")
-    public void ouvirSqs(PedidoCriadoEvent event) {
-        log.info("Mensagem consumida do AWS SQS: {}", event.pedidoId());
-    }
-}</code></pre>
+        <table class="didatica">
+          <thead><tr><th>Conceito na trilha</th><th>AWS</th><th>Azure Service Bus</th><th>Google Pub/Sub</th></tr></thead>
+          <tbody>
+            <tr><td>Fila de trabalho</td><td>SQS</td><td>Queue</td><td>Subscription (pull)</td></tr>
+            <tr><td>Fanout para vários</td><td>SNS + SQS</td><td>Topic + subscriptions</td><td>Topic + subscriptions</td></tr>
+            <tr><td>Ack</td><td>DeleteMessage</td><td>Complete</td><td>Ack</td></tr>
+            <tr><td>Tempo para confirmar</td><td>Visibility timeout</td><td>Lock duration</td><td>Ack deadline</td></tr>
+            <tr><td>DLQ</td><td>Redrive policy</td><td>Dead-letter subqueue</td><td>Dead-letter topic</td></tr>
+          </tbody>
+        </table>
+
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: operar o próprio cluster</div>
+            <div class="conteudo">Atualizações, discos, quorum, alarmes e plantão ficam com o time.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: serviço gerenciado</div>
+            <div class="conteudo">A nuvem opera a infraestrutura; o time continua responsável por topologia, idempotência, DLQ e pelos limites do serviço escolhido.</div>
+          </div>
         </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Traduzir o que você já sabe para o serviço que a empresa usa, e saber o que muda: limites, semântica de ack e custo.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>A maioria das empresas usa algum serviço gerenciado. Quem domina os padrões aprende o serviço novo rápido; quem só decorou a API do RabbitMQ repete os mesmos erros com outro nome.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: consumidor SQS com Spring Cloud AWS</h4>
+        <pre><code class="language-java">@Component
+class RelatorioConsumer {
+    @SqsListener(value = "relatorios-gerar", maxConcurrentMessages = "5")
+    void gerar(PedidoRelatorio pedido) {
+        relatorioService.gerar(pedido);   // sem exceção: a mensagem é apagada da fila
+    }                                      // com exceção: volta após o visibility timeout
+}
+
+// Payload grande: claim check
+String chave = "relatorios/" + UUID.randomUUID() + ".pdf";
+s3.putObject(b -&gt; b.bucket("anexos").key(chave), RequestBody.fromBytes(pdf));
+sqsTemplate.send("relatorios-gerar", new PedidoRelatorio(chave, metadados));</code></pre>
+        <p class="vg-nota">Ajuste o visibility timeout para mais que o tempo máximo de processamento, ou estenda a visibilidade durante o trabalho longo. Serviços gerenciados têm limite de tamanho por mensagem; confira o valor atual na documentação de cada um.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Visibility Timeout do SQS menor que o processamento:</strong> Se o seu consumidor demorar 40 segundos para processar um relatório e o <em>Visibility Timeout</em> da fila SQS estiver configurado em 30 segundos, aos 30 segundos o SQS assume que o consumidor morreu e <strong>entrega a mesma mensagem para outro pod</strong>, gerando processamento duplicado em massa!</li>
+            <li><b>Visibility timeout menor que o processamento:</b> a mensagem é reentregue enquanto ainda está em uso; o efeito duplica.</li>
+            <li><b>Payload grande na mensagem:</b> arquivos vão para armazenamento de objetos e a mensagem leva só a referência (claim check).</li>
+            <li><b>Esquecer a ordem:</b> fila padrão do SQS não garante ordem; para ordem por chave, use fila FIFO com message group id.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Brokers Gerenciados na Nuvem (O Mapa de Tradução)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>O Custo Operacional de Auto-Hospedagem</b>
-                    <p>Manter clusters RabbitMQ ou Kafka em VMs próprias exige gerenciar patches de SO, balanceamento de disco, quorum Raft e plantão de suporte 24/7.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>O Mapa de Tradução AMQP na Nuvem</b>
-                    <p>Amazon MQ (RabbitMQ totalmente gerenciado pela AWS), AWS SQS (filas simples serverless proprietárias sem suporte a AMQP puro), Azure Service Bus (mensageria corporativa rica com tópicos e assinaturas), GCP Pub/Sub (streaming global serverless).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Trade-offs: Serverless vs AMQP Padronizado</b>
-                    <p>AWS SQS/SNS elimina 100% da gestão de infraestrutura (Serverless pay-per-use), mas cria forte vendor lock-in com o SDK da AWS. RabbitMQ/Amazon MQ mantém portabilidade total de código aberto através do protocolo AMQP.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Portabilidade versus integração <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Amazon MQ e serviços de RabbitMQ gerenciado mantêm o protocolo AMQP e o código portável. SQS, Service Bus e Pub/Sub têm APIs próprias e integram melhor com o resto da nuvem (funções, IAM, métricas), ao custo de acoplamento ao fornecedor. Isolar o envio e o consumo atrás de uma interface do domínio reduz o custo de trocar depois.</p>
+            <span class="alem-src">Fontes: documentação do Amazon SQS (visibility timeout, dead-letter queues, filas FIFO), Amazon MQ, Azure Service Bus e Google Cloud Pub/Sub; documentação do Spring Cloud AWS, "SQS Integration".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Limites de Payload em Serviços de Fila Gerenciados:</b>
-                    <p>Brokers em nuvem como AWS SQS impõem limite rígido de payload de <strong>256 KB por mensagem</strong>! Se você tentar enviar um JSON de 500 KB, a API da AWS rejeita o envio. Para payloads grandes, use o <strong>Claim Check Pattern</strong> (salve o arquivo no S3 e envie apenas a URL no corpo da mensagem).</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Prefira brokers gerenciados (Amazon MQ, Confluent Cloud, SQS) sempre que seu time não tiver especialistas dedicados de SRE/Infraestrutura para operar clusters 24 horas por dia.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> ack e reentrega em <a href="#e1">e1</a>; DLQ em <a href="#f3">f3</a>; idempotência em <a href="#g1">g1</a>; fila e log em <a href="#j1">j1</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">Brokers gerenciados</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Mesmos padrões</b><p>Ack, retry, DLQ e idempotência continuam valendo.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Outros nomes</b><p>Visibility timeout, lock, ack deadline, redrive.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Limites</b><p>Tamanho de mensagem e tempos: confira e respeite.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-j2" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> É preciso enviar relatórios com anexos em PDF de 15 MB por uma fila gerenciada na nuvem. Qual padrão respeita os limites da fila?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Fragmentar exige remontar, ordenar e tratar partes perdidas; complica sem necessidade.">Dividir o PDF em fragmentos pequenos e publicar cada um como mensagem com cabeçalhos de ordem para remontagem.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O arquivo vai para o armazenamento de objetos; a mensagem leva só a referência.">Claim check: salvar o PDF num bucket e enviar só a referência.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Base64 aumenta o tamanho em cerca de um terço; continua acima do limite.">Codificar o PDF em Base64 e publicar o conteúdo inteiro diretamente no corpo da mensagem da fila.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que é o claim check e quando usar?</p>
+                <span class="tf-hint">Dica: guardar fora, mandar o tíquete →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">É guardar o conteúdo grande num armazenamento externo (como um bucket) e enviar na mensagem apenas a referência e os metadados. O consumidor busca o conteúdo pela referência. Use quando o payload passa do limite da fila ou pesa demais no broker.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-j2">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #j2</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> Uma empresa precisa enviar relatórios de auditoria contendo anexos em PDF de 15 MB através de mensageria assíncrona usando filas na nuvem.</p>
-                
-                <p class="te-instrucao">Qual padrão arquitetural viabiliza o envio desse grande volume respeitando os limites das filas?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Fragmentar binários grandes em filas de mensageria aumenta overhead e complexidade de remontagem no consumidor.">
-                    <span class="te-letter">A</span> Dividir o arquivo PDF binário em dezenas de pequenos fragmentos de 200 KB e publicar cada bloco como mensagens independentes com headers de ordenação.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Filas foram projetadas para controle de fluxo de eventos leves, e não como repositórios de arquivos grandes. O Claim Check Pattern desacopla o payload pesado do transporte da mensagem.">
-                    <span class="te-letter">B</span> Claim Check Pattern: salvar o PDF no Object Storage (S3/GCS) e enviar na fila apenas a mensagem leve com metadados e URI do arquivo.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O Base64 aumentará o tamanho para ~20 MB, estourando limites de brokers de nuvem como o SQS (256 KB).">
-                    <span class="te-letter">C</span> Codificar o PDF de 15 MB em Base64 e publicar o payload bruto diretamente em uma fila de mensagens gerenciada da nuvem.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que é o padrão 'Claim Check Pattern' em arquiteturas de mensageria e quando ele deve ser aplicado?</p>
-                  <span class="tf-hint">Dica: Pense no comprovante de bagagem no aeroporto para cargas grandes →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">É um padrão utilizado quando o payload da mensagem é <strong>pesado demais para os limites da fila</strong> (ex: arquivos, PDFs, imagens grandes). O produtor <strong>grava os dados pesados em um armazenamento de objetos externo (como AWS S3)</strong> e envia na fila apenas uma <strong>mensagem leve contendo a chave/referência (o 'comprovante')</strong>, permitindo que o consumidor baixe o arquivo sob demanda.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="j2">marcar dominado</button>
@@ -5244,185 +4996,136 @@ public class SqsPedidoConsumer {
 
       <!-- j3 -->
       <article class="topic" id="j3">
-        <div class="th"><h3>OrderFlow com mensageria: o capstone dos seis documentos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">observabilidade & métricas</span></div></div>
+        <div class="th"><h3>OrderFlow com mensageria: o capstone dos seis documentos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">projeto</span></div></div>
+
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>O capstone corporativo OrderFlow com mensageria foi submetido a um teste de caos simulando o desligamento forçado do nó primário do RabbitMQ durante a Black Friday sob 18.000 pedidos/minuto. A combinação de Transactional Outbox no PostgreSQL, Quorum Queues replicadas via Raft e idempotência de efeito garantiu que nenhum pedido fosse perdido nem processado em duplicidade.</p>
+          <b>Caso hipotético</b>
+          <p>Num teste de caos, o nó líder do RabbitMQ é derrubado durante um teste de carga do OrderFlow. Pedidos continuam sendo aceitos, os eventos esperam na outbox, a fila quorum elege outro líder, os consumidores reconectam e processam o atraso. Depois do teste, nenhum pedido foi perdido e nenhum foi cobrado duas vezes. Cada peça da trilha cobriu uma parte disso.</p>
         </div>
 
-        <div class="topic-split">
-          <div class="topic-split-left">
-            <div class="pilar-card p-oque">
-          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>O <strong>OrderFlow Event-Driven Capstone</strong> é a arquitetura de referência corporativa completa integrando o Spring Boot 3+ com o RabbitMQ em produção: um pipeline de alta disponibilidade onde o checkout executa com Transactional Outbox, despacha eventos com Publisher Confirms, consome em paralelo com Quorum Queues, controla concorrência com Prefetch ideal e isola venenos com Dead Letter Exchange.</p>
+        <div class="direto">
+          <b>O que é:</b> O projeto final que junta os padrões da trilha num fluxo de pedidos com Spring Boot e RabbitMQ: <b>topologia declarada</b> com quorum queues e DLQ, <b>outbox</b> com relay e publisher confirms, <b>consumo</b> com prefetch calibrado e idempotência, <b>falhas</b> classificadas entre retry com backoff e DLQ, e <b>observabilidade</b> com métricas e traces.
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É a sinfonia completa da orquestra tocando junto: o maestro (o código de negócio), os violinos (os produtores rápidos), a percussão (as Quorum Queues estáveis) e os metais (os consumidores resilientes) em perfeita sincronia temporal.</p></div>
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> Uma orquestra. Cada instrumento foi estudado separadamente; o capstone é o ensaio geral, em que se descobre se tudo soa junto, e o que acontece quando alguém erra uma nota.</p>
+        </div>
 
-            <div class="duo">
-          <div class="pilar-box p-serve">
-            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Consolida todo o conhecimento da trilha em um projeto prático pronto para responder qualquer desafio de arquitetura distribuída em entrevistas de emprego e no dia a dia corporativo.</p>
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>O checkout grava o pedido e o evento na outbox numa transação (g2). O relay publica com confirms (d2) numa topic exchange (c1) com AE (c2). Quorum queues (i1) entregam aos consumidores com prefetch (e2) e ack depois do commit (e1). O consumidor registra o message id na mesma transação do efeito (g1). Falhas transitórias vão para filas de espera (f2); as demais, para a DLQ (f3). Os traces seguem nos cabeçalhos da mensagem.</p>
           </div>
-          <div class="pilar-box p-importa">
-            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Sistemas construídos seguindo esta arquitetura são praticamente indestrutíveis: toleram quedas repentinas de banco, sobrevivem a reinicializações de brokers, absorvem picos de Black Friday e nunca perdem uma única transação financeira de cliente.</p>
-          </div>
-        </div>
-          </div>
-          <div class="topic-split-right">
-            <div class="pilar-card p-usar">
-          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Os 5 pilares do OrderFlow Event-Driven:</p>
-          <ol>
-            <li><strong>Topologia Declarativa:</strong> Declaração de Quorum Queues, Topic Exchanges e DLQs via <code>Declarables</code>.</li>
-            <li><strong>Gravação Atômica:</strong> Tabela de Negócio + Tabela Outbox na mesma transação JDBC.</li>
-            <li><strong>Relay Assíncrono com Confirms:</strong> Leitura do Outbox com <code>SKIP LOCKED</code> e publicação com <code>CorrelationData</code> assíncrono.</li>
-            <li><strong>Consumo Resiliente:</strong> Listeners com <code>prefetch=10</code>, <code>acknowledge-mode=auto</code> e proteção de idempotência via chave primária.</li>
-            <li><strong>Isolamento de Falhas:</strong> Erros transitórios caem no retry com backoff; erros fatais vão direto para a DLQ para replay posterior.</li>
-          </ol>
-        </div>
-            <div class="pilar-card p-funciona">
-          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>A telemetria do Micrometer propaga o <code>traceparent</code> nos headers da mensagem AMQP, unificando os traces HTTP e as transações de banco em um único grafo de observabilidade no Jaeger/Zipkin.</p>
-        </div>
+          <div class="o">
+            <h4>Onde cada falha é absorvida</h4>
+            <p><b>Broker fora:</b> a outbox segura os eventos. <b>Nó caiu:</b> a quorum queue elege outro líder. <b>Consumidor caiu:</b> unacked voltam para a fila. <b>Mensagem repetida:</b> a idempotência a ignora. <b>Payload inválido:</b> DLQ com alerta. <b>Deploy:</b> shutdown em ordem (f4).</p>
           </div>
         </div>
-        <div class="topic-bottom-full">
-          <div class="pilar-card p-exemplo">
-          <div class="pilar-header code-studio-header">
-       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
-       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
-     </div>
-          <pre><code class="language-java">// Consumidor Mestre do OrderFlow com Idempotência e Métricas
-@Service
-public class OrderFlowFaturamentoConsumer {
-    private final FaturamentoUseCase faturamentoUseCase;
-    private final Counter notasEmitidasCounter;
 
-    public OrderFlowFaturamentoConsumer(FaturamentoUseCase faturamentoUseCase, MeterRegistry registry) {
-        this.faturamentoUseCase = faturamentoUseCase;
-        this.notasEmitidasCounter = registry.counter("orderflow.notas.emitidas");
-    }
+        <div class="vs">
+          <div class="antes">
+            <div class="lab">Antes: caminho feliz</div>
+            <div class="conteudo">Publicar e consumir funciona no teste local; falhas de rede, reentregas e deploys não foram pensados.</div>
+          </div>
+          <div class="depois">
+            <div class="lab">Depois: caminho de falha desenhado</div>
+            <div class="conteudo">Para cada falha possível, há um mecanismo e um teste que derruba a peça e verifica o resultado.</div>
+          </div>
+        </div>
 
-    @RabbitListener(queues = "orderflow.v1.faturamento.queue")
-    @Transactional
-    public void onPedidoCriado(PedidoCriadoEvent event) {
-        log.info("OrderFlow Capstone: processando faturamento do pedido {}", event.pedidoId());
-        faturamentoUseCase.processar(event);
-        notasEmitidasCounter.increment();
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Praticar a trilha num projeto só, verificável, e ter algo concreto para mostrar e discutir em entrevistas de arquitetura.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Os padrões só provam valor juntos: outbox sem idempotência duplica, retry sem DLQ trava, confirm sem quorum perde na queda de um nó. O capstone mostra as dependências entre eles e ensina a testar a falha, não só o sucesso.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: o teste que derruba o broker</h4>
+        <pre><code class="language-java">@SpringBootTest
+@Testcontainers
+class OrderFlowCaosIT {
+    @Container @ServiceConnection
+    static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:4-management");
+
+    @Autowired CheckoutService checkout;
+    @Autowired OutboxRepository outbox;
+    @Autowired FaturaRepository faturas;
+
+    @Test
+    void pedidosSobrevivemAQuedaDoBroker() {
+        rabbit.getDockerClient().pauseContainerCmd(rabbit.getContainerId()).exec();   // broker fora
+        List&lt;Long&gt; ids = IntStream.range(0, 50).mapToObj(i -&gt; checkout.criar(pedidoTeste()).getId()).toList();
+        assertThat(outbox.contarPendentes()).isEqualTo(50);                            // nada perdido
+
+        rabbit.getDockerClient().unpauseContainerCmd(rabbit.getContainerId()).exec();  // broker volta
+        await().atMost(Duration.ofSeconds(30))
+               .untilAsserted(() -&gt; assertThat(faturas.contarPorPedidos(ids)).isEqualTo(50)); // nem a mais
     }
 }</code></pre>
-        </div>
-          <div class="gotcha">
-          <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
+        <p class="vg-nota">Contar exatamente 50 faturas verifica ao mesmo tempo que nada se perdeu (outbox) e que nada duplicou (idempotência).</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
           <ul>
-            <li><strong>Não testar a falha:</strong> Subir para produção sem ter executado testes de caos (como derrubar o container do RabbitMQ no meio de um teste de carga com Testcontainers) mascara falhas em callbacks e reconexões automáticas.</li>
+            <li><b>Não testar a falha:</b> sem derrubar o broker ou o consumidor em teste, callbacks de confirm, reconexão e retry nunca são exercitados antes da produção.</li>
+            <li><b>Sucesso HTTP como prova:</b> o cliente recebe 200 e o pedido pode estar parado numa fila. Monitore idade e tamanho das filas, não só erros (i2).</li>
+            <li><b>Tudo ao mesmo tempo:</b> implemente por etapas (topologia, outbox, idempotência, falhas, observabilidade), com um teste de falha em cada uma.</li>
           </ul>
         </div>
-          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
-          <div class="topico-fechamento">
 
-            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
-            <div class="topico-revisao">
-              <div class="tr-header">
-                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: Projeto Capstone (OrderFlow com Mensageria Robusta Ponta a Ponta)</h4>
-              </div>
-              
-              <div class="tr-grid">
-                <div class="tr-item">
-                  <span class="tr-dot teal"></span>
-                  <div class="tr-corpo">
-                    <b>A Integração Definitiva dos Padrões</b>
-                    <p>O OrderFlow consolida: Transactional Outbox para publicação confiável sem perda de eventos, Topic Exchanges para roteamento expressivo, Confirmações e ACKs manuais com prefetch calibrado.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot purple"></span>
-                  <div class="tr-corpo">
-                    <b>Resiliência a Falhas em Produção</b>
-                    <p>Tratamento de falhas transitórias com filas de espera com TTL/DLX para retentativa com backoff, desvio automático de Poison Pills para Dead Letter Queue (DLQ) com alarmes e Quorum Queues para tolerância a falhas de nós.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>O Selo do Engenheiro Sênior</b>
-                    <p>Dominar mensageria não é apenas saber dar 'convertAndSend()', mas entender a física dos sistemas distribuídos: a certeza de que a rede falha, que mensagens duplicam e que a consistência de dados depende de engenharia deliberada e idempotência.</p>
-                  </div>
-                </div>
-              </div>
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> Traces de ponta a ponta <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Com observação ligada no template e no container do Spring AMQP, o Micrometer Tracing propaga o contexto do trace nos cabeçalhos da mensagem. A requisição HTTP do checkout, a publicação do relay e o processamento no consumidor aparecem no mesmo trace, mesmo separados por segundos de fila.</p>
+            <span class="alem-src">Fontes: documentação do Spring AMQP, "Micrometer Observation"; documentação do Micrometer Tracing; documentação do Testcontainers, módulo "RabbitMQ".</span>
+          </div>
+        </details>
 
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>Assumir que a Fila Está Saudável Porque 'Não Dá Erro':</b>
-                    <p>Mensageria com falhas silenciosas é o pior pesadelo corporativo: as requisições HTTP retornam 200 para o cliente, mas os pedidos ficam empacados na fila sem que ninguém descubra até o cliente ligar furioso para o suporte. Monitore o fluxo ponta a ponta com métricas e traces!</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em qualquer desenho de sistema: desenhe a 'estrada feliz' onde tudo dá certo e, com o dobro de cuidado, desenhe a 'estrada de lama' onde o banco cai, a rede oscila e as mensagens falham.</p>
-                  </div>
-                </div>
+        <div class="ver">
+          <b>Onde a teoria mora:</b> outbox em <a href="#g2">g2</a>; idempotência em <a href="#g1">g1</a>; quorum queues em <a href="#i1">i1</a>; diagnóstico em <a href="#i2">i2</a>; testes em <a href="#h3">h3</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">OrderFlow</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Publicar</b><p>Outbox, relay e confirms.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Consumir</b><p>Quorum, prefetch, ack após commit, idempotência.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Falhar</b><p>Retry com espera, DLQ com alerta, teste de caos.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-msg-j3" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> No OrderFlow, o consumidor de pagamentos recebe <code>PedidoCriado</code> e o gateway do parceiro responde com timeout. Qual a sequência correta?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Requeue imediato sem espera martela o gateway e trava a fila.">Fazer requeue imediato e repetido, mantendo o consumidor em laço até o gateway do parceiro voltar a responder.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Dar ack sem processar descarta o pagamento; o relatório diário não é um mecanismo de retry.">Dar ack na hora para liberar a fila e marcar o pedido como pendente para análise manual no relatório diário.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Timeout é transitório: retry com espera e, esgotadas as tentativas, DLQ com alerta.">Mandar para a fila de espera com TTL e, esgotadas as tentativas, para a DLQ com alerta.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">O que diferencia um sistema de mensageria pronto para produção de um que só funciona no caminho feliz?</p>
+                <span class="tf-hint">Dica: falhas desenhadas e testadas →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Ele parte do princípio de que a rede, o broker e os consumidores vão falhar e tem um mecanismo para cada falha: outbox, confirms, quorum queues, ack após commit, idempotência, retry com espera, DLQ e métricas. E testa essas falhas antes de ir para produção.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
-
-            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
-            <div class="topico-exercicio" data-exercise-id="ex-msg-j3">
-              <div class="te-header">
-                <div class="te-badge">
-                  <span class="te-icon">🎮</span>
-                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #j3</span>
-                </div>
-                <div class="te-reward">
-                  <span class="te-xp-badge">⭐ +50 XP</span>
-                  <span class="te-status">Aguardando resposta</span>
-                </div>
-              </div>
-
-              <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Mensageria e Produção:</strong> No projeto Capstone OrderFlow, a esteira de pedidos processa o evento 'PedidoCriado'. Durante o processamento do pagamento na operadora externa, o serviço do parceiro retorna erro HTTP 504 Gateway Timeout. Qual deve ser o ciclo de vida da mensagem segundo a arquitetura robusta implementada?</p>
-                
-                <p class="te-instrucao">Qual a sequência de resiliência correta executada pelo consumidor?</p>
-
-                <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Isso caracterizaria o antipadrão da Poison Pill em loop contínuo que esgota CPU e trava o processamento do cluster.">
-                    <span class="te-letter">A</span> Manter a thread do consumidor bloqueada em loop de repetição imediato com requeue=true enquanto o gateway parceiro não restabelecer a comunicação.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O pedido seria perdido do fluxo transacional sem cobrança e o cliente não teria seu pedido processado automaticamente.">
-                    <span class="te-letter">B</span> Emitir ACK imediatamente para evitar retenção na fila e salvar o status do pedido como pendente de análise manual em relatório diário.
-                  </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Essa é a confluência de todos os grandes pilares aprendidos: classificação de falha transitória, retentativa não-bloqueante com backoff por TTL e desvio seguro para DLQ com observabilidade.">
-                    <span class="te-letter">C</span> Rejeitar com requeue: false para fila de retry com TTL; após esgotamento, enviar para DLQ e alertar observabilidade.
-                  </button>
-                </div>
-
-                <div class="te-feedback" hidden></div>
-              </div>
-            </div>
-
-            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
-            <div class="topico-flashcard">
-              <div class="tf-card">
-                <div class="tf-face tf-front">
-                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">Qual é o pilar que diferencia um sistema de mensageria amador de uma arquitetura de mensageria de padrão sênior em produção?</p>
-                  <span class="tf-hint">Dica: Pense no tratamento deliberado de falhas, idempotência e observabilidade ativa →</span>
-                </div>
-                <div class="tf-face tf-back">
-                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta">O sistema amador assume que a rede é estável e usa configurações padrão inseguras. A <strong>arquitetura de padrão sênior é projetada sob a certeza de que falhas acontecerão</strong>: implementa <strong>Transactional Outbox no produtor, Quorum Queues no broker, prefetch calibrado, tratamento de falhas com DLQs/Backoff e idempotência rigorosa em todos os consumidores</strong>, garantindo integridade e observabilidade ponta a ponta.</p>
-                  <span class="tf-hint">← Toque para voltar à pergunta</span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
         <button class="done" type="button" data-k="j3">marcar dominado</button>

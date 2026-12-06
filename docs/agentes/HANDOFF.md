@@ -11,7 +11,7 @@
 - Áudio refinado após relato de silêncio: ganho Web Audio aumentado sem sair do timbre senoidal suave; agora há mensagem se o navegador não liberar o áudio e um botão “Testar som” na configuração. Confira no navegador/dispositivo do usuário após atualizar a página.
 - Não foi executada a suíte de testes nem revisão visual no navegador. Não regravar baseline automaticamente. A configuração e sessão ficam no navegador local; não sincronizam com outro notebook.
 
-Para o próximo agente. Escrito para ser lido frio, sem acesso à conversa anterior. Última atualização: 2026-12-05.
+Para o próximo agente. Escrito para ser lido frio, sem acesso à conversa anterior. Última atualização: 2026-12-06.
 
 **Mantenha este arquivo vivo.** Ao terminar uma tarefa, atualize "Onde paramos" e "O que vem a seguir". Ele existe porque uma sessão pode acabar de repente.
 
@@ -31,13 +31,14 @@ Não duplique conteúdo entre eles. Este arquivo aponta, não repete.
 
 ## 1. Estado do Git
 
-Em 2026-12-05 tudo está commitado e publicado no `main` (último commit: `fffc191`). Só há backups não rastreados em `Arquivados/` (por exemplo `2026-10-09-antes-defer/` e `2026-12-05-antes-fase2-lote3/`): não apague nem commite. Commit e push só com pedido explícito do Thallys, um por lote. Não use `checkout`, `stash`, `reset` ou limpeza em lote.
+Em 2026-12-06 tudo está commitado e publicado no `main` (último commit: `dd7738e`). Só há backups não rastreados em `Arquivados/` (por exemplo `2026-10-09-antes-defer/` e `2026-12-05-antes-fase2-lote3/`): não apague nem commite. Commit e push só com pedido explícito do Thallys, um por lote. Não use `checkout`, `stash`, `reset` ou limpeza em lote.
 
 ---
 
 ## 2. Onde paramos
 
-- **2026-12-05 — trilha de IA reescrita (fases 1 a 3) e concluída.** Detalhes, padrão de tópico e decisões em `Context.md`, seção "Trilha de IA reescrita em três fases". Nada em andamento. Possíveis próximos passos, só se o Thallys pedir: aplicar o mesmo padrão a outras trilhas (a Mensageria ainda tem cerca de 675 emojis na marcação); baixar o viés de tamanho dos quizzes de `ia.html` (29%); reescrever em Java os labs de IA que não dependem de Python, o que hoje está decidido contra.
+- **2026-12-06 — trilha de Mensageria convertida ao chassi da IA e concluída.** Detalhes em `Context.md`, seção "Trilha de Mensageria no chassi da IA". Nada em andamento. Atenção: migrar outra trilha exige ajustar o teste 10 dos contratos (lista `docsComPilares` e piso).
+- **2026-12-05 — trilha de IA reescrita (fases 1 a 3) e concluída.** Detalhes, padrão de tópico e decisões em `Context.md`, seção "Trilha de IA reescrita em três fases". Nada em andamento. Possíveis próximos passos, só se o Thallys pedir: aplicar o mesmo padrão a outras trilhas (Mensageria já feita em 2026-12-06); baixar o viés de tamanho dos quizzes de `ia.html` (29%); reescrever em Java os labs de IA que não dependem de Python, o que hoje está decidido contra.
 - Lembrete do deploy: mudou um gabarito, regrave o baseline (`node scripts/snapshot.mjs --gravar`) no mesmo commit, ou o passo "Diff snapshot against baseline" bloqueia a publicação.
 
 - **2026-10-21 — nova rotação semanal dinâmica, correção de cards e seção 'Outros':**

@@ -1,6 +1,16 @@
 # Context.md — o que existe no site e em que ponto estamos
 
-Última atualização: 2026-12-05. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+Última atualização: 2026-12-06. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+
+## Trilha de Mensageria no chassi da IA (2026-12-06)
+
+Tudo commitado no `main` (último commit: `dd7738e`, deploy verde). Os 45 tópicos de `trilhas/mensageria.html` (c1 a kf13) seguem o mesmo padrão de tópico da trilha de IA (ver seção abaixo), feito em 7 lotes + limpeza final.
+
+- `data-exercise-id` (`ex-msg-XX`) mantidos; a correta nunca é a opção mais longa; sem emoji (restam só ✓, ✕ e ✉ de interface). Em `assets/js/mensageria.inline.js` os rótulos "teste", "estudo" e "revisar" também perderam o emoji.
+- Corrigidas referências do outbox em d2/d3 (apontavam para h2; o tópico é g2).
+- **Teste 10 dos contratos de regressão** conta os rótulos numerados do chassi "pilar". Mensageria saiu de `docsComPilares` (como a IA) e o piso caiu de 270 para 250 (as cinco trilhas restantes somam 251). Ao migrar outra trilha para o chassi da IA, tire-a dessa lista e reajuste o piso, ou o deploy falha.
+- Antes de commitar, rode também `node --test scripts/tests/regression-contracts.test.mjs` (o CI roda; os lotes 5 a 7 quebraram o deploy por isso).
+- Backups em `Arquivados/2026-12-05-antes-mensageria-lote*` e `2026-12-06-antes-mensageria-*` (não rastreados; não commitar).
 
 ## Trilha de IA reescrita em três fases (2026-12-05)
 
@@ -242,7 +252,7 @@ O auditor atual quantifica lacunas por peça em `audit-chassi.mjs --resumo`; os 
 - **Quebras de linha misturadas (CRLF e LF)** nos `.inline.js` e em alguns HTML: busca por texto com `\n` fixo falha. Em script de edição, case com `\r?\n` e reaproveite a quebra do trecho vizinho.
 - **Contagens `nos`/`top` do acervo** não seguem uma regra única (algumas excluem a parte "Como aprender"). Ao inserir tópicos, some a diferença ao valor atual em vez de recontar.
 - **Documento novo falha o contrato 11** até entrar em `DOCS` e `PALETTE_DATA` do acervo, `PALETTE_DATA` do índice e README, além de `DOCUMENTOS_ESPERADOS`.
-- **Geradores de tópico** usados em 2026-11-15 ficaram no diretório temporário da sessão e não estão no repositório. Para tópico novo, copie a estrutura de um tópico vizinho da mesma trilha: o chassi "pilar" (Java, Spring, Arquitetura, Mensageria) e o chassi "direto" da IA são diferentes, e a Mensageria não usa emoji nos rótulos.
+- **Geradores de tópico** usados em 2026-11-15 ficaram no diretório temporário da sessão e não estão no repositório. Para tópico novo, copie a estrutura de um tópico vizinho da mesma trilha: o chassi "pilar" (Java, Spring, Arquitetura) e o chassi "direto" da IA e da Mensageria são diferentes.
 - Bugs já corrigidos na cópia de teste: selos de seção, LaTeX cru, tags sobrando e caixa "Para ir além" no celular.
 
 ## Manutenção deste arquivo

@@ -467,6 +467,17 @@ var DATA = [
         pq: "Extrai nós e arestas com LLMs rápidos, clusteriza comunidades hierárquicas, gera resumos locais e consolida via Map-Reduce.",
         ex: "Identificar padrões epidemiológicos em 50.000 prontuários médicos mapeando relações entre doenças e medicamentos.",
         alem: "Abordagens modernas como DRIFT Search unem busca local por entidades com busca global por comunidades hierárquicas."
+      },
+      {
+        id: "t4-rag-depurar",
+        t: "RAG em produção: depurar de trás para frente",
+        x: "as oito etapas e onde quebra",
+        oq: "Linha de montagem com oito etapas: fontes, leitura e chunks, embeddings, banco vetorial, busca e reranking, geração, avaliação e implantação.",
+        ps: "Achar a etapa culpada quando a resposta sai errada, em vez de trocar de modelo no escuro.",
+        sub: "Substituiu a depuração por tentativa: trocar o modelo ou mexer no prompt até parecer melhor.",
+        pq: "Guarda o rastro de cada resposta (candidatos, ordem, prompt) e lê do fim para o começo. Erro comum: trocar o LLM quando o trecho certo nem chegou ao prompt.",
+        ex: "O PDF vencido da política ficou em 1º lugar na busca; filtrar por vigência resolveu sem mexer no modelo.",
+        alem: "Meça recall@k e MRR na busca e fidelidade na geração (Ragas); guarde rastros em Langfuse ou Arize Phoenix."
       }
     ]
   },

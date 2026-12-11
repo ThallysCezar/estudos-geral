@@ -4002,6 +4002,199 @@ public ResponseEntity<?> cancelarPedido(@PathVariable Long id) {
         </div>
         <button class="done" type="button" data-k="d1">marcar dominado</button>
       </article>
+      <!-- TÓPICO d1b -->
+      <article class="topic" id="d1b">
+        <div class="th"><h3>MVC, camadas e hexagonal: onde mora a regra de negócio</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">entrevista</span></div></div>
+        <div class="caso">
+          <b>Cenário hipotético</b>
+          <p>Numa entrevista, alguém pergunta: "o seu projeto é MVC ou hexagonal?". O candidato responde "MVC, porque usa Spring MVC", e o entrevistador insiste: "e onde fica a regra de desconto?". Ela estava no <code class="i">PedidoController</code>. A conversa mostra a confusão comum: MVC organiza a <b>tela e a entrada</b>; camadas e hexagonal organizam a <b>aplicação inteira</b>. As três coisas podem conviver no mesmo projeto, e a pergunta certa é sempre para onde apontam as dependências da regra de negócio.</p>
+        </div>
+
+        <div class="topic-split">
+          <div class="topic-split-left">
+            <div class="pilar-card p-oque">
+              <div class="pilar-header">1. O que é?</div>
+              <p class="direto"><b>Direto:</b> MVC (Model-View-Controller) é um padrão de apresentação: separa os dados (Model), o que o usuário vê (View) e quem recebe a ação e decide a resposta (Controller). Arquitetura em camadas empilha apresentação, negócio e dados, com a dependência descendo até o banco. Arquitetura hexagonal (Ports and Adapters) põe o domínio no centro, define portas (interfaces) que ele precisa e deixa o mundo externo (HTTP, banco, fila) como adaptadores que se ligam a essas portas. A diferença que importa: no hexagonal, o domínio não conhece o banco nem o framework.</p>
+              <div class="analogia"><p><b>Analogia:</b> MVC é a recepção de um hotel: quem atende (Controller), a ficha do hóspede (Model) e o quadro que ele vê (View). Camadas é o prédio: recepção em cima, administração no meio, depósito embaixo. Hexagonal é uma tomada padrão: o aparelho (domínio) define o formato do plugue (porta), e qualquer fonte de energia que respeite o formato (adaptador) funciona, seja a rede elétrica, seja um gerador.</p></div>
+            </div>
+
+            <div class="duo">
+              <div class="pilar-box p-serve">
+                <div class="pilar-header">2. Para que serve?</div>
+                <ul>
+                  <li><b>MVC:</b> organizar a entrada e a saída. No Spring, o <code class="i">DispatcherServlet</code> recebe a requisição, o <code class="i">@Controller</code> trata e devolve o Model para uma View (ou JSON, no <code class="i">@RestController</code>).</li>
+                  <li><b>Camadas:</b> separar responsabilidades de forma simples, ótimo para CRUD e MVP.</li>
+                  <li><b>Hexagonal:</b> proteger regras de negócio complexas, testar o domínio sem banco e trocar tecnologia de borda sem reescrever o núcleo.</li>
+                </ul>
+              </div>
+              <div class="pilar-box p-importa">
+                <div class="pilar-header">4. Por que importa?</div>
+                <p>A escolha define quanto custa mudar o sistema daqui a dois anos. Regra no controller vira código duplicado; domínio preso ao JPA faz cada mudança de tabela subir até a regra. Em entrevista de pleno e sênior, saber explicar a diferença e quando <b>não</b> usar hexagonal é sinal de maturidade.</p>
+                <p class="repl"><b>Veio substituir:</b> o MVC (Smalltalk, anos 1970) substituiu telas em que entrada, dados e desenho ficavam no mesmo código. O hexagonal (Alistair Cockburn, 2005) veio corrigir o limite das camadas, em que o negócio dependia do banco e não dava para testar sem ele.</p>
+              </div>
+            </div>
+          </div>
+          <div class="topic-split-right">
+            <div class="pilar-card p-usar">
+              <div class="pilar-header">3. Como usar / Como aplicar?</div>
+              <table class="didatica">
+                <thead><tr><th></th><th>MVC + camadas</th><th>Hexagonal</th></tr></thead>
+                <tbody>
+                  <tr><td>Onde fica a regra</td><td>no Service, muitas vezes com entidade anêmica</td><td>no domínio (entidades e casos de uso)</td></tr>
+                  <tr><td>Para onde aponta a dependência</td><td>Controller → Service → Repository → banco</td><td>adaptadores → portas ← domínio</td></tr>
+                  <tr><td>Teste da regra</td><td>precisa de mock do repositório JPA ou banco</td><td>teste unitário puro, com porta falsa em memória</td></tr>
+                  <tr><td>Custo</td><td>baixo; todo mundo entende</td><td>mais interfaces e mapeamentos</td></tr>
+                  <tr><td>Quando usar</td><td>CRUD, painel administrativo, MVP</td><td>domínio com regras que mudam e valem dinheiro</td></tr>
+                </tbody>
+              </table>
+              <p>Na prática, o Spring MVC continua existindo no hexagonal: o <code class="i">@RestController</code> vira um <b>adaptador de entrada</b>, e o repositório JPA vira um <b>adaptador de saída</b>.</p>
+            </div>
+            <div class="pilar-card p-funciona">
+              <div class="pilar-header">5. Como funciona por baixo dos panos?</div>
+              <p>O truque do hexagonal é a inversão de dependência. Em vez de o caso de uso chamar <code class="i">PedidoJpaRepository</code>, ele chama uma interface <code class="i">Pedidos</code> declarada no próprio domínio. O adaptador JPA implementa essa interface. Na compilação, a seta passa a apontar <b>para dentro</b>: o pacote de infraestrutura depende do domínio, e não o contrário.</p>
+              <figure class="dg"><svg viewBox="0 0 700 180" xmlns="http://www.w3.org/2000/svg">
+                <text x="175" y="18" class="bt">camadas: a seta desce até o banco</text>
+                <rect x="40" y="32" width="270" height="30" rx="8" class="b2"/><text x="175" y="52" class="bs">Controller (MVC)</text>
+                <rect x="40" y="78" width="270" height="30" rx="8" class="b5"/><text x="175" y="98" class="bs">Service (regra)</text>
+                <rect x="40" y="124" width="270" height="30" rx="8" class="b1"/><text x="175" y="144" class="bs">Repository JPA → banco</text>
+                <path d="M175,62 L175,76" class="l"/><path d="M175,78 L171,70 L179,70 Z" class="h"/>
+                <path d="M175,108 L175,122" class="l"/><path d="M175,124 L171,116 L179,116 Z" class="h"/>
+                <text x="525" y="18" class="bt">hexagonal: a seta aponta para dentro</text>
+                <rect x="440" y="68" width="170" height="50" rx="10" class="b5"/><text x="525" y="90" class="bs">domínio + casos de uso</text><text x="525" y="106" class="bs">portas (interfaces)</text>
+                <rect x="380" y="140" width="130" height="30" rx="8" class="b2"/><text x="445" y="160" class="bs">REST (adaptador)</text>
+                <rect x="540" y="140" width="130" height="30" rx="8" class="b1"/><text x="605" y="160" class="bs">JPA (adaptador)</text>
+                <rect x="460" y="28" width="130" height="28" rx="8" class="b2"/><text x="525" y="47" class="bs">Kafka (adaptador)</text>
+                <path d="M445,140 L490,120" class="l"/><path d="M492,118 L483,119 L488,126 Z" class="h"/>
+                <path d="M605,140 L560,120" class="l"/><path d="M558,118 L562,126 L567,119 Z" class="h"/>
+                <path d="M525,56 L525,66" class="l"/><path d="M525,68 L521,60 L529,60 Z" class="h"/>
+              </svg><figcaption>Nas camadas, o negócio depende do banco. No hexagonal, banco, HTTP e fila dependem do domínio por meio das portas.</figcaption></figure>
+              <details class="alem">
+                <summary><span class="alem-tag">Para ir além</span><span class="alem-opt">hexagonal, onion e clean: o mesmo princípio</span></summary>
+                <div class="alem-body">
+                  <p>Onion (Jeffrey Palermo, 2008) e Clean Architecture (Robert Martin, 2012) desenham círculos em vez de um hexágono, mas obedecem à mesma regra: dependências de código-fonte só apontam para dentro. O hexágono não tem seis lados por motivo técnico; Cockburn só queria espaço para desenhar várias portas. Portas de entrada ("driving") são os casos de uso que a borda chama; portas de saída ("driven") são o que o domínio precisa do mundo, como gravar ou publicar.</p>
+                  <span class="alem-src">Fontes: Alistair Cockburn, "Hexagonal Architecture" (2005); Robert C. Martin, <i>Clean Architecture</i> (2017); documentação do Spring Web MVC.</span>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+        <div class="topic-bottom-full">
+          <div class="pilar-card p-exemplo">
+            <div class="pilar-header code-studio-header">
+              <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
+              <div class="cs-title">6. Exemplos práticos</div>
+              <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
+            </div>
+            <p>A mesma funcionalidade, cancelar um pedido, nos dois estilos:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">MVC + camadas: regra presa ao JPA</div><pre><code>@RestController
+class PedidoController {
+  private final PedidoService service;
+  @PostMapping("/pedidos/{id}/cancelar")
+  void cancelar(@PathVariable Long id) { service.cancelar(id); }
+}
+
+@Service
+class PedidoService {
+  private final PedidoJpaRepository repo; // depende do Spring Data
+  @Transactional
+  void cancelar(Long id) {
+    PedidoEntity p = repo.findById(id).orElseThrow();
+    if (p.getStatus().equals("ENVIADO")) throw new IllegalStateException();
+    p.setStatus("CANCELADO");            // entidade anêmica
+  }
+}</code></pre></div>
+              <div class="depois"><div class="lab">Hexagonal: domínio puro e adaptadores</div><pre><code>// domínio: sem Spring, sem JPA
+class Pedido {
+  void cancelar() {
+    if (status == Status.ENVIADO) throw new PedidoJaEnviado(id);
+    status = Status.CANCELADO;
+  }
+}
+interface Pedidos { Pedido buscar(PedidoId id); void salvar(Pedido p); } // porta
+
+class CancelarPedido {                    // caso de uso
+  private final Pedidos pedidos;
+  void executar(PedidoId id) {
+    Pedido p = pedidos.buscar(id); p.cancelar(); pedidos.salvar(p);
+  }
+}
+
+// adaptadores (infraestrutura)
+@RestController class PedidoHttp { /* chama CancelarPedido */ }
+@Repository class PedidosJpa implements Pedidos { /* mapeia Pedido ↔ PedidoEntity */ }</code></pre></div>
+            </div>
+            <p>O teste de <code class="i">Pedido.cancelar()</code> roda em milissegundos, sem Spring nem banco. O custo é o mapeamento entre <code class="i">Pedido</code> e <code class="i">PedidoEntity</code>.</p>
+          </div>
+          <div class="gotcha">
+            <b>7. Onde quebra (armadilhas)</b>
+            <ul>
+              <li><b>Achar que MVC é a arquitetura do sistema:</b> MVC resolve a borda. Dizer "o projeto é MVC" não responde onde fica a regra.</li>
+              <li><b>Regra no controller:</b> funciona no primeiro mês; no segundo, a mesma validação aparece no job de importação e no consumidor Kafka.</li>
+              <li><b>Hexagonal de fachada:</b> criar <code class="i">PedidoPort</code> e <code class="i">PedidoAdapter</code> mas deixar <code class="i">@Entity</code> no domínio. É cerimônia sem o ganho.</li>
+              <li><b>Hexagonal em CRUD:</b> três classes e dois mapeamentos para um cadastro sem regra. Comece em camadas e migre o núcleo quando a regra aparecer.</li>
+            </ul>
+          </div>
+          <div class="ver"><b>onde a teoria mora</b>A regra das dependências apontando para dentro está em <a href="#c3">Dependências apontam para dentro</a>; os limites das camadas em <a href="#d1">Camadas</a>; e o Spring MVC por dentro (DispatcherServlet, filtros, conversores) na <a href="spring.html">trilha de Spring</a>.</div>
+
+          <div class="topico-fechamento">
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">Recapitulando</span>
+                <h4 class="tr-title">MVC, camadas e hexagonal</h4>
+              </div>
+              <div class="tr-grid">
+                <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Escalas diferentes</b><p>MVC organiza a entrada e a saída; camadas e hexagonal organizam a aplicação inteira. Eles convivem.</p></div></div>
+                <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>A pergunta que decide</b><p>Para onde aponta a dependência da regra de negócio: para o banco (camadas) ou para dentro (hexagonal).</p></div></div>
+                <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Custo e ganho</b><p>Hexagonal compra teste rápido e troca de tecnologia com interfaces e mapeamentos a mais.</p></div></div>
+              </div>
+              <div class="tr-takeaway">
+                <div class="tr-takeaway-item alert"><div><b>Pegadinha:</b><p>Usar Spring MVC não torna o projeto "MVC" no sentido de arquitetura, nem impede que ele seja hexagonal: o controller vira só um adaptador.</p></div></div>
+                <div class="tr-takeaway-item tip"><div><b>Modelo mental:</b><p>Comece em camadas. Quando a regra começar a se repetir e o teste exigir banco, extraia o domínio e crie as portas.</p></div></div>
+              </div>
+            </div>
+
+            <div class="topico-exercicio" data-exercise-id="ex-arq-d1b">
+              <div class="te-header">
+                <div class="te-badge"><span>Desafio prático de fixação #d1b</span></div>
+                <div class="te-reward"><span class="te-xp-badge">+50 XP</span><span class="te-status">Aguardando resposta</span></div>
+              </div>
+              <div class="te-body">
+                <p class="te-pergunta"><strong>Cenário:</strong> o time diz que o projeto é hexagonal. A classe <code class="i">Pedido</code> do pacote <code class="i">dominio</code> tem <code class="i">@Entity</code> e <code class="i">@Table</code>, e os testes do cálculo de frete sobem um H2.</p>
+                <p class="te-instrucao">O que esse sinal indica?</p>
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O H2 deixa o teste mais rápido, mas o domínio continua dependente do JPA; o problema é a dependência, não a velocidade do banco.">
+                    <span class="te-letter">A</span> Está tudo certo, porque usar H2 em memória já isola o domínio do banco real de produção.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O controller ser adaptador está certo, mas não resolve o domínio anotado com JPA, que é o que prende a regra ao banco.">
+                    <span class="te-letter">B</span> O problema está no controller, que precisa ser movido para o pacote de domínio junto com as entidades.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="No hexagonal, o domínio não conhece o JPA. A entidade de persistência fica no adaptador, e uma porta isola o domínio, que então se testa sem banco.">
+                    <span class="te-letter">C</span> O domínio depende da persistência: a entidade JPA deveria ficar no adaptador, atrás de uma porta.
+                  </button>
+                </div>
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">Flashcard · toque para virar</div>
+                  <p class="tf-pergunta">Qual a diferença entre MVC e arquitetura hexagonal, e eles podem conviver?</p>
+                  <span class="tf-hint">Dica: escala e direção da dependência →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">Resposta</div>
+                  <p class="tf-resposta">MVC é um padrão de apresentação: separa dados, tela e quem trata a entrada. Hexagonal é uma arquitetura da aplicação: o domínio fica no centro, declara portas, e HTTP, banco e fila são adaptadores que dependem dele. Convivem: no Spring, o controller MVC vira um adaptador de entrada do hexágono.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="done" type="button" data-k="d1b">marcar dominado</button>
+      </article>
 
       <!-- TÓPICO d2 -->
       <article class="topic" id="d2">

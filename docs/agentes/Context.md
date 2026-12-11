@@ -1,6 +1,16 @@
 # Context.md — o que existe no site e em que ponto estamos
 
-Última atualização: 2026-12-06. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+Última atualização: 2026-12-11. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+
+## Quatro tópicos novos (2026-12-11, não commitado)
+
+Vindos de uma triagem de posts e do curso interativo designed-to-scale.vercel.app (40 lições; a maior parte já estava coberta). Backup em `Arquivados/2026-12-11-antes-topicos-insta/`.
+
+- `trilhas/arquitetura.html`: `d1b` "MVC, camadas e hexagonal: onde mora a regra de negócio" (depois de d1, chassi de pilares, sem emoji). Sem nó novo na trilha: os marcos da Arquitetura não têm um nó por estilo.
+- `trilhas/ia.html`: `t4-rag-depurar` (4.7) "RAG em produção: as oito etapas e como depurar de trás para frente", depois do GraphRAG; nó com `id:` próprio em `assets/js/ia.inline.js`.
+- `trilhas/system-design.html`: `h4` (descoberta de serviços) e `h5` (consenso e eleição de líder) no fim da parte "Sobreviver à falha"; dois nós no marco 08 de `assets/js/system-design.inline.js`.
+- Verificado: check-links, audit-chassi (tags balanceadas), diff-snapshot (só mudanças, nenhuma perda), contratos 11/11, navegador sem erro. O baseline precisa ser regravado (`snapshot.mjs --gravar`) no commit.
+- Encontrado e **não corrigido**: o exercício `ex-arq-d1` (Camadas) pergunta sobre um controller que chama o repository, mas as alternativas falam de Bounded Contexts.
 
 ## Trilha de Mensageria no chassi da IA (2026-12-06)
 

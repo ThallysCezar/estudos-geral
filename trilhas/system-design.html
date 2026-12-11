@@ -3476,6 +3476,237 @@ try {
           </div>
         <button class="done" type="button" data-k="h3">marcar dominado</button>
       </article>
+
+      <article class="topic" id="h4">
+        <div class="th"><h3>Descoberta de serviços: achar quem atende quando os endereços mudam</h3><div class="badges"><span class="badge b-imp">operação</span></div></div>
+        <p class="direto"><b>Direto:</b> descoberta de serviços (service discovery) é o mecanismo que responde "em que endereço está o serviço de estoque agora?". Cada instância se registra num catálogo ao subir e sai dele ao cair; quem chama consulta o catálogo por nome, não por IP fixo. <b>Em nuvem, IP é descartável; nome é contrato.</b></p>
+
+        <div class="caso"><b>o caso</b>
+          <p>O serviço de pedidos chama o de estoque por um IP escrito no <code class="i">application.yml</code>. Numa sexta à noite, o autoscaling sobe três instâncias novas de estoque e derruba a antiga. Pedidos continua apontando para o IP morto: 100% de erro até alguém editar o arquivo e reimplantar.</p>
+          <p>Com descoberta, pedidos chama <code class="i">estoque</code>. As instâncias novas entram no catálogo em segundos, a antiga sai quando o health check falha, e ninguém é acordado.</p>
+        </div>
+
+        <div class="analogia"><p><b>Analogia:</b> é a lista telefônica atualizada sozinha. Você liga para "farmácia de plantão", não para um número decorado; a central sabe qual farmácia está aberta hoje.</p></div>
+
+        <div class="duo">
+          <div><h4>Como surgiu</h4><p>Com servidores fixos, o endereço ia num arquivo de configuração ou num balanceador configurado à mão. Microsserviços, contêineres e autoscaling fizeram instâncias nascerem e morrerem a cada minuto, e a lista estática ficou impossível de manter.</p><p class="repl"><b>Veio substituir:</b> IPs fixos em configuração e balanceadores editados manualmente a cada mudança de máquina.</p></div>
+          <div class="o"><h4>Os dois jeitos</h4><p><b>Lado do cliente:</b> quem chama consulta o registro (Eureka, Consul) e escolhe a instância, com balanceamento no próprio cliente (Spring Cloud LoadBalancer).</p><p><b>Lado do servidor:</b> quem chama usa um nome estável; a plataforma resolve. No Kubernetes, o <code class="i">Service</code> ganha um nome DNS (<code class="i">estoque.loja.svc.cluster.local</code>) e o kube-proxy distribui entre os pods prontos.</p></div>
+        </div>
+
+        <p>Por baixo, o registro só é útil se for honesto: a instância se registra com um <b>lease</b> (aluguel) que precisa ser renovado por heartbeat; se ela some sem avisar, o lease vence e ela sai da lista. Quem consulta guarda a lista em cache por alguns segundos, por isso existe sempre uma janela curta em que o cliente pode tentar uma instância que acabou de morrer, e é aí que entram timeout e retry.</p>
+
+        <figure class="dg"><svg viewBox="0 0 700 170" xmlns="http://www.w3.org/2000/svg">
+          <text x="350" y="18" class="bt">registrar, consultar, chamar</text>
+          <rect x="250" y="34" width="200" height="44" rx="10" class="b2"/><text x="350" y="54" class="bs">registro / DNS do cluster</text><text x="350" y="68" class="bs">estoque → [10.0.1.7, 10.0.2.9]</text>
+          <rect x="520" y="104" width="150" height="40" rx="10" class="b1"/><text x="595" y="122" class="bs">estoque (N instâncias)</text><text x="595" y="136" class="bs">heartbeat / readiness</text>
+          <rect x="30" y="104" width="150" height="40" rx="10" class="b5"/><text x="105" y="128" class="bs">pedidos (cliente)</text>
+          <path d="M595,104 L450,70" class="l"/><path d="M452,70 L460,67 L458,75 Z" class="h"/><text x="560" y="84" class="bs">1 registra</text>
+          <path d="M105,104 L250,70" class="l"/><path d="M248,70 L240,67 L242,75 Z" class="h"/><text x="140" y="84" class="bs">2 consulta "estoque"</text>
+          <path d="M180,128 L518,128" class="lt d"/><path d="M520,128 L512,124 L512,132 Z" class="ht"/><text x="350" y="122" class="bs">3 chama a instância escolhida</text>
+        </svg><figcaption>A instância se registra e renova o aluguel; o cliente pergunta pelo nome e chama uma instância pronta.</figcaption></figure>
+
+        <div class="duo">
+          <div><h4>Para que serve</h4><p>Permitir autoscaling, deploy contínuo e recuperação automática sem editar configuração; tirar de rotação quem caiu; distribuir carga entre instâncias.</p></div>
+          <div class="o"><h4>Por que é importante</h4><p>É a peça que torna microsserviços operáveis. Sem ela, cada nova instância é uma mudança manual, e cada queda vira incidente. Em entrevista, aparece sempre que o desenho tem mais de um serviço.</p></div>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span><span class="alem-opt">o registro também é um sistema distribuído</span></summary>
+          <div class="alem-body">
+            <p>Consul e o etcd (que guarda o estado do Kubernetes) usam consenso Raft para manter o catálogo consistente entre réplicas; o Eureka, da Netflix, escolheu o contrário: prefere responder com uma lista talvez desatualizada a ficar indisponível (AP no teorema CAP), com "modo de autopreservação" quando muitas instâncias somem de uma vez. Service mesh (Istio, Linkerd) leva a descoberta e o balanceamento para um proxy ao lado de cada serviço, junto com mTLS e retry.</p>
+            <span class="alem-src">Fontes: documentação do Kubernetes (Services e DNS), do Consul e do Spring Cloud Netflix Eureka.</span>
+          </div>
+        </details>
+
+        <div class="ver"><b>onde a teoria mora</b>Service, DNS do cluster e probes em <a href="docker-kubernetes.html">Docker e Kubernetes completo</a>; health check e saída de rotação no tópico anterior. O consenso que mantém o registro consistente está no próximo tópico.</div>
+
+        <div class="gotcha"><b>armadilhas</b>
+          <ul>
+            <li><b>Cache longo do DNS no cliente.</b> A JVM pode guardar a resolução de DNS por muito tempo; o cliente continua chamando o IP que já morreu.</li>
+            <li><b>Registrar antes de estar pronto.</b> A instância entra na lista ainda aquecendo e recebe tráfego que não aguenta.</li>
+            <li><b>Sair sem desregistrar.</b> Sem graceful shutdown, a instância some e fica na lista até o lease vencer.</li>
+            <li><b>Registro como ponto único de falha.</b> Se o catálogo cai e o cliente não tem cache, nenhum serviço acha nenhum outro.</li>
+          </ul>
+        </div>
+
+          <div class="topico-fechamento">
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">Recapitulando</span>
+                <h4 class="tr-title">Descoberta de serviços</h4>
+              </div>
+              <div class="tr-grid">
+                <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Nome, não IP</b><p>Quem chama pede pelo nome do serviço; o catálogo sabe as instâncias vivas.</p></div></div>
+                <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Cliente ou servidor</b><p>Eureka e Consul com balanceamento no cliente, ou Service e DNS do Kubernetes resolvendo na plataforma.</p></div></div>
+                <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Lease e heartbeat</b><p>Quem para de renovar sai da lista; até lá, timeout e retry cobrem a janela.</p></div></div>
+              </div>
+              <div class="tr-takeaway">
+                <div class="tr-takeaway-item alert"><div><b>Pegadinha:</b><p>O catálogo nunca está 100% atualizado; sempre existe uma janela em que uma instância morta ainda aparece.</p></div></div>
+                <div class="tr-takeaway-item tip"><div><b>Modelo mental:</b><p>No Kubernetes, use o Service e o DNS que já existem; só adote Eureka ou Consul se houver serviços fora do cluster.</p></div></div>
+              </div>
+            </div>
+
+            <div class="topico-exercicio" data-exercise-id="ex-sd-h4">
+              <div class="te-header">
+                <div class="te-badge"><span>Desafio prático de fixação #h4</span></div>
+                <div class="te-reward"><span class="te-xp-badge">+50 XP</span><span class="te-status">Aguardando resposta</span></div>
+              </div>
+              <div class="te-body">
+                <p class="te-pergunta"><strong>Cenário:</strong> depois de cada deploy do serviço de estoque, o serviço de pedidos tem um minuto de erros de conexão recusada, e então se normaliza sozinho. Os pods novos estão prontos em 10 segundos.</p>
+                <p class="te-instrucao">Qual a causa mais provável?</p>
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Os pods novos já estão prontos, então o atraso está em quem chama: o cliente guarda a resolução antiga e continua mandando para endereços que saíram.">
+                    <span class="te-letter">A</span> O cliente guarda em cache a lista antiga de endereços e continua chamando os pods que já saíram.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Os pods ficam prontos em 10 segundos; liveness errado causaria reinícios, não um minuto de conexão recusada só depois do deploy.">
+                    <span class="te-letter">B</span> A liveness probe dos pods novos está reiniciando os contêineres durante o primeiro minuto de vida.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Aumentar réplicas não muda o fato de o cliente chamar endereços antigos; o erro voltaria a cada deploy.">
+                    <span class="te-letter">C</span> Faltam réplicas de estoque, e o serviço precisa de autoscaling mais agressivo durante o deploy.
+                  </button>
+                </div>
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">Flashcard · toque para virar</div>
+                  <p class="tf-pergunta">Qual a diferença entre descoberta de serviços do lado do cliente e do lado do servidor?</p>
+                  <span class="tf-hint">Dica: quem escolhe a instância →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">Resposta</div>
+                  <p class="tf-resposta">No lado do cliente, quem chama consulta o registro (Eureka, Consul), recebe a lista de instâncias e escolhe uma, balanceando por conta própria. No lado do servidor, quem chama usa um nome estável, e a plataforma resolve e distribui: no Kubernetes, o Service com DNS e o kube-proxy.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        <button class="done" type="button" data-k="h4">marcar dominado</button>
+      </article>
+
+      <article class="topic" id="h5">
+        <div class="th"><h3>Consenso e eleição de líder: concordar quando máquinas caem</h3><div class="badges"><span class="badge b-imp">fundamento</span></div></div>
+        <p class="direto"><b>Direto:</b> consenso é o problema de fazer várias máquinas concordarem sobre um valor (quem é o líder, qual a próxima entrada do log) mesmo quando algumas caem ou a rede se divide. Algoritmos como Raft resolvem com <b>maioria</b>: uma decisão só vale quando mais da metade dos nós a confirma. Você quase nunca implementa consenso; você usa sistemas que dependem dele e precisa entender o que eles garantem.</p>
+
+        <div class="caso"><b>o caso</b>
+          <p>Um job de cobrança roda em duas instâncias "para ter alta disponibilidade", e cada uma decide sozinha que é a ativa. Uma falha de rede separa as duas por 30 segundos; ambas se acham líderes e cobram os mesmos 4.000 clientes duas vezes. É o <b>split brain</b>: dois cérebros, cada um certo de que o outro morreu.</p>
+          <p>Com eleição por maioria em três nós, o lado isolado com um nó não tem quórum (precisa de 2 de 3) e para de agir. Só o lado com maioria continua.</p>
+        </div>
+
+        <div class="analogia"><p><b>Analogia:</b> é uma assembleia de condomínio com quórum. Se a reunião se divide em duas salas, só a sala com mais da metade dos moradores pode aprovar alguma coisa. A outra pode discutir, mas não decide.</p></div>
+
+        <div class="duo">
+          <div><h4>Como surgiu</h4><p>Paxos, de Leslie Lamport (publicado em 1998), provou como chegar a consenso com falhas, mas ficou famoso por ser difícil de entender e implementar. Raft (Ongaro e Ousterhout, 2014) foi desenhado para ser compreensível: separa eleição de líder, replicação do log e segurança.</p><p class="repl"><b>Veio substituir:</b> o "primário fixo com failover manual" e o par ativo-passivo que, sem um árbitro, cai em split brain.</p></div>
+          <div class="o"><h4>Raft em três passos</h4><p><b>1. Eleição:</b> se um seguidor não recebe heartbeat do líder dentro de um tempo aleatório, vira candidato e pede votos; quem tem maioria vira líder do novo <i>termo</i>.</p><p><b>2. Replicação:</b> toda escrita passa pelo líder, que a envia aos seguidores; ela é confirmada quando a maioria grava.</p><p><b>3. Segurança:</b> só pode ser eleito quem tem o log mais atualizado, e um líder de termo antigo é ignorado.</p></div>
+        </div>
+
+        <div class="conta"><b>a conta do quórum</b> Com N nós, a maioria é N/2 + 1 (arredondando N/2 para baixo), e o cluster tolera (N − 1)/2 falhas (também arredondado para baixo). 3 nós: maioria 2, tolera 1. 5 nós: maioria 3, tolera 2. 4 nós: maioria 3, tolera só 1, o mesmo que 3 nós, com mais custo. Por isso clusters de consenso usam número ímpar.</div>
+
+        <figure class="dg"><svg viewBox="0 0 700 170" xmlns="http://www.w3.org/2000/svg">
+          <text x="350" y="18" class="bt">partição de rede em 5 nós: só a maioria decide</text>
+          <rect x="30" y="40" width="380" height="110" rx="12" class="b2"/><text x="220" y="60" class="bs">lado A: 3 nós = maioria (3 de 5)</text>
+          <circle cx="110" cy="105" r="22" class="b5"/><text x="110" y="109" class="bs">líder</text>
+          <circle cx="220" cy="105" r="22" class="b1"/><text x="220" y="109" class="bs">seg.</text>
+          <circle cx="330" cy="105" r="22" class="b1"/><text x="330" y="109" class="bs">seg.</text>
+          <path d="M440,40 L440,150" class="lt d"/>
+          <rect x="470" y="40" width="200" height="110" rx="12" class="b1"/><text x="570" y="60" class="bs">lado B: 2 nós, sem quórum</text>
+          <circle cx="520" cy="105" r="22" class="b1"/><text x="520" y="109" class="bs">cand.</text>
+          <circle cx="620" cy="105" r="22" class="b1"/><text x="620" y="109" class="bs">seg.</text>
+          <text x="570" y="142" class="bs">não elege, não grava</text>
+        </svg><figcaption>Com a rede dividida, o lado minoritário pode até tentar uma eleição, mas não junta votos suficientes. Não há dois líderes válidos ao mesmo tempo.</figcaption></figure>
+
+        <div class="duo">
+          <div><h4>Para que serve</h4><p>Eleger um único líder (o job que só pode rodar em uma instância, o primário do banco), manter configuração e metadados consistentes (etcd no Kubernetes, ZooKeeper, KRaft no Kafka) e implementar locks distribuídos seguros.</p></div>
+          <div class="o"><h4>Por que é importante</h4><p>Explica por que o etcd precisa de 3 ou 5 nós, por que o Kafka trocou o ZooKeeper pelo KRaft e por que "duas instâncias ativas para garantir" pode ser pior que uma. Em entrevista, aparece em toda pergunta sobre líder, lock distribuído e consistência forte.</p></div>
+        </div>
+
+        <p><b>Em Java/Spring,</b> o caso comum não é escrever Raft, e sim garantir que um job rode em um só lugar. O ShedLock grava um lock com prazo no banco que você já tem; o Spring Integration oferece <code class="i">LockRegistryLeaderInitiator</code> para eleição sobre um lock (JDBC, Redis, ZooKeeper). Em todos, o lock precisa de <b>prazo</b> e o trabalho precisa ser idempotente, porque um líder pausado (GC longo) pode acordar achando que ainda é líder.</p>
+        <pre><code>@Scheduled(cron = "0 0 3 * * *")
+@SchedulerLock(name = "cobranca-diaria", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+public void cobrar() {
+    // roda em uma instância só; e cada cobrança usa idempotency key,
+    // para o caso de o lock expirar no meio e outra instância assumir
+}</code></pre>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span><span class="alem-opt">fencing token: o líder zumbi</span></summary>
+          <div class="alem-body">
+            <p>Um líder pode parar por 40 segundos numa pausa de GC, perder o lock, outro nó assumir, e o primeiro acordar e gravar como se nada tivesse acontecido. A defesa é o <i>fencing token</i>: cada concessão do lock traz um número crescente (o termo, no Raft), e o recurso protegido recusa escrita com número menor que o último visto. Sem isso, lock distribuído com prazo é só uma probabilidade alta de exclusão, não uma garantia.</p>
+            <span class="alem-src">Fontes: Diego Ongaro e John Ousterhout, "In Search of an Understandable Consensus Algorithm" (Raft, 2014); Martin Kleppmann, <i>Designing Data-Intensive Applications</i>, cap. 8 e 9; documentação do etcd e do ShedLock.</span>
+          </div>
+        </details>
+
+        <div class="ver"><b>onde a teoria mora</b>KRaft e réplicas de partição em <a href="mensageria.html">Mensageria</a>; o etcd como cérebro do cluster em <a href="docker-kubernetes.html">Docker e Kubernetes completo</a>; consistência forte ou eventual em <a href="arquitetura.html">Arquitetura</a>.</div>
+
+        <div class="gotcha"><b>armadilhas</b>
+          <ul>
+            <li><b>Cluster de consenso com número par de nós.</b> Paga um nó a mais sem tolerar falha a mais.</li>
+            <li><b>Duas instâncias ativas sem árbitro.</b> Na primeira partição de rede, vira split brain.</li>
+            <li><b>Lock sem prazo.</b> O dono morre segurando o lock e ninguém mais roda o job.</li>
+            <li><b>Confiar só no lock.</b> Sem idempotência ou fencing token, o líder zumbi repete o trabalho.</li>
+          </ul>
+        </div>
+
+          <div class="topico-fechamento">
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">Recapitulando</span>
+                <h4 class="tr-title">Consenso e eleição de líder</h4>
+              </div>
+              <div class="tr-grid">
+                <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Maioria decide</b><p>Uma decisão vale quando mais da metade confirma; a minoria isolada para.</p></div></div>
+                <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Raft</b><p>Eleição por timeout aleatório e voto, replicação pelo líder, termos que invalidam líderes antigos.</p></div></div>
+                <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Número ímpar</b><p>3 nós toleram 1 falha, 5 toleram 2; 4 nós toleram só 1.</p></div></div>
+              </div>
+              <div class="tr-takeaway">
+                <div class="tr-takeaway-item alert"><div><b>Pegadinha:</b><p>Mais instâncias ativas não é mais segurança: sem quórum, é split brain esperando uma partição.</p></div></div>
+                <div class="tr-takeaway-item tip"><div><b>Modelo mental:</b><p>Não implemente consenso. Use etcd, ZooKeeper, KRaft ou um lock com prazo no banco, e torne o trabalho idempotente.</p></div></div>
+              </div>
+            </div>
+
+            <div class="topico-exercicio" data-exercise-id="ex-sd-h5">
+              <div class="te-header">
+                <div class="te-badge"><span>Desafio prático de fixação #h5</span></div>
+                <div class="te-reward"><span class="te-xp-badge">+50 XP</span><span class="te-status">Aguardando resposta</span></div>
+              </div>
+              <div class="te-body">
+                <p class="te-pergunta"><strong>Cenário:</strong> o time quer um cluster etcd que continue aceitando escrita com até dois nós fora do ar ao mesmo tempo. Alguém propõe quatro nós, "porque é mais que três".</p>
+                <p class="te-instrucao">Qual configuração atende ao requisito com o menor número de nós?</p>
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Com quatro nós a maioria é três; com dois fora restam dois, sem quórum. Quatro tolera só uma falha, como três.">
+                    <span class="te-letter">A</span> Quatro nós, porque com dois fora ainda restam dois, que é metade do cluster e basta para votar.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Com cinco nós a maioria é três; com dois fora restam três, que formam quórum. É o menor cluster que tolera duas falhas.">
+                    <span class="te-letter">B</span> Cinco nós, porque a maioria é três e, com dois fora do ar, os três restantes ainda formam quórum.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Com seis nós a maioria é quatro; tolera duas falhas, mas com um nó a mais que cinco, sem ganho de tolerância.">
+                    <span class="te-letter">C</span> Seis nós, porque é preciso o dobro do número de falhas toleradas mais dois nós de folga para a votação.
+                  </button>
+                </div>
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">Flashcard · toque para virar</div>
+                  <p class="tf-pergunta">O que é split brain e como o consenso por maioria evita?</p>
+                  <span class="tf-hint">Dica: partição de rede e quórum →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">Resposta</div>
+                  <p class="tf-resposta">Split brain é quando uma partição de rede faz dois nós se acharem líderes e agirem ao mesmo tempo, duplicando ou corrompendo dados. Com consenso por maioria, só o lado que reúne mais da metade dos nós pode eleger líder e confirmar escrita; o lado minoritário fica parado até a rede voltar.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        <button class="done" type="button" data-k="h5">marcar dominado</button>
+      </article>
     </section>
 
     <!-- ===================== PARTE 09 ===================== -->

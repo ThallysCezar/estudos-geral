@@ -6562,6 +6562,146 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; stream(@RequestParam String pergunta, 
         </div>
         <button class="done" type="button" data-k="t4-graphrag">marcar dominado</button>
       </article>
+
+      <!-- 4.7 RAG EM PRODUÇÃO: AS OITO ETAPAS E COMO DEPURAR -->
+      <article class="topic" id="t4-rag-depurar">
+        <div class="th">
+          <h3>4.7 RAG em produção: as oito etapas e como depurar de trás para frente</h3>
+          <div class="badges">
+            <span class="badge b-ess">essencial</span>
+            <span class="badge b-caso">depuração</span>
+          </div>
+        </div>
+
+        <div class="caso">
+          <b>Caso hipotético</b>
+          <p>O assistente de suporte responde que o prazo de reembolso é de 7 dias. A política atual diz 30. O time troca o modelo por um maior, e a resposta continua errada. Ao olhar os trechos recuperados, descobre a causa: o PDF antigo da política, de dois anos atrás, ainda estava na pasta indexada e ficou em primeiro lugar na busca. O modelo fez exatamente o que devia: respondeu com base no que recebeu.</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b> um RAG em produção é uma linha de montagem com oito etapas: fontes de dados, leitura e divisão em chunks, embeddings, banco vetorial, busca e reranking, geração, avaliação com guardrails e implantação. Cada etapa pode estragar a resposta sem que as outras percebam. Depurar de trás para frente significa, diante de uma resposta errada, olhar primeiro o que a busca entregou ao modelo, e só depois o modelo. Na maior parte dos casos o defeito está antes da geração.
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia:</b> é a cozinha de um restaurante. Se o prato chega ruim, trocar o chef raramente resolve quando o ingrediente veio estragado, foi cortado errado ou pegaram o pote errado na despensa. Antes de culpar o chef (o LLM), confira o que chegou à bancada dele.</p>
+        </div>
+
+        <table class="didatica">
+          <thead><tr><th>Etapa</th><th>O que faz</th><th>Como costuma quebrar</th><th>Ferramentas comuns</th></tr></thead>
+          <tbody>
+            <tr><td><b>1. Fontes</b></td><td>PDFs, páginas, SQL, APIs</td><td>documento vencido continua indexado</td><td>controle de versão e data nos metadados</td></tr>
+            <tr><td><b>2. Leitura e chunks</b></td><td>extrai texto e divide</td><td>tabela cortada no meio da linha; chunk grande ou pequeno demais</td><td>Unstructured, Docling, LlamaIndex, Apache Tika</td></tr>
+            <tr><td><b>3. Embeddings</b></td><td>transforma texto em vetor</td><td>modelo fraco para o idioma ou o domínio</td><td>modelos de embedding de API ou abertos</td></tr>
+            <tr><td><b>4. Banco vetorial</b></td><td>guarda e busca vetores</td><td>índice sem filtro de permissão; troca de modelo sem reindexar</td><td>pgvector, Qdrant, Weaviate, Pinecone</td></tr>
+            <tr><td><b>5. Busca e reranking</b></td><td>acha candidatos e reordena</td><td>só busca vetorial; o trecho certo fica em 12º lugar</td><td>busca híbrida (vetor e BM25), cross-encoder</td></tr>
+            <tr><td><b>6. Geração</b></td><td>o LLM escreve a resposta</td><td>inventa quando o contexto não tem a resposta</td><td>prompt com "diga que não encontrou"</td></tr>
+            <tr><td><b>7. Avaliação e guardrails</b></td><td>mede e barra respostas ruins</td><td>só avaliar a resposta final</td><td>Ragas, DeepEval, Langfuse, Arize Phoenix</td></tr>
+            <tr><td><b>8. Implantação</b></td><td>roda e observa</td><td>sem rastrear quais chunks entraram em cada resposta</td><td>Docker, Kubernetes, serviços gerenciados de nuvem</td></tr>
+          </tbody>
+        </table>
+
+        <div class="duo">
+          <div>
+            <h4>Como funciona por baixo dos panos</h4>
+            <p>Cada resposta deixa um rastro: a pergunta, a consulta reescrita (se houver), os candidatos da busca com suas notas, a ordem depois do reranking, o prompt final e a resposta. Depurar é ler esse rastro do fim para o começo. Se o trecho certo está no prompt e a resposta está errada, o problema é a geração. Se o trecho certo não está no prompt, mas aparece entre os 20 candidatos, é o reranking ou o corte do top-k. Se não aparece em lugar nenhum, é a busca, o embedding, o chunk ou a própria fonte.</p>
+          </div>
+          <div class="o">
+            <h4>Veio substituir</h4>
+            <p>Substitui a depuração por tentativa: trocar de modelo, aumentar a janela de contexto ou mexer no prompt até "parecer melhor". Isso esconde o defeito real e encarece cada resposta.</p>
+          </div>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve</h4>
+            <p>Achar a etapa culpada em minutos, e não em semanas; saber o que medir em cada etapa; montar um checklist de produção para qualquer RAG, do assistente de suporte à busca em documentação de código.</p>
+          </div>
+          <div class="o">
+            <h4>Por que é importante</h4>
+            <p>Trocar o modelo é a correção mais cara e, quando o erro está na busca, a que menos resolve. Em entrevista, "como você depura um RAG que responde errado?" separa quem fez um protótipo de quem operou um sistema.</p>
+          </div>
+        </div>
+
+        <h4>Como usar: guardar o rastro e testar a busca isolada</h4>
+        <pre><code>// 1. Testar a busca sem o LLM: o trecho certo aparece entre os primeiros?
+List&lt;Document&gt; achados = vectorStore.similaritySearch(
+    SearchRequest.builder().query("prazo de reembolso").topK(20).build());
+achados.forEach(d -&gt; log.info("{} | {} | {}",
+    d.getScore(), d.getMetadata().get("fonte"), d.getMetadata().get("versao")));
+
+// 2. Em produção, gravar o rastro de cada resposta
+record RastroRag(String pergunta, List&lt;String&gt; idsRecuperados,
+                 List&lt;String&gt; idsNoPrompt, String resposta, Instant quando) {}
+
+// 3. Filtrar o que está vencido já na ingestão (metadado "vigente")
+chunks.forEach(c -&gt; c.getMetadata().put("vigente", true));
+SearchRequest.builder().query(pergunta).topK(5)
+    .filterExpression("vigente == true").build();</code></pre>
+        <p class="vg-nota">Nomes de métodos do <code>SearchRequest</code> e do <code>Document</code> variam entre versões do Spring AI; confira a documentação da versão em uso.</p>
+
+        <div class="gotcha">
+          <b>Armadilhas</b>
+          <ul>
+            <li><b>Trocar o LLM primeiro:</b> se o trecho certo não chegou ao prompt, nenhum modelo acerta.</li>
+            <li><b>Pasta de ingestão sem dono:</b> documento antigo não é apagado do índice quando sai da pasta, a menos que a ingestão faça isso.</li>
+            <li><b>Ler PDF com tabela como texto corrido:</b> a linha da tabela se parte e o número perde o rótulo. Use um leitor que entende layout.</li>
+            <li><b>Não guardar quais chunks entraram na resposta:</b> sem o rastro, cada reclamação vira investigação do zero.</li>
+          </ul>
+        </div>
+
+        <details class="alem">
+          <summary><span class="alem-tag">Para ir além</span> As métricas por etapa <span class="alem-opt">opcional</span></summary>
+          <div class="alem-body">
+            <p>Busca: recall@k (o trecho certo está entre os k primeiros?) e MRR (em que posição ele aparece). Geração: fidelidade (faithfulness, a resposta se apoia só no contexto?) e relevância da resposta. O Ragas calcula as duas famílias a partir de um conjunto de perguntas com o trecho esperado; Langfuse e Arize Phoenix guardam os rastros de produção para você reabrir uma resposta ruim e ver cada etapa. Comece com 30 perguntas reais e rode a cada mudança de chunk, embedding ou reranker.</p>
+            <span class="alem-src">Fontes: documentação do Ragas (métricas de RAG), do Langfuse e do Arize Phoenix (tracing de LLM); Es et al., "RAGAS: Automated Evaluation of Retrieval Augmented Generation" (2023).</span>
+          </div>
+        </details>
+
+        <div class="ver">
+          <b>Onde a teoria mora:</b> chunks em <a href="#t4-chunks">4.3</a>; busca híbrida e reranking em <a href="#t4-rag">4.4</a>; avaliação com Ragas em <a href="#t6-evals">6.2</a>. A visão de arquitetura de RAG em escala está na <a href="system-design.html">trilha de System Design</a>.
+        </div>
+
+        <div class="topico-fechamento">
+          <div class="topico-revisao">
+            <div class="tr-header">
+              <span class="tr-badge">Recapitulando</span>
+              <h4 class="tr-title">RAG em produção</h4>
+            </div>
+            <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Oito etapas</b><p>Fontes, leitura e chunks, embeddings, banco vetorial, busca e reranking, geração, avaliação, implantação.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>De trás para frente</b><p>Resposta errada: veja o prompt, depois os candidatos da busca, depois o chunk e a fonte.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Guarde o rastro</b><p>Sem saber quais chunks entraram em cada resposta, não há como depurar em produção.</p></div></div>
+            </div>
+          </div>
+
+          <div class="topico-exercicio" data-exercise-id="ex-ai-t4-rag-depurar" data-exp="30">
+            <div class="te-badge">Teste de fixação</div>
+            <p class="te-pergunta"><b>Questão:</b> O RAG cita uma regra que mudou há seis meses. No rastro, o chunk com a regra nova aparece em 15º lugar entre os candidatos e o top-k é 5. Qual é o primeiro passo?</p>
+            <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O modelo respondeu com base no que recebeu; um modelo maior lê o mesmo trecho vencido e repete a regra antiga.">Trocar por um modelo maior, que tem mais conhecimento e percebe sozinho que a regra mudou.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O defeito está antes da geração: a fonte vencida compete com a nova. Retirar ou marcar o documento antigo e reordenar os candidatos põe o trecho certo no prompt.">Tirar o documento vencido do índice (ou filtrar por vigência) e avaliar um reranker nos candidatos.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Mais contexto aumenta custo e ruído e mantém o trecho vencido no prompt; o modelo pode continuar preferindo a regra antiga.">Subir o top-k para 20, para que o trecho novo entre no prompt junto com todos os outros candidatos.</button>
+            </div>
+            <div class="te-feedback"></div>
+          </div>
+
+          <div class="topico-flashcard">
+            <div class="tf-card">
+              <div class="tf-face tf-front">
+                <div class="tf-tag">Flashcard · toque para virar</div>
+                <p class="tf-pergunta">Como depurar um RAG que responde errado?</p>
+                <span class="tf-hint">Dica: do fim para o começo →</span>
+              </div>
+              <div class="tf-face tf-back">
+                <div class="tf-tag ok">Resposta</div>
+                <p class="tf-resposta">Leia o rastro de trás para frente. O trecho certo estava no prompt? Se sim, o problema é a geração. Se não, ele estava entre os candidatos? Então é o reranking ou o top-k. Se nem lá, investigue busca, embedding, chunk e a fonte. Só troque o modelo depois disso.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="done" type="button" data-k="t4-rag-depurar">marcar dominado</button>
+      </article>
     </section>
 
     <!-- ===================== NÍVEL 5 ===================== -->

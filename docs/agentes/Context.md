@@ -26,6 +26,16 @@ Pedido do Thallys: analisar o site inteiro, porque ele sente que falta algo e qu
 - `assets/js/leitura.js` e `assets/css/leitura.css`: um tópico por vez, escolhido pela âncora. O HTML continua inteiro; "página inteira" volta ao modo antigo.
 - 84 códigos internos no texto, como "(g2)", viraram links com o nome do tópico.
 
+## Tela inicial no visual "Painel" (2026-12-24)
+
+Escolhido pelo Thallys entre três propostas (Painel, Mapa de metrô, Caderno). Uma versão só com texto e links foi recusada: simples não é vazio.
+
+- `assets/css/inicio.css` (novo) tem todo o CSS da página, com a busca e o backup. `index.inline.js` guarda cor e ícone de cada documento em `VISUAL`.
+- Cartão principal: o tópico em que a leitura parou, se for de um documento do dia e ainda não estiver dominado; senão, o próximo tópico do documento da vez. Mostra o progresso real de cada trilha.
+- O Pomodoro só flutua na tela inicial quando está em uso; o botão fica em "Ferramentas".
+- Só a tela inicial mudou. Levar o visual às páginas de leitura depende do OK do Thallys.
+- No `baseline.json`, só a entrada de `index.html` foi regravada.
+
 ## Cinco tópicos novos (2026-12-11)
 
 Commitados no `main` (`0374eb9`, `b940847`, `b89a496`). Vindos de uma triagem de posts e do curso interativo designed-to-scale.vercel.app (40 lições; a maior parte já estava coberta). Backup em `Arquivados/2026-12-11-antes-topicos-insta/`.

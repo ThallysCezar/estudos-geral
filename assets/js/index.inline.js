@@ -1,4 +1,4 @@
-/* Tela inicial: os tres passos de hoje e a semana.
+/* Tela inicial: o que ler, revisar e construir hoje, o progresso das trilhas e a semana.
  * Depende de indice.js (topicos e marcos) e dados.js (progresso salvo). */
 
 var SEM=[
@@ -44,18 +44,56 @@ var SEM=[
   function q(id){return document.getElementById(id)}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
-  var dow=(new Date().getDay()+6)%7,hoje=SEM[dow];
-  document.body.style.setProperty("--accent",hoje.cor);
-  q("dt").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
-  q("clk").textContent=hoje.livre||(hoje.ini+" às "+hoje.fim);
-  q("h1").innerHTML="Hoje é <em>"+esc(hoje.tema)+"</em>.";
+  var dow=(new Date().getDay()+6)%7,hoje=SEM[dow],DOCS=ESTUDOS_INDICE.docs;
+  function docDe(url){return DOCS.filter(function(d){return d.url===url})[0]}
+
+  /* Cor e icone (tracos em 24x24) de cada documento. */
+  var VISUAL={
+    "trilhas/java.html":["#ff9a6b",'<path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2.5 2.5 0 0 1 0 5h-2M9 3v3M12.5 3v3"/>'],
+    "trilhas/spring.html":["#6fdc8c",'<path d="M5 19C4 9 10 5 20 4c0 10-4 16-12 14M5 21c1-5 4-8 9-10"/>'],
+    "trilhas/arquitetura.html":["#ffd166",'<path d="M4 20V9l8-5 8 5v11zM9 20v-6h6v6"/>'],
+    "trilhas/docker-kubernetes.html":["#5bb8ff",'<path d="M3 13h18c-1 5-4 7-9 7s-8-2-9-7zM6 9h3v4H6zM10.5 9h3v4h-3zM10.5 5h3v4h-3zM15 9h3v4h-3z"/>'],
+    "trilhas/nuvem.html":["#6fe3e1",'<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z"/>'],
+    "trilhas/mensageria.html":["#b79bff",'<path d="M3 6h18v12H3zM3 7l9 6 9-6"/>'],
+    "trilhas/system-design.html":["#ff8fb8",'<path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"/>'],
+    "trilhas/ia.html":["#aab4ff",'<path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>'],
+    "cadernos/git.html":["#ff8a7a",'<path d="M7 6v12M7 14c8 0 10-2 10-6"/><circle cx="7" cy="4" r="2"/><circle cx="7" cy="20" r="2"/><circle cx="17" cy="6" r="2"/>'],
+    "cadernos/linux.html":["#ffd166",'<path d="M3 5h18v14H3zM7 9l3 3-3 3M12 15h5"/>'],
+    "cadernos/ingles.html":["#6fe3e1",'<path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/>'],
+    "cadernos/oratoria.html":["#ff8fb8",'<path d="M9 4h6v9H9zM6 11a6 6 0 0 0 12 0M12 17v4M8 21h8"/>'],
+    "cadernos/conceitos-backend.html":["#ffd166",'<path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1.5-1 2.5M12 18v.1"/><circle cx="12" cy="12" r="9"/>'],
+    "lab/projetos.html":["#c9c9d4",'<path d="M14 6a4 4 0 0 0 5 5l-9 9-4-4 9-9z"/>']
+  };
+  function visual(url){return VISUAL[url]||["#b79bff",'<path d="M5 4h14v16H5zM9 8h6M9 12h6"/>']}
+  function icone(url){
+    var v=visual(url);
+    return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="'+v[0]+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+v[1]+'</svg>';
+  }
+  /* Tres cartas com o icone do assunto entrando numa caixa. */
+  function arte(url){
+    var ic=visual(url)[1],E="#17102b";
+    function carta(x,y,r,cor){
+      return '<g transform="translate('+x+' '+y+') rotate('+r+')"><rect width="104" height="76" rx="9" fill="'+cor+'" stroke="'+E+'" stroke-width="5"/>'
+        +'<g transform="translate(27 13) scale(2.08)" fill="none" stroke="'+E+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ic+'</g></g>';
+    }
+    return '<svg class="arte" viewBox="40 0 316 300" aria-hidden="true">'+carta(92,18,-14,"#fff")+carta(214,52,10,"#ffe08f")+carta(120,104,-4,"#fff")
+      +'<path d="M52 180h292l-22 114H74z" fill="'+E+'" stroke="'+E+'" stroke-width="6" stroke-linejoin="round"/>'
+      +'<path d="M52 180h88l14 30h88l14-30h88" fill="#3b2c69" stroke="'+E+'" stroke-width="6" stroke-linejoin="round"/></svg>';
+  }
+
+  /* ---------- progresso de um documento ---------- */
+  function andamento(d){
+    var f=Estudos.lerJson(d.chave),n=0,prox=-1;
+    d.topicos.forEach(function(t,i){if(f[t[0]])n++;else if(prox<0)prox=i});
+    return {feitos:n,total:d.topicos.length,proximo:prox,marcado:f};
+  }
 
   /* ---------- historico: qual opcao do dia foi aberta por ultimo ---------- */
   var RK="site.index.alternancia.v1";
-  function historico(slot){return Estudos.lerJson(RK)[slot]||[]}
+  function historico(slot){var h=Estudos.lerJson(RK)[slot];return Array.isArray(h)?h:[]}
   function registrar(slot,f){
     try{
-      var r=Estudos.lerJson(RK),a=r[slot]||[];
+      var r=Estudos.lerJson(RK),a=historico(slot);
       a.unshift({f:f,t:Date.now()});r[slot]=a.slice(0,12);
       localStorage.setItem(RK,JSON.stringify(r));
     }catch(e){}
@@ -66,59 +104,103 @@ var SEM=[
     function idade(o){for(var i=0;i<h.length;i++)if(h[i].f===o.f)return i;return h.length+1}
     return dia.opcoes.slice().sort(function(a,b){return idade(b)-idade(a)})[0];
   }
-  function links(dia,vez){
-    return dia.opcoes.map(function(o){
-      return '<a class="op'+(o===vez?" vez":"")+'" href="'+o.f+'" data-slot="'+dia.slot+'"><b>'+esc(o.nome)+'</b><span>'+esc(o.nota)+'</span></a>';
-    }).join("");
+  function link(o,slot,texto,classe,ancora){
+    return '<a'+(classe?' class="'+classe+'"':"")+' href="'+esc(o.f+(ancora?"#"+ancora:""))+'" data-slot="'+slot+'" data-doc="'+o.f+'">'+texto+'</a>';
   }
 
-  /* ---------- passo 1: revisar ---------- */
+  /* ---------- ler: o topico em que parou, se for assunto de hoje; senao, o proximo da vez ---------- */
+  function parada(){
+    var u=Estudos.lerJson("site.ultimo-topico.v1").url,p=typeof u==="string"?u.split("#"):[],d=docDe(p[0]);
+    if(!d)return null;
+    for(var i=0;i<d.topicos.length;i++)if(d.topicos[i][0]===p[1])return {doc:d,i:i};
+    return null;
+  }
+  function passoLer(){
+    var p=parada(),o=null,d,a,i,parou=false;
+    if(p&&!andamento(p.doc).marcado[p.doc.topicos[p.i][0]]){
+      o=hoje.opcoes.filter(function(x){return x.f===p.doc.url})[0]||null;
+      parou=!!o;
+    }
+    if(!o)o=daVez(hoje);
+    d=docDe(o.f);
+    var titulo=o.nome,onde=o.nota,ancora="",acao="Abrir";
+    if(d){
+      a=andamento(d);i=parou?p.i:a.proximo;
+      if(i<0){onde="Você dominou os "+a.total+" tópicos. Abra para revisar."}
+      else{
+        titulo=d.topicos[i][1];ancora=d.topicos[i][0];
+        onde=(parou?"Você parou aqui. ":"")+o.nome+", tópico "+(i+1)+" de "+a.total+", 40\u00a0min.";
+        acao=parou?"Continuar lendo":"Ler este tópico";
+      }
+    }
+    var outras=hoje.opcoes.filter(function(x){return x!==o});
+    q("passoLer").parentNode.style.setProperty("--c",visual(o.f)[0]);
+    q("dt").textContent="Hoje é "+hoje.tema;
+    q("h1").textContent=titulo;
+    q("h1").className=titulo.length>58?"longo":titulo.length>30?"medio":"";
+    q("passoLer").innerHTML='<p class="onde">'+esc(onde)+'</p>'+arte(o.f)
+      +'<div class="acoes">'+link(o,hoje.slot,acao,"ir",ancora)
+      +outras.map(function(x){return link(x,hoje.slot,"Ou "+esc(x.nome),"outra")}).join("")+'</div>';
+  }
+
+  /* ---------- revisar ---------- */
   function passoRevisar(){
     var fila=Estudos.revisoes(),n=fila.length;
-    if(!n){
-      return '<p>Nenhuma revisão para hoje. Cada exercício que você responde volta aqui depois de 1, 3, 7, 21 e 60 dias, para não esquecer.</p>';
-    }
-    var lista=fila.slice(0,5).map(function(r){
-      return '<li><a href="'+esc(r.url)+'">'+esc(r.t)+'</a></li>';
-    }).join("");
-    return '<p>'+(n===1?"Um exercício voltou":n+" exercícios voltaram")+' para você responder de memória'+(n>5?". Faça cinco e pare.":".")+'</p><ul>'+lista+'</ul>';
+    if(!n)return '<p class="nota">Nada para hoje. Cada exercício que você responde volta aqui em 1, 3, 7, 21 e 60 dias.</p>';
+    return '<p class="nota">'+(n===1?"1 exercício":n+" exercícios")+', 10 min'+(n>3?". Comece por estes:":"")+'</p><ul>'
+      +fila.slice(0,3).map(function(r){return '<li><a href="'+esc(r.url)+'">'+esc(r.t)+'</a></li>'}).join("")+'</ul>';
   }
 
-  /* ---------- passo 2: ler ---------- */
-  function passoLer(){
-    var u=Estudos.lerJson("site.ultimo-topico.v1"),h="";
-    if(u.url&&/^(trilhas|cadernos)\//.test(u.url)){
-      h='<p>Você parou em <a href="'+esc(u.url)+'">'+esc(u.t)+'</a>.</p>';
-    }else h='<p>Um tópico por noite basta. Termine pelo exercício do fim da página.</p>';
-    return h+'<div class="ops">'+links(hoje,hoje.opcoes.length>1?daVez(hoje):null)+'</div>';
-  }
-
-  /* ---------- passo 3: construir ---------- */
+  /* ---------- construir ---------- */
   function passoConstruir(){
     var feitos=Estudos.lerJson("plano-pratica-v1"),ms=ESTUDOS_INDICE.marcos,m=null;
     for(var i=0;i<ms.length&&!m;i++)if(!feitos[ms[i].id])m=ms[i];
-    if(!m)return '<p>Os '+ms.length+' marcos do plano estão prontos. O próximo passo é o <a href="trilhas/ia.html#t7-ancora">seu projeto próprio</a>.</p>';
-    return '<p>Marco '+(+m.id.slice(1))+' de '+ms.length+' do OrderFlow: <a href="lab/plano-de-pratica.html#'+m.id+'">'+esc(m.titulo)+'</a>.</p>'
-      +(m.leia.length?'<p class="leia"><span>Este marco usa:</span> '+m.leia.map(function(l){return '<a href="'+esc(l[1])+'">'+esc(l[0])+'</a>'}).join(", ")+'.</p>':"");
+    var barra='<div class="marcos" aria-hidden="true">'+ms.map(function(x){return '<i class="'+(feitos[x.id]?"ok":x===m?"agora":"")+'"></i>'}).join("")+'</div>';
+    if(!m)return '<p class="nota">Os '+ms.length+' marcos estão prontos.</p><a class="marco" href="trilhas/ia.html#t7-ancora">Começar o seu projeto próprio</a>'+barra;
+    return '<p class="nota">Marco '+(+m.id.slice(1))+' de '+ms.length+', no resto do tempo</p>'
+      +'<a class="marco" href="lab/plano-de-pratica.html#'+m.id+'">'+esc(m.titulo)+'</a>'+barra
+      +(m.leia.length?'<details><summary>O que ler antes</summary>'+m.leia.map(function(l){return '<a href="'+esc(l[1])+'">'+esc(l[0])+'</a>'}).join(", ")+'</details>':"");
+  }
+
+  /* ---------- trilhas ---------- */
+  function anel(d,a){
+    var r=27,c=2*Math.PI*r,cor=visual(d.url)[0];
+    return '<svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><g fill="none" stroke-width="6" transform="rotate(-90 31 31)"><circle cx="31" cy="31" r="'+r+'" stroke="#363642"/>'
+      +(a.feitos?'<circle cx="31" cy="31" r="'+r+'" stroke="'+cor+'" stroke-linecap="round" stroke-dasharray="'+(c*a.feitos/a.total).toFixed(1)+' '+c.toFixed(1)+'"/>':"")+'</g></svg>';
+  }
+  function trilhas(){
+    return DOCS.filter(function(d){return d.url.indexOf("trilhas/")===0}).map(function(d){
+      var a=andamento(d);
+      return '<a class="trilha" href="'+d.url+'"><span class="anel">'+anel(d,a)+icone(d.url)+'</span><span><strong>'+esc(d.nome)+'</strong><span class="nota">'+a.feitos+' de '+a.total+'</span></span></a>';
+    }).join("");
   }
 
   function pintarHoje(){
+    passoLer();
     q("passoRevisar").innerHTML=passoRevisar();
-    q("passoLer").innerHTML=passoLer();
     q("passoConstruir").innerHTML=passoConstruir();
+    q("trilhas").innerHTML=trilhas();
     var p=Estudos.progresso();
-    q("progressMount").innerHTML='<b>'+p.topicos+'</b> de '+p.totalTopicos+' tópicos dominados<i></i><b>'+p.marcos+'</b> de '+p.totalMarcos+' marcos construídos<i></i><b>'+p.acertos+'</b> '+(p.acertos===1?"exercício acertado":"exercícios acertados");
+    q("progressMount").textContent=p.topicos+" de "+p.totalTopicos+" tópicos dominados, contando os cadernos"+(p.acertos?". "+(p.acertos===1?"1 exercício acertado":p.acertos+" exercícios acertados"):"");
   }
 
   /* ---------- a semana ---------- */
+  q("clk").textContent="Hoje: "+(hoje.livre||(hoje.ini+" às "+hoje.fim));
   q("wk").innerHTML=SEM.map(function(x,i){
-    return '<div class="day'+(i===dow?" now":"")+'" style="--c:'+x.cor+'"><span class="sig">'+x.sig+'</span>'
-      +'<div class="ops">'+links(x,null)+'</div><span class="hora">'+esc(x.livre||(x.ini+" às "+x.fim))+'</span></div>';
+    return '<div class="day'+(i===dow?" now":"")+'"'+(i===dow?' aria-current="date"':"")+' title="'+esc(x.livre||(x.ini+" às "+x.fim))+'"><b>'+x.sig.charAt(0).toUpperCase()+x.sig.slice(1)+'</b>'
+      +'<span class="icones">'+x.opcoes.map(function(o){return icone(o.f)}).join("")+'</span><div>'
+      +x.opcoes.map(function(o){return link(o,x.slot,esc(o.nome))}).join("")+'</div></div>';
   }).join("");
 
   document.addEventListener("click",function(e){
     var a=e.target.closest("a[data-slot]");
-    if(a)registrar(a.dataset.slot,a.getAttribute("href"));
+    if(a)registrar(a.dataset.slot,a.dataset.doc);
+  });
+  q("btnPomodoro").addEventListener("click",function(){
+    var t=q("pomodoroToggle");
+    if(!t)return;
+    if(t.getAttribute("aria-expanded")!=="true")t.click();
+    t.focus();
   });
 
   pintarHoje();

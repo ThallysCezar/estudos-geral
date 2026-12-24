@@ -80,6 +80,21 @@ test('2. Tema Dracula estrito e meta viewport responsivo em todos os documentos'
   }
 });
 
+test('2b. Todo tópico da semana e todo marco têm título simples para o cartão da tela inicial', () => {
+  const window = {};
+  for (const arquivo of ['assets/js/indice.js', 'assets/js/titulos-simples.js']) {
+    new Function('window', fs.readFileSync(path.join(RAIZ, arquivo), 'utf8'))(window);
+  }
+  const { docs, marcos } = window.ESTUDOS_INDICE;
+  const esperados = { 'lab/plano-de-pratica.html': marcos.map((m) => m.id) };
+  const inicio = fs.readFileSync(path.join(RAIZ, 'assets/js/index.inline.js'), 'utf8');
+  for (const d of docs) if (inicio.includes(`{f:"${d.url}"`)) esperados[d.url] = d.topicos.map((t) => t[0]);
+  assert.deepEqual(Object.keys(window.ESTUDOS_TITULOS).sort(), Object.keys(esperados).sort());
+  for (const [url, ids] of Object.entries(esperados)) {
+    assert.deepEqual(Object.keys(window.ESTUDOS_TITULOS[url]).sort(), [...ids].sort(), `Títulos simples desatualizados: ${url}`);
+  }
+});
+
 test('3. Ausência da armadilha de realce de sintaxe em cascata (corrupção de tags ou vazamento como texto)', () => {
   for (const doc of DOCUMENTOS_ESPERADOS) {
     const abs = path.join(RAIZ, doc);

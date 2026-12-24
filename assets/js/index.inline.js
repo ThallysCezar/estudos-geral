@@ -80,14 +80,20 @@ var SEM=[
     var v=visual(url);
     return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="'+v[0]+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+v[1]+'</svg>';
   }
-  /* O mesmo anel dos cartoes de trilha, em tamanho grande. */
-  function arte(url,a){
-    var v=visual(url),r=88,c=2*Math.PI*r;
-    return '<svg class="arte" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke-width="15" transform="rotate(-90 100 100)"><circle cx="100" cy="100" r="'+r+'" stroke="'+v[0]+'" stroke-opacity=".2"/>'
-      +(a&&a.feitos?'<circle cx="100" cy="100" r="'+r+'" stroke="'+v[0]+'" stroke-linecap="round" stroke-dasharray="'+(c*a.feitos/a.total).toFixed(1)+' '+c.toFixed(1)+'"/>':"")+'</g>'
-      +'<g transform="translate('+(a?'67 43':'64 64')+') scale('+(a?2.75:3)+')" fill="none" stroke="'+v[0]+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+v[1]+'</g>'
-      +(a?'<text x="100" y="140" text-anchor="middle">'+a.feitos+' de '+a.total+'</text>':"")+'</svg>';
+  /* Tres cartas com o icone do assunto entrando numa caixa. As cores vem do CSS. */
+  function arte(url){
+    var ic=visual(url)[1];
+    function carta(x,y,r,n){
+      return '<g class="carta c'+n+'" transform="translate('+x+' '+y+') rotate('+r+')"><rect width="104" height="76" rx="11"/>'
+        +'<g transform="translate(27 13) scale(2.08)" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ic+'</g></g>';
+    }
+    return '<div class="arte"><svg viewBox="40 0 316 300" aria-hidden="true">'+carta(92,18,-14,1)+carta(214,52,10,2)+carta(120,104,-4,3)
+      +'<path class="caixa" d="M60 180h276a8 8 0 0 1 8 9l-20 111H72L52 189a8 8 0 0 1 8-9z"/>'
+      +'<path class="aba" d="M140 180h116l-12 26a8 8 0 0 1-7 4h-78a8 8 0 0 1-7-4z"/></svg></div>';
   }
+
+  /* Titulo em portugues simples do topico; sem ele, vale o titulo da trilha. */
+  function simples(url,id,titulo){var t=(window.ESTUDOS_TITULOS||{})[url];return t&&t[id]||titulo}
 
   /* ---------- progresso de um documento ---------- */
   function andamento(d){
@@ -131,22 +137,23 @@ var SEM=[
     }
     if(!o)o=daVez(hoje);
     d=docDe(o.f);
-    var titulo=o.nome,onde=o.nota,ancora="",acao="Abrir";
+    var titulo=o.nome,onde=o.nota,tecnico="",ancora="",acao="Abrir";
     if(d){
       a=andamento(d);i=parou?p.i:a.proximo;
       if(i<0){onde="Você dominou os "+a.total+" tópicos. Abra para revisar."}
       else{
-        titulo=d.topicos[i][1];ancora=d.topicos[i][0];
-        onde=(parou?"Você parou aqui. ":"")+o.nome+", tópico "+(i+1)+" de "+a.total+", 40\u00a0min.";
+        ancora=d.topicos[i][0];titulo=simples(d.url,ancora,d.topicos[i][1]);
+        if(titulo!==d.topicos[i][1])tecnico=d.topicos[i][1];
+        onde="Tópico "+(i+1)+" de "+a.total+", 40\u00a0min.";
         acao=parou?"Continuar lendo":"Ler este tópico";
       }
     }
     var outras=hoje.opcoes.filter(function(x){return x!==o});
     q("passoLer").parentNode.style.setProperty("--c",visual(o.f)[0]);
-    q("dt").textContent="Hoje é "+hoje.tema;
+    q("dt").textContent=(parou?"Continue sua leitura: ":"Próxima leitura: ")+o.nome;
     q("h1").textContent=titulo;
     q("h1").className=titulo.length>58?"longo":titulo.length>30?"medio":"";
-    q("passoLer").innerHTML='<p class="onde">'+esc(onde)+'</p>'+arte(o.f,a)
+    q("passoLer").innerHTML='<p class="onde">'+esc(onde)+'</p>'+(tecnico?'<p class="tecnico">Nome na trilha: '+esc(tecnico)+'</p>':"")+arte(o.f)
       +'<div class="acoes">'+link(o,hoje.slot,acao,"ir",ancora)
       +outras.map(function(x){return link(x,hoje.slot,"Ou "+esc(x.nome),"outra")}).join("")+'</div>';
   }
@@ -156,7 +163,10 @@ var SEM=[
     var fila=Estudos.revisoes(),n=fila.length;
     if(!n)return '<p class="nota">Nada para hoje. Cada exercício que você responde volta aqui em 1, 3, 7, 21 e 60 dias.</p>';
     return '<p class="nota">'+(n===1?"1 exercício":n+" exercícios")+', 10 min'+(n>3?". Comece por estes:":"")+'</p><ul>'
-      +fila.slice(0,3).map(function(r){return '<li><a href="'+esc(r.url)+'">'+esc(r.t)+'</a></li>'}).join("")+'</ul>';
+      +fila.slice(0,3).map(function(r){
+        var u=String(r.url).split("#");
+        return '<li><a href="'+esc(r.url)+'">'+esc(simples(u[0].split("?")[0],u[1],r.t))+'</a></li>';
+      }).join("")+'</ul>';
   }
 
   /* ---------- construir ---------- */
@@ -166,7 +176,7 @@ var SEM=[
     var barra='<div class="marcos" aria-hidden="true">'+ms.map(function(x){return '<i class="'+(feitos[x.id]?"ok":x===m?"agora":"")+'"></i>'}).join("")+'</div>';
     if(!m)return '<p class="nota">Os '+ms.length+' marcos estão prontos.</p><a class="marco" href="trilhas/ia.html#t7-ancora">Começar o seu projeto próprio</a>'+barra;
     return '<p class="nota">Marco '+(+m.id.slice(1))+' de '+ms.length+', no resto do tempo</p>'
-      +'<a class="marco" href="lab/plano-de-pratica.html#'+m.id+'">'+esc(m.titulo)+'</a>'+barra
+      +'<a class="marco" href="lab/plano-de-pratica.html#'+m.id+'">'+esc(simples("lab/plano-de-pratica.html",m.id,m.titulo))+'</a>'+barra
       +(m.leia.length?'<details><summary>O que ler antes</summary>'+m.leia.map(function(l){return '<a href="'+esc(l[1])+'">'+esc(l[0])+'</a>'}).join(", ")+'</details>':"");
   }
 

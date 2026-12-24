@@ -26,6 +26,19 @@ Pedido do Thallys: analisar o site inteiro, porque ele sente que falta algo e qu
 - `assets/js/leitura.js` e `assets/css/leitura.css`: um tópico por vez, escolhido pela âncora. O HTML continua inteiro; "página inteira" volta ao modo antigo.
 - 84 códigos internos no texto, como "(g2)", viraram links com o nome do tópico.
 
+## Tela inicial no visual "Painel" (2026-12-24)
+
+Escolhido pelo Thallys entre três propostas (Painel, Mapa de metrô, Caderno). Uma versão só com texto e links foi recusada: simples não é vazio.
+
+- `assets/css/inicio.css` (novo) tem todo o CSS da página, com a busca e o backup. `index.inline.js` guarda cor e ícone de cada documento em `VISUAL`.
+- Cartão principal: "Mão na massa", a próxima etapa do OrderFlow. O Thallys recusou a versão que servia para continuar a leitura. As 42 etapas ficam em `assets/js/orderflow-passos.js`, dividem os 12 marcos do plano e partem de um repositório vazio. O progresso fica em `site.orderflow.passos.v1`; a última etapa de um marco marca o marco em `plano-pratica-v1`, e marco já marcado conta com todas as etapas.
+- A alternância de documentos (`site.index.alternancia.v1`) deixou de ser usada na tela inicial.
+- Cores do cartão principal ("Noite", escolhida em 2026-12-24): fundo escuro com um toque da cor do assunto; a caixa, um cartão da ilustração e o botão levam a cor. Fundo claro todo colorido e anel no lugar da ilustração foram recusados.
+- O título grande é em português simples e os links de ajuda e de revisão usam `assets/js/titulos-simples.js`. Tópico novo em documento da semana precisa de uma linha lá (contrato 2b). Os títulos dentro das trilhas não mudam.
+- O Pomodoro só flutua na tela inicial quando está em uso; o botão fica em "Ferramentas".
+- Só a tela inicial mudou. Levar o visual às páginas de leitura depende do OK do Thallys.
+- No `baseline.json`, só a entrada de `index.html` foi regravada.
+
 ## Cinco tópicos novos (2026-12-11)
 
 Commitados no `main` (`0374eb9`, `b940847`, `b89a496`). Vindos de uma triagem de posts e do curso interativo designed-to-scale.vercel.app (40 lições; a maior parte já estava coberta). Backup em `Arquivados/2026-12-11-antes-topicos-insta/`.

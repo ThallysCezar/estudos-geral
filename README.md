@@ -55,7 +55,7 @@ Documentos de estudo e bancada prática organizados em trilhas especializadas, c
 
 ## ⚡ Recursos & Inovações da Plataforma
 
-- **Hoje em três passos**: a tela inicial mostra o que revisar, o que ler e qual marco do OrderFlow construir.
+- **Mão na massa**: a tela inicial mostra a próxima etapa do projeto OrderFlow, o que fazer e como saber que ficou pronta, com o que ler se travar e o que revisar no dia.
 - **Revisão espaçada**: cada exercício respondido volta depois de 1, 3, 7, 21 e 60 dias.
 - **Busca (Ctrl+K)** em todos os tópicos do acervo.
 - **Desafio de 3 minutos** na tela inicial, com contador de dias seguidos.

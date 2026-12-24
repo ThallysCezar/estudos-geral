@@ -31,7 +31,7 @@ Não duplique conteúdo entre eles. Este arquivo aponta, não repete.
 
 ## 1. Estado do Git
 
-Em 2026-12-06 tudo está commitado e publicado no `main` (último commit: `dd7738e`). Só há backups não rastreados em `Arquivados/` (por exemplo `2026-10-09-antes-defer/` e `2026-12-05-antes-fase2-lote3/`): não apague nem commite. Commit e push só com pedido explícito do Thallys, um por lote. Não use `checkout`, `stash`, `reset` ou limpeza em lote.
+Em 2026-12-06 tudo está commitado e publicado no `main` (último commit: `8555bcc`). Só há backups não rastreados em `Arquivados/` (por exemplo `2026-10-09-antes-defer/` e `2026-12-05-antes-fase2-lote3/`): não apague nem commite. Commit e push só com pedido explícito do Thallys, um por lote. Não use `checkout`, `stash`, `reset` ou limpeza em lote.
 
 ---
 

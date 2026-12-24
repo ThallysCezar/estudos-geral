@@ -219,7 +219,7 @@ q.addEventListener("input",function(){
     if(hit&&v)vis++;
   });
   parts.forEach(function(sec){
-    var algum=sec.querySelector("article.topic:not(.hide)");
+    var algum=!v||sec.querySelector("article.topic:not(.hide), .node.hit");
     sec.style.display=algum?"":"none";
     var sa=nav.querySelector('a.sec[href="#'+sec.id+'"]');
     if(sa)sa.classList.toggle("hide",!algum);

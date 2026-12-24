@@ -62,23 +62,31 @@ var SEM=[
     "cadernos/ingles.html":["#6fe3e1",'<path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/>'],
     "cadernos/oratoria.html":["#ff8fb8",'<path d="M9 4h6v9H9zM6 11a6 6 0 0 0 12 0M12 17v4M8 21h8"/>'],
     "cadernos/conceitos-backend.html":["#ffd166",'<path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1.5-1 2.5M12 18v.1"/><circle cx="12" cy="12" r="9"/>'],
-    "lab/projetos.html":["#c9c9d4",'<path d="M14 6a4 4 0 0 0 5 5l-9 9-4-4 9-9z"/>']
+    "lab/projetos.html":["#c9c9d4",'<path d="M14 6a4 4 0 0 0 5 5l-9 9-4-4 9-9z"/>'],
+    "lab/certificacoes.html":["#ffd166",'<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5L7 21l5-2.5 5 2.5-1.5-7.5"/>'],
+    "lab/simulados.html":["#6fdc8c",'<path d="M5 4h14v16H5zM8.5 12l2.5 2.5 4.5-5"/>'],
+    "cadernos/python-para-java.html":["#5bb8ff",'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>'],
+    "cadernos/biblioteca.html":["#ff9a6b",'<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>'],
+    "cadernos/micro-frontends.html":["#ff8fb8",'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'],
+    "cadernos/governanca-seguranca.html":["#6fdc8c",'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"/>'],
+    "cadernos/financas-investimentos.html":["#ffd166",'<path d="M4 4v16h16M7 15l4-4 3 3 6-7"/>'],
+    "pomodoro":["#ff8a7a",'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],
+    "ferramentas/prompt-studio.html":["#b79bff",'<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'],
+    "ferramentas/refinador.html":["#6fe3e1",'<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'],
+    "https://thallyscezar.github.io/docs-md/":["#aab4ff",'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>']
   };
   function visual(url){return VISUAL[url]||["#b79bff",'<path d="M5 4h14v16H5zM9 8h6M9 12h6"/>']}
   function icone(url){
     var v=visual(url);
     return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="'+v[0]+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+v[1]+'</svg>';
   }
-  /* Tres cartas com o icone do assunto entrando numa caixa. */
-  function arte(url){
-    var ic=visual(url)[1],E="#17102b";
-    function carta(x,y,r,cor){
-      return '<g transform="translate('+x+' '+y+') rotate('+r+')"><rect width="104" height="76" rx="9" fill="'+cor+'" stroke="'+E+'" stroke-width="5"/>'
-        +'<g transform="translate(27 13) scale(2.08)" fill="none" stroke="'+E+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ic+'</g></g>';
-    }
-    return '<svg class="arte" viewBox="40 0 316 300" aria-hidden="true">'+carta(92,18,-14,"#fff")+carta(214,52,10,"#ffe08f")+carta(120,104,-4,"#fff")
-      +'<path d="M52 180h292l-22 114H74z" fill="'+E+'" stroke="'+E+'" stroke-width="6" stroke-linejoin="round"/>'
-      +'<path d="M52 180h88l14 30h88l14-30h88" fill="#3b2c69" stroke="'+E+'" stroke-width="6" stroke-linejoin="round"/></svg>';
+  /* O mesmo anel dos cartoes de trilha, em tamanho grande. */
+  function arte(url,a){
+    var v=visual(url),r=88,c=2*Math.PI*r;
+    return '<svg class="arte" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke-width="15" transform="rotate(-90 100 100)"><circle cx="100" cy="100" r="'+r+'" stroke="'+v[0]+'" stroke-opacity=".2"/>'
+      +(a&&a.feitos?'<circle cx="100" cy="100" r="'+r+'" stroke="'+v[0]+'" stroke-linecap="round" stroke-dasharray="'+(c*a.feitos/a.total).toFixed(1)+' '+c.toFixed(1)+'"/>':"")+'</g>'
+      +'<g transform="translate('+(a?'67 43':'64 64')+') scale('+(a?2.75:3)+')" fill="none" stroke="'+v[0]+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+v[1]+'</g>'
+      +(a?'<text x="100" y="140" text-anchor="middle">'+a.feitos+' de '+a.total+'</text>':"")+'</svg>';
   }
 
   /* ---------- progresso de um documento ---------- */
@@ -138,7 +146,7 @@ var SEM=[
     q("dt").textContent="Hoje é "+hoje.tema;
     q("h1").textContent=titulo;
     q("h1").className=titulo.length>58?"longo":titulo.length>30?"medio":"";
-    q("passoLer").innerHTML='<p class="onde">'+esc(onde)+'</p>'+arte(o.f)
+    q("passoLer").innerHTML='<p class="onde">'+esc(onde)+'</p>'+arte(o.f,a)
       +'<div class="acoes">'+link(o,hoje.slot,acao,"ir",ancora)
       +outras.map(function(x){return link(x,hoje.slot,"Ou "+esc(x.nome),"outra")}).join("")+'</div>';
   }
@@ -195,6 +203,9 @@ var SEM=[
   document.addEventListener("click",function(e){
     var a=e.target.closest("a[data-slot]");
     if(a)registrar(a.dataset.slot,a.dataset.doc);
+  });
+  document.querySelectorAll(".atalhos a,.atalhos button").forEach(function(el){
+    el.insertAdjacentHTML("afterbegin",icone(el.getAttribute("href")||"pomodoro"));
   });
   q("btnPomodoro").addEventListener("click",function(){
     var t=q("pomodoroToggle");

@@ -32,6 +32,7 @@ Escolhido pelo Thallys entre três propostas (Painel, Mapa de metrô, Caderno). 
 
 - `assets/css/inicio.css` (novo) tem todo o CSS da página, com a busca e o backup. `index.inline.js` guarda cor e ícone de cada documento em `VISUAL`.
 - Cartão principal: o tópico em que a leitura parou, se for de um documento do dia e ainda não estiver dominado; senão, o próximo tópico do documento da vez. Mostra o progresso real de cada trilha.
+- O cartão principal usa o fundo escuro dos outros, com um tom leve da cor do assunto; a cor cheia fica no botão e no anel. O fundo todo colorido foi recusado por destoar.
 - O Pomodoro só flutua na tela inicial quando está em uso; o botão fica em "Ferramentas".
 - Só a tela inicial mudou. Levar o visual às páginas de leitura depende do OK do Thallys.
 - No `baseline.json`, só a entrada de `index.html` foi regravada.

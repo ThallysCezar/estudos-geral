@@ -69,14 +69,13 @@ test('1. Existência e integridade de todos os 18 documentos fundamentais', () =
   }
 });
 
-test('2. Tema Dracula estrito e meta viewport responsivo em todos os documentos', () => {
+test('2. Visual Painel e meta viewport responsivo em todos os documentos', () => {
   for (const doc of DOCUMENTOS_ESPERADOS) {
     const abs = path.join(RAIZ, doc);
     const html = fs.readFileSync(abs, 'utf8');
     assert.match(html, /<meta\s+name=["']viewport["']/i, `${doc} está sem meta viewport responsivo`);
-    // Verifica tema Dracula
-    const temDracula = /#282a36|dracula|color-scheme:\s*dark/i.test(html);
-    assert.ok(temDracula, `${doc} não está configurado com o tema escuro Dracula`);
+    // A tela inicial tem CSS próprio; as outras páginas carregam o painel.css por último
+    assert.match(html, /<link rel="stylesheet" href="(\.\.\/)?assets\/css\/(painel|inicio)\.css">/, `${doc} não carrega o visual Painel`);
   }
 });
 
@@ -87,8 +86,7 @@ test('2b. Títulos simples e etapas do OrderFlow acompanham os tópicos e os mar
   }
   const { docs, marcos } = window.ESTUDOS_INDICE;
   const esperados = {};
-  const inicio = fs.readFileSync(path.join(RAIZ, 'assets/js/index.inline.js'), 'utf8');
-  for (const d of docs) if (inicio.includes(`{f:"${d.url}"`)) esperados[d.url] = d.topicos.map((t) => t[0]);
+  for (const d of docs) if (d.topicos.length) esperados[d.url] = d.topicos.map((t) => t[0]);
   assert.deepEqual(Object.keys(window.ESTUDOS_TITULOS).sort(), Object.keys(esperados).sort());
   for (const [url, ids] of Object.entries(esperados)) {
     assert.deepEqual(Object.keys(window.ESTUDOS_TITULOS[url]).sort(), [...ids].sort(), `Títulos simples desatualizados: ${url}`);

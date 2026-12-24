@@ -146,103 +146,26 @@ function marcar(txt,termo){
   }
   return out+esc(txt.slice(i));
 }
-var reduz=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-
-/* radar dos seis */
-var AX=DOCS.slice(0,6);
-/* a bancada entra no índice e na busca, mas não tem "nós de trilha": fica fora da soma */
-var totalNos=DOCS.reduce(function(a,d){return d.radar===false?a:a+d.nos},0);
-var maxNos=Math.max.apply(null,AX.map(function(d){return d.nos}));
-var CX=170,CY=152,RMAX=98,RMIN=26;
-function pt(i,r){var a=(-90+i*(360/AX.length))*Math.PI/180;return[CX+Math.cos(a)*r,CY+Math.sin(a)*r]}
-function poly(r){return AX.map(function(_,i){return pt(i,r).map(function(v){return v.toFixed(1)}).join(",")}).join(" ")}
-function blob(ps){
-  var d="M"+ps[0][0].toFixed(1)+","+ps[0][1].toFixed(1);
-  for(var i=0;i<ps.length;i++){
-    var p0=ps[(i-1+ps.length)%ps.length],p1=ps[i],p2=ps[(i+1)%ps.length],p3=ps[(i+2)%ps.length];
-    d+="C"+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+","+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)
-      +" "+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+","+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)
-      +" "+p2[0].toFixed(1)+","+p2[1].toFixed(1);
-  }
-  return d+"Z";
-}
-var pontos=AX.map(function(d,i){return pt(i,RMIN+(RMAX-RMIN)*(d.nos/maxNos))});
-var svg="";
-[1,.72,.44].forEach(function(k){svg+='<polygon class="grid" points="'+poly(RMAX*k)+'"></polygon>'});
-AX.forEach(function(_,i){var p=pt(i,RMAX);svg+='<line class="spoke" x1="'+CX+'" y1="'+CY+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'"></line>'});
-svg+='<text class="ghost" id="ghost" x="'+CX+'" y="'+(CY-8)+'">0</text>';
-svg+='<path class="blob" id="blob" d="'+blob(pontos)+'"></path>';
-pontos.forEach(function(p,i){svg+='<circle class="dot" data-i="'+i+'" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4.5"></circle>'});
-AX.forEach(function(d,i){
-  var p=pt(i,RMAX+34),an=p[0]>CX+8?"start":p[0]<CX-8?"end":"middle";
-  var dx=an==="start"?4:an==="end"?-4:0;
-  svg+='<a class="lb" data-i="'+i+'" href="'+d.file+'">'
-    +'<text class="lb-n" text-anchor="'+an+'" x="'+(p[0]+dx).toFixed(1)+'" y="'+p[1].toFixed(1)+'">'+d.curto+'</text>'
-    +'<text class="lb-v" text-anchor="'+an+'" x="'+(p[0]+dx).toFixed(1)+'" y="'+(p[1]+18).toFixed(1)+'">'+d.nos+'</text></a>';
-});
-q("rad").innerHTML=svg;
-q("radMax").textContent=totalNos+" nós no total · o radar mostra os 6 da sequência";
-
-
-var bl=q("blob"),L=bl.getTotalLength();
-if(!reduz){
-  bl.style.strokeDasharray=L;bl.style.strokeDashoffset=L;bl.style.fillOpacity=0;
-  requestAnimationFrame(function(){
-    bl.style.transition="stroke-dashoffset 1.5s var(--ease),fill-opacity 1.1s .5s var(--ease)";
-    bl.style.strokeDashoffset=0;bl.style.fillOpacity=1;
-  });
-  [].slice.call(q("rad").querySelectorAll(".dot")).forEach(function(c,i){
-    setTimeout(function(){c.style.transition="opacity .4s var(--ease)";c.style.opacity=1},450+i*110);
-  });
-  [].slice.call(q("rad").querySelectorAll(".lb")).forEach(function(a,i){
-    setTimeout(function(){a.classList.add("in")},600+i*110);
-  });
-  var g=q("ghost"),t0=null;
-  requestAnimationFrame(function passo(t){
-    if(!t0)t0=t;
-    var k=Math.min(1,(t-t0)/1400),e=1-Math.pow(1-k,3);
-    g.textContent=Math.round(totalNos*e);
-    if(k<1)requestAnimationFrame(passo);
-  });
-}else{
-  q("ghost").textContent=totalNos;
-  [].slice.call(q("rad").querySelectorAll(".dot")).forEach(function(c){c.style.opacity=1});
-  [].slice.call(q("rad").querySelectorAll(".lb")).forEach(function(a){a.classList.add("in")});
-}
-[].slice.call(q("rad").querySelectorAll(".lb")).forEach(function(a,i){
-  var dot=q("rad").querySelector('.dot[data-i="'+i+'"]');
-  a.addEventListener("mouseenter",function(){dot.setAttribute("r","7")});
-  a.addEventListener("mouseleave",function(){dot.setAttribute("r","4.5")});
-});
 
 /* índice */
-q("idx").innerHTML=DOCS.map(function(d){
-  return '<a class="row" data-k="'+sn(d.nome+" "+d.chaves+" "+d.desc)+'" href="'+d.file+'" style="--c:'+d.cor+'">'
-    +'<span class="num">'+d.n+'</span>'
-    +'<span><h3>'+d.nome+'</h3><div class="meta">'+(d.meta||d.nos+' nós de trilha · '+d.top+' tópicos em profundidade')+'</div>'
-    +'<p class="desc" data-txt="'+esc(d.desc).replace(/"/g,"&quot;")+'">'+esc(d.desc)+'</p></span>'
-    +'<span class="tags">'+d.tags.map(function(t){return '<em>'+t+'</em>'}).join("")+'</span>'
-    +'<span class="go">↗</span></a>';
-}).join("");
-
-/* fio, nós e ordem */
-q("nodes").innerHTML=FIO.map(function(f,i){return '<i style="--c:'+f.cor+';--d:'+i+'s"></i>'}).join("");
-q("fio").innerHTML=FIO.map(function(f){
-  return '<a class="st" href="'+f.file+'" style="--c:'+f.cor+'"><u>'+f.u+'</u><b>'+f.b+'</b><span>'+f.s+'</span></a>';
-}).join("");
-q("ord").innerHTML=ORD.map(function(o){
-  return '<a href="'+o.file+'" style="--c:'+o.cor+'"><u>'+o.u+'</u><b>'+o.b+'</b><span>'+o.s+'</span></a>';
-}).join("");
-
-/* entrada ao rolar */
-if(!reduz&&"IntersectionObserver" in window){
-  var alvos=[].slice.call(document.querySelectorAll("h2.sec,.findbar,.idx,.fio,.ord,.obs"));
-  alvos.forEach(function(el){el.classList.add("rise")});
-  var io=new IntersectionObserver(function(es){
-    es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}});
-  },{rootMargin:"0px 0px -12% 0px",threshold:.08});
-  alvos.forEach(function(el){io.observe(el)});
+var GRUPOS=[["trilhas/","Trilhas"],["cadernos/","Cadernos"],["lab/","Prática"],["ferramentas/","Ferramentas"]];
+function linha(d){
+  return '<a class="row" data-k="'+sn(d.nome+" "+d.chaves+" "+d.desc)+'" href="'+d.file+'">'
+    +'<i data-ic="'+d.file+'"></i>'
+    +'<span><h3>'+d.nome.replace(/ complet[oa]$/,"")+'</h3><div class="meta">'+(d.meta||d.top+" tópicos")+'</div>'
+    +'<p class="desc" data-txt="'+esc(d.desc).replace(/"/g,"&quot;")+'">'+esc(d.desc)+'</p></span></a>';
 }
+q("idx").innerHTML=GRUPOS.map(function(g){
+  return '<section class="grupo"><h3 class="g">'+g[1]+'</h3><div class="linhas">'
+    +DOCS.filter(function(d){return d.file.indexOf(g[0])===0}).map(linha).join("")+'</div></section>';
+}).join("");
+
+/* projeto que passa pelas trilhas, e ordem de leitura */
+function passos(l){return l.map(function(f){
+  return '<a href="'+f.file+'"><i data-ic="'+f.file+'"></i><span><b>'+f.b.replace(/ complet[oa]$/,"")+'</b><small>'+(f.u.length>2?f.u:"")+'</small><span>'+f.s+'</span></span></a>';
+}).join("")}
+q("fio").innerHTML=passos(FIO);
+q("ord").innerHTML=passos(ORD);
 
 /* busca */
 var rows=[].slice.call(document.querySelectorAll(".row"));
@@ -254,6 +177,7 @@ q("find").addEventListener("input",function(){
     r.classList.toggle("hit",!!t&&hit);
     if(hit){n++;var p=r.querySelector(".desc");if(p)p.innerHTML=marcar(p.getAttribute("data-txt"),t)}
   });
+  [].slice.call(document.querySelectorAll(".grupo")).forEach(function(g){g.hidden=!g.querySelector(".row:not(.off)")});
   q("findn").textContent=t?(n===1?"1 documento":n+" documentos"):"";
   q("none").classList.toggle("on",!!t&&n===0);
 });

@@ -39,14 +39,23 @@ Pedido do Thallys: analisar o site inteiro, porque ele sente que falta algo e qu
 
 Escolhido pelo Thallys entre três propostas (Painel, Mapa de metrô, Caderno). Uma versão só com texto e links foi recusada: simples não é vazio.
 
-- `assets/css/inicio.css` (novo) tem todo o CSS da página, com a busca e o backup. `index.inline.js` guarda cor e ícone de cada documento em `VISUAL`.
+- `assets/css/inicio.css` (novo) tem todo o CSS da página, com a busca e o backup. Cor e ícone de cada documento ficam em `assets/js/visual.js`.
 - Cartão principal: "Mão na massa", a próxima etapa do OrderFlow. O Thallys recusou a versão que servia para continuar a leitura. As 42 etapas ficam em `assets/js/orderflow-passos.js`, dividem os 12 marcos do plano e partem de um repositório vazio. O progresso fica em `site.orderflow.passos.v1`; a última etapa de um marco marca o marco em `plano-pratica-v1`, e marco já marcado conta com todas as etapas.
 - A alternância de documentos (`site.index.alternancia.v1`) deixou de ser usada na tela inicial.
 - Cores do cartão principal ("Noite", escolhida em 2026-12-24): fundo escuro com um toque da cor do assunto; a caixa, um cartão da ilustração e o botão levam a cor. Fundo claro todo colorido e anel no lugar da ilustração foram recusados.
 - O título grande é em português simples e os links de ajuda e de revisão usam `assets/js/titulos-simples.js`. Tópico novo em documento da semana precisa de uma linha lá (contrato 2b). Os títulos dentro das trilhas não mudam.
 - O Pomodoro só flutua na tela inicial quando está em uso; o botão fica em "Ferramentas".
-- Só a tela inicial mudou. Levar o visual às páginas de leitura depende do OK do Thallys.
-- No `baseline.json`, só a entrada de `index.html` foi regravada.
+
+## Visual "Painel" em todas as páginas (2026-12-24)
+
+Aprovado pelo Thallys depois de ver uma página de cada tipo.
+
+- `assets/css/painel.css` vem por último no `<head>` e cobre o visual antigo. `assets/js/painel.js` monta o topo das páginas de leitura, os anéis, a ilustração e os cartões que abrem e fecham.
+- Trilhas e cadernos: todos abrem um tópico por vez (`leitura.css` e `leitura.js`). O título simples aparece grande e o nome técnico fica pequeno; os `h3` no HTML não mudaram. Tópico novo em qualquer documento precisa de uma linha em `titulos-simples.js` (contrato 2b). O texto do topo de cada página fica em `TEXTO`, no `painel.js`.
+- Prática e ferramentas: o topo (`.hero.pn`) e os textos estão no próprio HTML, com `body.pn-lab` ou `body.pn-ferr`. Os 12 marcos do plano ganharam título simples, com o nome antigo logo abaixo.
+- Acervo: lista em grupos. O radar e a linha animada saíram; as descrições longas ficam em "Mais sobre cada caderno".
+- O Pomodoro só flutua quando está em uso; o botão fica na barra do topo ou na lateral.
+- `baseline.json` foi regravado inteiro.
 
 ## Cinco tópicos novos (2026-12-11)
 

@@ -8,12 +8,12 @@
   (function(){
     "use strict";
     var areas = {
-      java:{label:"Java puro",accent:"#50fa7b",glow:"#50fa7b"},
-      spring:{label:"Java + Spring",accent:"#8be9fd",glow:"#8be9fd"},
-      aws:{label:"Spring + AWS",accent:"#ffb86c",glow:"#ffb86c"},
-      cloud:{label:"Spring + Cloud agnóstica",accent:"#bd93f9",glow:"#bd93f9"},
-      ai:{label:"Spring + IA",accent:"#f1fa8c",glow:"#f1fa8c"},
-      rabbit:{label:"Spring + Mensageria",accent:"#ff79c6",glow:"#ff79c6"}
+      java:{label:"Java puro",accent:"#6fdc8c",glow:"#6fdc8c"},
+      spring:{label:"Java + Spring",accent:"#6fe3e1",glow:"#6fe3e1"},
+      aws:{label:"Spring + AWS",accent:"#ff9a6b",glow:"#ff9a6b"},
+      cloud:{label:"Spring + Cloud agnóstica",accent:"#b79bff",glow:"#b79bff"},
+      ai:{label:"Spring + IA",accent:"#ffd166",glow:"#ffd166"},
+      rabbit:{label:"Spring + Mensageria",accent:"#ff8fb8",glow:"#ff8fb8"}
     };
 
     /* Os documentos do acervo. Cada projeto aponta para os que explicam

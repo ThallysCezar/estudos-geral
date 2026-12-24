@@ -61,13 +61,12 @@ Documentos de estudo e bancada prática organizados em trilhas especializadas, c
 - **Desafio de 3 minutos** na tela inicial, com contador de dias seguidos.
 - **Pomodoro Flutuante**: Timer recolhível nas páginas ativas com ciclos de foco e pausas salvos localmente.
 - **📱 Responsividade Mobile-First com Drawer Navigation**: Menu off-canvas deslizante (`☰ Tópicos`), tabelas adaptativas e rolagem horizontal suave em snippets de código para celulares e tablets.
-- **🏠 Botão Flutuante 'Voltar ao Início'**: Botão elegante com estética Dracula Glassmorphism fixado no canto inferior direito em todas as páginas para navegação direta ao dashboard principal.
 - **🎯 Fixação Ativa & Exercícios**:
   - *Pontos Críticos & Recapitulando*: Síntese com pegadinhas de entrevista e modelos mentais de produção.
   - *Quizzes Interativos*: Perguntas situacionais com feedback explicativo imediato (verde/vermelho).
   - *Flashcards 3D*: Active Recall com giro de cartas para autoverificação.
 - **✨ 100% Autocontido e Offline**: Funciona sem necessidade de servidor local ou backend; progresso e respostas persistidos privadamente no `localStorage`.
-- **🎨 Tema Dracula Unificado**: Cores oficiais Dracula em todos os componentes, diagramas e mapas mentais.
+- **Visual Painel**: tema escuro com cartões, anéis de progresso e uma cor por assunto, igual em todas as páginas.
 
 ---
 

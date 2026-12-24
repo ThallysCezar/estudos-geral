@@ -294,7 +294,7 @@ document.getElementById("reset").addEventListener("click",function(){
 /* ================== SCROLLSPY ================== */
 function onScroll(){
   var y=window.scrollY+140,c=null,i;
-  for(i=0;i<entries.length;i++){ if(!entries[i].sec&&entries[i].el.offsetTop<=y) c=entries[i]; }
+  for(i=0;i<entries.length;i++){ if(!entries[i].sec&&entries[i].el.offsetParent&&entries[i].el.offsetTop<=y) c=entries[i]; }
   entries.forEach(function(e){ if(!e.sec) e.a.classList.toggle("active",e===c); });
   var h=document.body.scrollHeight-window.innerHeight;
   document.getElementById("tp").style.width=(h>0?window.scrollY/h*100:0)+"%";

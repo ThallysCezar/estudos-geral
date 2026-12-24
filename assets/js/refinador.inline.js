@@ -99,11 +99,11 @@ REGRAS CRÍTICAS DE SAÍDA:
 
   // ===== Provedores: lista de modelos gratuitos (tenta em ordem; se um sair, cai no proximo) =====
   var PROVIDERS = [
-    { id: "gemini", name: "Google Gemini", icon: "⚡", storage: "refinador_gemini_api_key",
+    { id: "gemini", name: "Google Gemini", storage: "refinador_gemini_api_key",
       label: "gemini-3.8-flash", models: ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash"] },
-    { id: "groq", name: "Groq Cloud", icon: "🚀", storage: "refinador_groq_api_key",
+    { id: "groq", name: "Groq Cloud", storage: "refinador_groq_api_key",
       label: "openai/gpt-oss-20b", models: ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.6-27b"] },
-    { id: "openrouter", name: "OpenRouter", icon: "🌐", storage: "refinador_openrouter_api_key",
+    { id: "openrouter", name: "OpenRouter", storage: "refinador_openrouter_api_key",
       label: "auto · :free", models: [] } // resolvido dinamicamente
   ];
 
@@ -171,8 +171,8 @@ REGRAS CRÍTICAS DE SAÍDA:
     btn.addEventListener("click", function(){
       var t = $(btn.dataset.mask);
       if(!t) return;
-      if(t.type === "password"){ t.type = "text"; btn.textContent = "🔒"; }
-      else { t.type = "password"; btn.textContent = "👁️"; }
+      if(t.type === "password"){ t.type = "text"; btn.textContent = "Ocultar"; }
+      else { t.type = "password"; btn.textContent = "Ver"; }
     });
   });
 
@@ -406,7 +406,7 @@ REGRAS CRÍTICAS DE SAÍDA:
 
   function card(p){ return $("card-" + p.id); }
   function headHtml(p, model){
-    return '<div class="rc-head"><span class="rc-prov"><span class="rc-ic">' + p.icon + '</span>' + p.name +
+    return '<div class="rc-head"><span class="rc-prov">' + p.name +
            '</span><span class="rc-model">' + escapeHtml(model || p.label) + '</span></div>';
   }
   function setCardIdle(p){
@@ -438,10 +438,10 @@ REGRAS CRÍTICAS DE SAÍDA:
       : (d.changes === 0 ? " · sem alterações" : " · " + d.changes + (d.changes > 1 ? " trechos mudados" : " trecho mudado"));
     var normal = '<div class="rc-body rc-view" data-view="normal-' + p.id + '">' + renderMarkdown(text) + '</div>';
     var diff = d.html ? '<div class="rc-view" data-view="diff-' + p.id + '" hidden>' + d.html + '</div>' : "";
-    var diffBtn = d.html ? '<button type="button" class="rc-copy rc-diffbtn" data-diff="' + p.id + '">🔍 Mudanças</button>' : "";
-    var foot = '<div class="rc-foot"><span class="rc-time">⚡ ' + secs + 's' + badge + '</span>' +
+    var diffBtn = d.html ? '<button type="button" class="rc-copy rc-diffbtn" data-diff="' + p.id + '">Mudanças</button>' : "";
+    var foot = '<div class="rc-foot"><span class="rc-time">' + secs + 's' + badge + '</span>' +
                '<span class="rc-actions">' + diffBtn +
-               '<button type="button" class="rc-copy" data-copy="' + p.id + '">📋 Copiar</button></span></div>';
+               '<button type="button" class="rc-copy" data-copy="' + p.id + '">Copiar</button></span></div>';
     el.innerHTML = headHtml(p, model) + normal + diff + foot;
   }
 
@@ -455,7 +455,7 @@ REGRAS CRÍTICAS DE SAÍDA:
       if(nv && dv){
         var toDiff = dv.hidden;
         dv.hidden = !toDiff; nv.hidden = toDiff;
-        dbtn.textContent = toDiff ? "📄 Ver normal" : "🔍 Mudanças";
+        dbtn.textContent = toDiff ? "Ver normal" : "Mudanças";
       }
       return;
     }
@@ -466,7 +466,7 @@ REGRAS CRÍTICAS DE SAÍDA:
     if(!txt) return;
     navigator.clipboard.writeText(txt).then(function(){
       var old = b.textContent;
-      b.textContent = "✓ Copiado";
+      b.textContent = "Copiado";
       b.classList.add("copied");
       setTimeout(function(){ b.textContent = old; b.classList.remove("copied"); }, 1600);
       showToast("Resposta copiada!", "ok");

@@ -153,7 +153,7 @@
 
     for (var i = 0; i < topics.length; i++) {
       var t = topics[i];
-      if (t.offsetTop <= scrollPos) {
+      if (t.offsetParent && t.offsetTop <= scrollPos) {
         currentTopic = t;
       }
     }

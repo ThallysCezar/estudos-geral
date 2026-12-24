@@ -1,4 +1,4 @@
-/* Leitura de um topico por vez (trilhas/mensageria.html e trilhas/java.html).
+/* Leitura de um topico por vez (trilhas e cadernos).
  *
  * O documento continua inteiro no HTML; este script so escolhe o que mostrar, pelo endereco:
  *   sem ancora ou #p3   lista de topicos (a parte, se houver, fica em foco)
@@ -97,6 +97,7 @@
     document.querySelectorAll(".lt-aqui").forEach(function(e){e.classList.remove("lt-aqui")});
     var parte=t?t.closest("section.part"):null;
     if(t){t.classList.add("lt-aqui");parte.classList.add("lt-aqui")}
+    if(parte)parte.classList.toggle("lt-primeiro",parte.querySelector("article.topic")===t);
     /* na barra lateral, so a parte atual abre */
     var atual=null;
     nav.querySelectorAll("a").forEach(function(a){

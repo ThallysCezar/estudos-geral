@@ -43,11 +43,11 @@
 
   // ===== Provedores (mesmas chaves do refinador; modelos gratuitos com fallback) =====
   var PROVIDERS = [
-    { id: "gemini", name: "Google Gemini", icon: "⚡", storage: "refinador_gemini_api_key",
+    { id: "gemini", name: "Google Gemini", storage: "refinador_gemini_api_key",
       label: "gemini-3.8-flash", models: ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash"] },
-    { id: "groq", name: "Groq Cloud", icon: "🚀", storage: "refinador_groq_api_key",
+    { id: "groq", name: "Groq Cloud", storage: "refinador_groq_api_key",
       label: "openai/gpt-oss-20b", models: ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.6-27b"] },
-    { id: "openrouter", name: "OpenRouter", icon: "🌐", storage: "refinador_openrouter_api_key",
+    { id: "openrouter", name: "OpenRouter", storage: "refinador_openrouter_api_key",
       label: "auto · :free", models: [] }
   ];
   var OR_FALLBACK = ["deepseek/deepseek-r1:free", "nvidia/nemotron-3.5-lightning:free", "qwen/qwen3.6-27b:free"];
@@ -77,8 +77,8 @@
     btn.addEventListener("click", function(){
       var t = $(btn.dataset.mask);
       if(!t) return;
-      if(t.type === "password"){ t.type = "text"; btn.textContent = "🔒"; }
-      else { t.type = "password"; btn.textContent = "👁️"; }
+      if(t.type === "password"){ t.type = "text"; btn.textContent = "Ocultar"; }
+      else { t.type = "password"; btn.textContent = "Ver"; }
     });
   });
 
@@ -87,7 +87,6 @@
   var promptControls = $("promptControls");
   var promptSwitches = $("promptSwitches");
   var contextControls = $("contextControls");
-  var panelInputIcon = $("panelInputIcon");
   var panelInputTitle = $("panelInputTitle");
   var panelOutputTitle = $("panelOutputTitle");
   var btnRunLabel = $("btnRunLabel");
@@ -111,28 +110,25 @@
     currentMode = mode;
     modeTabs.forEach(function(tab){ tab.classList.toggle("active", tab.dataset.mode === mode); });
     if(mode === "prompt"){
-      if(panelInputIcon) panelInputIcon.textContent = "🎯";
-      if(panelInputTitle) panelInputTitle.textContent = "Configuração do Prompt de Alta Performance";
-      if(panelOutputTitle) panelOutputTitle.textContent = "Prompt Otimizado (5 Princípios)";
-      if(btnRunLabel) btnRunLabel.textContent = "🎯 Gerar Prompt de Alta Performance";
+      if(panelInputTitle) panelInputTitle.textContent = "Como a IA deve responder";
+      if(panelOutputTitle) panelOutputTitle.textContent = "Respostas lado a lado";
+      if(btnRunLabel) btnRunLabel.textContent = "Gerar o pedido";
       if(promptControls) promptControls.style.display = "grid";
       if(promptSwitches) promptSwitches.style.display = "flex";
       if(contextControls) contextControls.style.display = "none";
       if(taskInput) taskInput.placeholder = "Descreva a tarefa ou objetivo que o modelo deve cumprir. Exemplo:\n'Criar um endpoint REST em Spring Boot com cache Redis e tratamento de erro 401/403 para listar redes VPC'...";
     } else if(mode === "context"){
-      if(panelInputIcon) panelInputIcon.textContent = "📦";
-      if(panelInputTitle) panelInputTitle.textContent = "Configuração da Janela de Contexto para Agentes";
-      if(panelOutputTitle) panelOutputTitle.textContent = "Janela de Contexto Estruturada";
-      if(btnRunLabel) btnRunLabel.textContent = "📦 Gerar Janela de Contexto para Agente";
+      if(panelInputTitle) panelInputTitle.textContent = "Como o resumo deve ficar";
+      if(panelOutputTitle) panelOutputTitle.textContent = "Respostas lado a lado";
+      if(btnRunLabel) btnRunLabel.textContent = "Gerar o resumo";
       if(promptControls) promptControls.style.display = "none";
       if(promptSwitches) promptSwitches.style.display = "none";
       if(contextControls) contextControls.style.display = "grid";
       if(taskInput) taskInput.placeholder = "Cole aqui suas anotações, conversa com a equipe ou regras técnicas gerais. Exemplo:\n'Falamos com o time e decidimos que o dropdown de redes só pode listar VPCs da conta Oracle autenticada, o token expira em 15min e refresh token no Redis, se der erro retornar 401/403'...";
     } else {
-      if(panelInputIcon) panelInputIcon.textContent = "⚡";
-      if(panelInputTitle) panelInputTitle.textContent = "Configuração Completa: Contexto + Prompt";
-      if(panelOutputTitle) panelOutputTitle.textContent = "Artefato Completo (Contexto & Prompt)";
-      if(btnRunLabel) btnRunLabel.textContent = "⚡ Gerar Contexto & Prompt (Combo)";
+      if(panelInputTitle) panelInputTitle.textContent = "Como o pedido e o resumo devem ficar";
+      if(panelOutputTitle) panelOutputTitle.textContent = "Respostas lado a lado";
+      if(btnRunLabel) btnRunLabel.textContent = "Gerar os dois";
       if(promptControls) promptControls.style.display = "grid";
       if(promptSwitches) promptSwitches.style.display = "flex";
       if(contextControls) contextControls.style.display = "grid";
@@ -317,7 +313,7 @@
   var lastText = {};
   function card(p){ return $("card-" + p.id); }
   function headHtml(p, model){
-    return '<div class="rc-head"><span class="rc-prov"><span class="rc-ic">' + p.icon + '</span>' + p.name +
+    return '<div class="rc-head"><span class="rc-prov">' + p.name +
            '</span><span class="rc-model">' + escapeHtml(model || p.label) + '</span></div>';
   }
   function setCardIdle(p){ var el = card(p); if(!el) return; el.className = "result-card"; el.innerHTML = headHtml(p) + '<div class="rc-state">Aguardando. Preencha a chave e clique em gerar.</div>'; }
@@ -329,8 +325,8 @@
     el.className = "result-card";
     lastText[p.id] = text;
     var body = '<div class="rc-body">' + renderMarkdown(text) + '</div>';
-    var foot = '<div class="rc-foot"><span class="rc-time">⚡ ' + secs + 's · ' + text.length + ' car.</span>' +
-               '<button type="button" class="rc-copy" data-copy="' + p.id + '">📋 Copiar</button></div>';
+    var foot = '<div class="rc-foot"><span class="rc-time">' + secs + 's · ' + text.length + ' car.</span>' +
+               '<button type="button" class="rc-copy" data-copy="' + p.id + '">Copiar</button></div>';
     el.innerHTML = headHtml(p, model) + body + foot;
   }
   document.addEventListener("click", function(e){
@@ -339,7 +335,7 @@
     var id = b.dataset.copy, txt = lastText[id] || "";
     if(!txt) return;
     navigator.clipboard.writeText(txt).then(function(){
-      var old = b.textContent; b.textContent = "✓ Copiado"; b.classList.add("copied");
+      var old = b.textContent; b.textContent = "Copiado"; b.classList.add("copied");
       setTimeout(function(){ b.textContent = old; b.classList.remove("copied"); }, 1600);
       showToast("Resultado copiado!", "ok");
     }).catch(function(){ showToast("Não consegui copiar.", "err"); });

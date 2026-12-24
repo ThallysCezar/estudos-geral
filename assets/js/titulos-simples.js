@@ -1,6 +1,6 @@
-/* Titulo em portugues simples de cada topico, usado nos links da tela inicial.
- * O titulo tecnico continua na trilha.
- * Topico novo em um documento da semana: acrescente a linha dele aqui (o contrato de testes cobra). */
+/* Titulo em portugues simples de cada topico, usado na tela inicial e nas proprias paginas.
+ * O titulo tecnico aparece pequeno, como apoio.
+ * Topico novo em uma trilha ou caderno: acrescente a linha dele aqui (o contrato de testes cobra). */
 window.ESTUDOS_TITULOS = {
   "trilhas/java.html": {
     "a1": "Por que o mesmo programa Java roda em qualquer sistema",
@@ -566,5 +566,95 @@ window.ESTUDOS_TITULOS = {
     "h1": "Como escrever um texto que convence",
     "i1": "Como treinar gravando a si mesmo",
     "i2": "O básico para falar bem e se conectar com as pessoas"
+  },
+  "cadernos/biblioteca.html": {
+    "a1": "Por que não existe solução certa, só escolhas com um preço",
+    "a2": "Como escolher o que o sistema precisa fazer bem",
+    "a3": "O que cada estilo de arquitetura facilita e dificulta",
+    "a4": "Como as equipes moldam o sistema",
+    "a5": "Como medir se a arquitetura continua boa",
+    "b1": "Como descobrir o que precisa andar junto",
+    "b2": "Em que ordem dividir um sistema grande",
+    "b3": "Qual o tamanho certo de cada serviço",
+    "c1": "Onde vale a pena gastar mais esforço",
+    "c2": "Quando a mesma palavra significa coisas diferentes",
+    "c3": "Qual padrão usar conforme a complexidade",
+    "d1": "Como responder a uma entrevista de System Design",
+    "d2": "As soluções que aparecem em quase todo projeto",
+    "e1": "Como saber se um algoritmo aguenta muitos dados",
+    "e2": "As estruturas de dados que você já usa sem notar",
+    "h1": "Como proteger a regra de negócio dos detalhes técnicos",
+    "h2": "Como escrever a regra de negócio sem o framework",
+    "h3": "Quando a Clean Architecture não compensa",
+    "j1": "Por que um modelo bom no teste falha no uso real",
+    "j2": "Por que os dados pesam mais que o modelo",
+    "j3": "Como publicar um modelo e perceber quando ele piora",
+    "i1": "Por que adaptar um modelo pronto em vez de treinar outro",
+    "i2": "Como saber se a resposta da IA está boa",
+    "i3": "Qual técnica de IA usar e quanto ela custa",
+    "k1": "Como começar um agente de IA pelo mais simples",
+    "k2": "Como um agente usa ferramentas para fazer o trabalho",
+    "k3": "Como acompanhar e proteger um agente",
+    "f1": "Como ler um livro técnico em três passadas",
+    "f2": "Em que os autores discordam entre si",
+    "f3": "Como incluir o próximo livro neste caderno",
+    "g1": "Como estudar para não esquecer",
+    "g2": "Onde assistir em português",
+    "g3": "O que pesquisar e o que praticar"
+  },
+  "cadernos/financas-investimentos.html": {
+    "f1": "O que organizar antes de investir",
+    "f2": "Para que é o dinheiro e quando você vai precisar dele",
+    "r1": "Quanto guardar para emergências",
+    "r2": "Em quanto tempo o dinheiro volta para a sua conta",
+    "rf1": "Como a renda fixa paga você",
+    "rf2": "Onde investir com menos risco e quem garante o quê",
+    "rv1": "O que você compra quando compra uma ação",
+    "rv2": "O que são fundos imobiliários e por que a renda varia",
+    "d1": "Como não depender de um investimento só",
+    "d2": "Quanto investir fora do país",
+    "a1": "O que conferir antes de comprar um investimento",
+    "a2": "Quem é quem: a bolsa, a corretora e o aplicativo",
+    "a3": "Quanto você paga em impostos e como reconhecer um golpe",
+    "plano": "O caminho da reserva até a carteira de longo prazo",
+    "pratica": "Exercício: escreva o objetivo do seu dinheiro"
+  },
+  "cadernos/governanca-seguranca.html": {
+    "a1": "Quem decide, quem executa e quem protege",
+    "a2": "Como descrever um risco e dar um dono a ele",
+    "b1": "Por que uma proteção só nunca basta",
+    "c1": "Como saber quem é a pessoa e o que ela pode fazer",
+    "d1": "Como cuidar dos dados pessoais que você guarda",
+    "e1": "Como incluir segurança desde o começo do projeto",
+    "e2": "O que fazer durante e depois de um ataque",
+    "f1": "Como estudar para não esquecer e o que praticar"
+  },
+  "cadernos/micro-frontends.html": {
+    "mfe-01": "Por que dividir uma tela entre vários times",
+    "mfe-05": "Cinco formas de montar uma página em partes",
+    "mfe-02": "Como o navegador junta as partes sem o Webpack",
+    "mfe-03": "Como as partes combinam o que vão compartilhar",
+    "mfe-06": "Como a página continua de pé quando uma parte cai",
+    "mfe-04": "Como as partes conversam sem depender uma da outra",
+    "mfe-07": "Como fazer o login uma vez só para todas as partes",
+    "mfe-08": "Como manter a mesma aparência sem misturar os estilos",
+    "mfe-09": "Quanto a divisão pesa e como deixar mais leve",
+    "mfe-10": "Como publicar uma parte sem quebrar as outras",
+    "mfe-aprender": "Como estudar para não esquecer e o que praticar"
+  },
+  "cadernos/python-para-java.html": {
+    "py-ambiente": "Como preparar um projeto Python",
+    "py-modulos": "Como organizar o código em arquivos",
+    "py-tipagem": "Como usar tipos em Python",
+    "py-colecoes": "Listas e dicionários para quem usa Streams",
+    "py-funcoes": "O que as funções do Python têm de diferente",
+    "py-excecoes": "Como tratar erros e fechar recursos",
+    "py-classes": "Como escrever classes com menos código",
+    "py-pydantic": "Como validar os dados que chegam",
+    "py-fastapi": "Como criar uma API parecida com a do Spring",
+    "py-async": "Como atender muitas chamadas ao mesmo tempo",
+    "py-pytest": "Como testar o código",
+    "py-docker": "Como empacotar e rodar a aplicação",
+    "py-aprender": "Como estudar para não esquecer e o que praticar"
   }
 };

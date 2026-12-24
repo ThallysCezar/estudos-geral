@@ -2,7 +2,7 @@
 
 Para o comportamento do agente, veja `Agent.md`. Para o estado atual, `Context.md`.
 
-Site estático: um HTML autocontido por documento (sem framework e sem build), tema Dracula, progresso em `localStorage`, publicado no GitHub Pages a partir da raiz do branch `main` (`.nojekyll` presente).
+Site estático: um HTML autocontido por documento (sem framework e sem build), tema escuro no visual "Painel", progresso em `localStorage`, publicado no GitHub Pages a partir da raiz do branch `main` (`.nojekyll` presente).
 
 ---
 
@@ -46,7 +46,7 @@ README.md, SECURITY.md, Agent.md, Spec.md, Context.md
 
 ### Regras fixas
 
-- **Só tema escuro.** Nunca tema claro, nunca botão de alternar tema. A tela inicial usa o visual "Painel" (`assets/css/inicio.css`, escolhido pelo Thallys em 2026-12-24); as outras páginas seguem no Dracula até a mudança ser aprovada.
+- **Só tema escuro.** Nunca tema claro, nunca botão de alternar tema. O site inteiro usa o visual "Painel", escolhido pelo Thallys em 2026-12-24: `assets/css/inicio.css` na tela inicial e `assets/css/painel.css` nas outras páginas, sempre como última folha antes de `</head>`. Cor e ícone de cada página ficam em `assets/js/visual.js`.
 - **Chassi de navegação dos documentos de estudo:** use a barra lateral no padrão de `trilhas/system-design.html`: marca/ícone + nome do documento, frase curta que resume a tese, indicador de progresso, controles funcionais, busca e navegação agrupada por marcos/partes e tópicos. Não substituir por sidebar genérica composta apenas de introdução e links simples (como era a primeira versão da nota de Governança e Segurança).
 - A barra lateral deve refletir a estrutura real do documento; busca filtra conteúdo e navegação; links levam a âncoras existentes; estado ativo/progresso são perceptíveis; controles não podem ser decorativos. Em cadernos menores, adapte quantidade e nomes, mas preserve o chassi. Progresso no navegador usa chave de `localStorage` exclusiva por documento. Em telas estreitas, a navegação deve continuar acessível e rolável, sem ocupar permanentemente uma coluna lateral.
 - **Imagens didáticas:** quando uma imagem principal ou mapa mental fizer parte do documento, salve o arquivo em `assets/img/` e apresente-o no início do assunto/documento em `<figure class="topic-img">`, seguindo `trilhas/system-design.html`: `<img>` com `alt` descritivo, `loading="lazy"` e título que indique ampliação; `<figcaption>` com um rótulo curto e uma legenda que explique o papel do visual. Reutilize `assets/css/img-modal.css`, o modal compartilhado e `assets/js/img-modal.js` para zoom/visualização; não invente um visualizador por página. Imagem remota não deve ser a única cópia. O texto ao redor precisa contextualizar, explicar limites e cobrir a informação essencial — não dependa da imagem para ensinar nem trate infográfico como fonte normativa.

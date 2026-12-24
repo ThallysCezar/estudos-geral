@@ -257,7 +257,7 @@ q.addEventListener("input",function(){
     if(hit&&v)vis++;
   });
   parts.forEach(function(sec){
-    var algum=sec.querySelector("article.topic:not(.hide)");
+    var algum=!v||sec.querySelector("article.topic:not(.hide), .node.hit");
     sec.style.display=algum?"":"none";
     var sa=nav.querySelector('a.sec[href="#'+sec.id+'"]');
     if(sa)sa.classList.toggle("hide",!algum);
@@ -272,7 +272,7 @@ function hl(el){
   e=e.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/g,function(m){return keep("s",m);});
   e=e.replace(/(\$[A-Za-z_]\w*|\$\{[^}]*\})/g,function(m){return keep("t",m);});
   e=e.replace(/\b(if|then|else|elif|fi|for|do|done|while|until|case|esac|function|return|export|local|readonly|set|trap|exec|source|echo|printf|cd|kill|sudo|su|chmod|chown|chgrp|umask|ln|ls|cat|less|head|tail|grep|egrep|sed|awk|sort|uniq|cut|tr|wc|find|xargs|tee|ps|top|htop|kill|pkill|nohup|jobs|bg|fg|df|du|free|lsof|ss|netstat|curl|wget|dig|ping|systemctl|journalctl|mount|umount|tar|gzip|docker|kubectl|nsenter)\b/g,'<span class="k">$1</span>');
-  e=e.replace(/\b(\d[\d_]*)\b/g,'<span class="n">$1</span>');
+  e=e.replace(/(?<!§)\b(\d[\d_]*)\b(?!§)/g,'<span class="n">$1</span>');
   e=e.replace(/§(\d+)§/g,function(_,i){return store[+i];});
   el.innerHTML=e;
 }

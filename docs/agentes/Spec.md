@@ -42,7 +42,7 @@ README.md, SECURITY.md, Agent.md, Spec.md, Context.md
 ```
 
 - Uma versão por assunto. Versão antiga vai para `Arquivados/`.
-- Documento novo ou removido: `index.html`, `acervo.html` e `README.md` atualizados na mesma tarefa. O caminho também entra no índice pesquisável `DOCS` e nas paletas `PALETTE_DATA` da Home e do Acervo; o contrato 11 verifica a cobertura do inventário.
+- Documento novo ou removido: `index.html`, `acervo.html` e `README.md` atualizados na mesma tarefa. O caminho também entra no índice pesquisável `DOCS` e na `PALETTE_DATA` de `assets/js/busca.js`, usada pela Home e pelo Acervo, e na lista `DOCS` de `scripts/gera-indice.mjs`; o contrato 11 verifica a cobertura do inventário.
 
 ### Regras fixas
 
@@ -54,7 +54,7 @@ README.md, SECURITY.md, Agent.md, Spec.md, Context.md
 - **Nuvem sem vendor:** conceito primeiro, com mapa de tradução entre provedores.
 - Chaves de `localStorage` **únicas por documento** (trilha, modo teste, fila de revisão, exercícios).
 - O timer Pomodoro é um widget opcional compartilhado nas páginas ativas: começa identificado como “Técnica Pomodoro”, sem mostrar minutos ou iniciar sozinho; a configuração é salva em `ferramentas/pomodoro.html` (`site.pomodoro.config.v1`) e a sessão usa `site.pomodoro.session.v1`. Som local só após gesto explícito.
-- Na semana: dia sem documento (domingo) não é link; dia de dois documentos (terça, sábado) abre a escolha, não um deles no chute.
+- Na semana, cada documento do dia é um link direto; a tela inicial marca de quem é a vez, sem abrir janela de escolha.
 - Chave de API de terceiros (MicroLearning) fica só no `localStorage`, nunca no código nem em backup exportado (ver `SECURITY.md`).
 
 ---
@@ -135,6 +135,7 @@ README.md, SECURITY.md, Agent.md, Spec.md, Context.md
 Verificado por script, de `site-estudos/`. Todos aceitam caminhos (`… trilhas/java.html`) e saem com código 1 quando algo quebra:
 
 ```
+node scripts/gera-indice.mjs        # regrava o índice da busca e da tela inicial (tópico ou marco novo)
 node scripts/check-links.mjs        # arquivos e âncoras, inclusive os url: dos arrays
 node scripts/audit-chassi.mjs       # peças do chassi por tópico, emoji, tags balanceadas
 node scripts/diff-snapshot.mjs      # o que mudou em relação ao golden master

@@ -56,11 +56,14 @@ if (!browser) {
 const files = [
   'cadernos/biblioteca.html',
   'cadernos/conceitos-backend.html',
+  'cadernos/financas-investimentos.html',
   'cadernos/git.html',
   'cadernos/governanca-seguranca.html',
   'cadernos/ingles.html',
   'cadernos/linux.html',
+  'cadernos/micro-frontends.html',
   'cadernos/oratoria.html',
+  'cadernos/python-para-java.html',
   'trilhas/arquitetura.html',
   'trilhas/docker-kubernetes.html',
   'trilhas/ia.html',
@@ -93,6 +96,14 @@ for (const rel of files) {
 
     const limpo = dumpedDom.replace(/<script[\s\S]*?<\/script>/gi, '');
     const domMatches = (limpo.match(/<article\s+class=["'][^"']*topic[^"']*["']/gi) || []).length;
+
+    // O realce de codigo guarda comentarios e strings como §0§ e os devolve no fim.
+    // Se sobrar um marcador, o leitor ve §0§ no lugar do trecho (aconteceu em 10 documentos).
+    const marcadores = (limpo.replace(/<[^>]+>/g, '').match(/§\d+§/g) || []).length;
+    if (marcadores) {
+      console.error(`ERRO: ${rel} mostra ${marcadores} marcadores §n§ no lugar de trechos de codigo!`);
+      failed = true;
+    }
 
     if (domMatches !== srcMatches) {
       console.error(`ERRO: ${rel} tem ${srcMatches} topicos no fonte, mas o navegador renderizou apenas ${domMatches}!`);

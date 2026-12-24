@@ -822,6 +822,7 @@ details.alem>summary:hover{background:var(--bg2)}
 .estante a{color:var(--purple,#bd93f9);font-weight:600}
 .estante ul{margin:.35rem 0 0;padding-left:1.1rem}
 </style>
+<link rel="stylesheet" href="../assets/css/leitura.css">
 </head>
 <body>
 <div class="topbar"><i id="tp"></i></div>
@@ -845,9 +846,9 @@ details.alem>summary:hover{background:var(--bg2)}
 
   <main id="main">
     <header class="hero">
-      <span class="eyebrow">Mensageria e RabbitMQ · setembro 2026</span>
+      <span class="eyebrow">Mensageria</span>
       <h1>Da <em>primeira mensagem</em> à <em>operação confiável</em>.</h1>
-      <p class="lede">O sexto da série, no mesmo formato de Java, Spring, Arquitetura, Docker/Kubernetes e Nuvem. Em cima, a <b>trilha visual</b>: 76 nós em 13 marcos, do porquê da mensageria até operar o broker em produção — com modo teste e fila de revisão. Embaixo, o <b>conteúdo</b>: 35 tópicos em 11 partes, com a origem de cada mecanismo, <b>o que ele veio substituir</b>, os diagramas e as armadilhas que custam uma madrugada. O fio condutor é um só: <b>at-least-once implica reentrega</b> — e todo o resto é aprender a tornar a repetição inofensiva.</p>
+      <p class="lede">Mensageria tira do caminho do usuário o trabalho que pode esperar. O preço é que <b>uma mensagem pode chegar mais de uma vez</b>. Esta trilha ensina a publicar sem perder, consumir sem duplicar o efeito e operar o broker, com RabbitMQ e Kafka.</p>
 
       <!-- MAPA MENTAL PRINCIPAL -->
       <figure class="topic-img">
@@ -859,20 +860,15 @@ details.alem>summary:hover{background:var(--bg2)}
       </figure>
 
       <div class="jump">
-        <a href="#trilha"><b>↓ A trilha visual</b>navegar, consultar e revisar</a>
-        <a href="#p1"><b>↓ O conteúdo</b>entender a fundo, com história e código</a>
-      </div>
-      <div class="legenda">
-        <div><b>Nó da trilha</b><span>Consulta rápida: abre num painel, sem sair da página.</span></div>
-        <div><b>Modo teste</b><span>Esconde a resposta e registra o que você errou.</span></div>
-        <div><b>Mapa de tradução</b><span>Nos brokers gerenciados: o mesmo conceito, outros nomes.</span></div>
-        <div><b>Prova de domínio</b><span>Como saber que você realmente aprendeu.</span></div>
+        <a href="#a1"><b>Começar do início</b>o problema que a mensageria resolve</a>
+        <a href="#trilha"><b>Mapa de revisão</b>para revisar de memória, com modo teste</a>
+        <a href="../lab/plano-de-pratica.html#m02"><b>Construir</b>os marcos 2 e 3 do OrderFlow usam esta trilha</a>
       </div>
     </header>
 
     <!-- ========================= A TRILHA ========================= -->
     <section class="part trailwrap" id="trilha">
-      <div class="ph"><span class="num">↗</span><div><h2>A trilha: da primeira mensagem ao broker em produção</h2><p>Comece por aqui. Siga o caminho de cima para baixo, clique em qualquer nó para abrir o painel — e use o modo teste para revisar sem reler.</p></div></div>
+      <div class="ph"><span class="num">↗</span><div><h2>Mapa de revisão</h2><p>Clique num nó para ver o resumo. Com o botão “estudo” da barra lateral você liga o modo teste: ele esconde a resposta e guarda o que você errou.</p></div></div>
       <div class="legend" id="lg"></div>
       <div class="trail" id="track"></div>
     </section>
@@ -946,14 +942,14 @@ ResponseEntity&lt;PedidoCriado&gt; checkout(@RequestBody @Valid NovoPedido req) 
 
 @RabbitListener(queues = "fiscal.emitir-nota")
 void emitirNota(PedidoCriadoEvent e) { notas.emitir(e.pedidoId()); }    // no ritmo do consumidor</code></pre>
-        <p class="vg-nota">Publicar depois de gravar no banco tem uma janela de falha entre as duas operações; o padrão que resolve isso é o Transactional Outbox (g2).</p>
+        <p class="vg-nota">Publicar depois de gravar no banco tem uma janela de falha entre as duas operações; o padrão que resolve isso é o Transactional Outbox (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>).</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
           <ul>
             <li><b>Achar que fila deixa mais rápido:</b> uma operação isolada fica mais lenta (serialização, rede, broker). O ganho é resiliência e absorção de picos, não latência.</li>
-            <li><b>Responder antes de o broker guardar:</b> sem publisher confirms (d2), a mensagem pode se perder depois de o cliente receber "ok".</li>
-            <li><b>Fila onde o usuário precisa do resultado:</b> ver o saldo ou validar a senha exige resposta imediata; fila aí só cria polling e complexidade (a4).</li>
+            <li><b>Responder antes de o broker guardar:</b> sem publisher confirms (<a class="rt" href="#d2" title="Publisher confirms: a prova de que o broker aceitou">ver tópico</a>), a mensagem pode se perder depois de o cliente receber "ok".</li>
+            <li><b>Fila onde o usuário precisa do resultado:</b> ver o saldo ou validar a senha exige resposta imediata; fila aí só cria polling e complexidade (<a class="rt" href="#a4" title="Quando NÃO usar fila">quando não usar fila</a>).</li>
           </ul>
         </div>
 
@@ -1111,7 +1107,7 @@ rabbit.convertAndSend("fiscal.commands", "estorno.processar", cmd);   // direct:
           </div>
           <div class="o">
             <h4>Qual garantia escolher</h4>
-            <p><b>At-most-once:</b> métricas e telemetria em que perder uma amostra não importa. <b>At-least-once:</b> o padrão para dados de negócio, com consumidor idempotente. <b>Exactly-once de escopo:</b> quando lê e escreve no mesmo sistema que oferece a garantia (Kafka para Kafka, kf4).</p>
+            <p><b>At-most-once:</b> métricas e telemetria em que perder uma amostra não importa. <b>At-least-once:</b> o padrão para dados de negócio, com consumidor idempotente. <b>Exactly-once de escopo:</b> quando lê e escreve no mesmo sistema que oferece a garantia (Kafka para Kafka, <a class="rt" href="#kf4" title="Garantias no Kafka: acks, produtor idempotente e transações">garantias no Kafka</a>).</p>
           </div>
         </div>
 
@@ -1320,7 +1316,7 @@ ResponseEntity&lt;Void&gt; gerar(@RequestBody PedidoRelatorio req) {
         <div class="duo">
           <div>
             <h4>Como funciona por baixo dos panos</h4>
-            <p>A exchange não guarda mensagens: só roteia. Cada tipo (direct, topic, fanout, headers) tem uma regra de comparação (c1). Quando parece que você publica "direto na fila", está usando a <b>default exchange</b> (nome vazio <code>""</code>), uma direct pré-criada em que toda fila tem um binding automático com o próprio nome. Se nenhum binding casa, a mensagem é descartada em silêncio, a menos que haja <code>mandatory</code> ou uma alternate exchange (c2).</p>
+            <p>A exchange não guarda mensagens: só roteia. Cada tipo (direct, topic, fanout, headers) tem uma regra de comparação (<a class="rt" href="#c1" title="Direct, topic, fanout e headers">tipos de exchange</a>). Quando parece que você publica "direto na fila", está usando a <b>default exchange</b> (nome vazio <code>""</code>), uma direct pré-criada em que toda fila tem um binding automático com o próprio nome. Se nenhum binding casa, a mensagem é descartada em silêncio, a menos que haja <code>mandatory</code> ou uma alternate exchange (<a class="rt" href="#c2" title="Quando a mensagem não casa com nada">mensagem sem rota</a>).</p>
           </div>
           <div class="o">
             <h4>A tríade</h4>
@@ -1366,8 +1362,8 @@ class NotaProducer {
         <div class="gotcha">
           <b>Armadilhas</b>
           <ul>
-            <li><b>Exchange sem binding:</b> a mensagem é descartada sem erro. Use <code>mandatory</code> com returns ou uma alternate exchange (c2).</li>
-            <li><b>Exchange inexistente:</b> o broker fecha o canal com <code>404 NOT_FOUND</code>. Declare a exchange antes de publicar (b4).</li>
+            <li><b>Exchange sem binding:</b> a mensagem é descartada sem erro. Use <code>mandatory</code> com returns ou uma alternate exchange (<a class="rt" href="#c2" title="Quando a mensagem não casa com nada">mensagem sem rota</a>).</li>
+            <li><b>Exchange inexistente:</b> o broker fecha o canal com <code>404 NOT_FOUND</code>. Declare a exchange antes de publicar (<a class="rt" href="#b4" title="Declaração de topologia: quem cria o quê">declaração de topologia</a>).</li>
             <li><b>Abusar da default exchange:</b> publicar pelo nome da fila prende o produtor ao consumidor de novo.</li>
           </ul>
         </div>
@@ -1475,7 +1471,7 @@ RabbitTemplate rabbitTemplate(CachingConnectionFactory cf) {
           <ul>
             <li><b>Connection churn:</b> abrir e fechar conexões a cada operação esgota recursos do broker e do sistema operacional.</li>
             <li><b>Canal compartilhado entre threads:</b> no cliente Java puro, isso intercala frames e derruba o canal.</li>
-            <li><b>Mesma conexão para publicar e consumir:</b> quando o broker bloqueia publicações por alarme de memória, o consumo daquela conexão também para (d3).</li>
+            <li><b>Mesma conexão para publicar e consumir:</b> quando o broker bloqueia publicações por alarme de memória, o consumo daquela conexão também para (<a class="rt" href="#d3" title="Backpressure no produtor: quando o broker manda parar">backpressure</a>).</li>
           </ul>
         </div>
 
@@ -1535,7 +1531,7 @@ RabbitTemplate rabbitTemplate(CachingConnectionFactory cf) {
           </div>
           <div class="o">
             <h4>As que sempre valem preencher</h4>
-            <p><code>message-id</code> único (base da idempotência, g1); <code>content-type</code> e, se houver compactação, <code>content-encoding</code>; <code>correlation-id</code> para ligar a mensagem à requisição de origem; <code>delivery-mode</code> persistente para dados de negócio (d1); e um header de versão do contrato.</p>
+            <p><code>message-id</code> único (base da idempotência, <a class="rt" href="#g1" title="Idempotência de efeito: as três formas">idempotência</a>); <code>content-type</code> e, se houver compactação, <code>content-encoding</code>; <code>correlation-id</code> para ligar a mensagem à requisição de origem; <code>delivery-mode</code> persistente para dados de negócio (<a class="rt" href="#d1" title="Durabilidade e persistência: dois interruptores, não um">durabilidade e persistência</a>); e um header de versão do contrato.</p>
           </div>
         </div>
 
@@ -1687,7 +1683,7 @@ rabbitmqctl set_policy logistica-limites "^logistica\." \
           <b>Armadilhas</b>
           <ul>
             <li><b>Mudar argumento de fila existente:</b> gera 406. Use política, ou crie uma fila nova e migre o consumo.</li>
-            <li><b>Produtor antes do binding:</b> mensagens publicadas sem fila ligada se perdem. Garanta a topologia antes do tráfego ou use alternate exchange (c2).</li>
+            <li><b>Produtor antes do binding:</b> mensagens publicadas sem fila ligada se perdem. Garanta a topologia antes do tráfego ou use alternate exchange (<a class="rt" href="#c2" title="Quando a mensagem não casa com nada">mensagem sem rota</a>).</li>
             <li><b>Dois donos da mesma fila:</b> se dois serviços declaram a mesma fila, os argumentos precisam ser idênticos; melhor ter um dono só.</li>
           </ul>
         </div>
@@ -1752,7 +1748,7 @@ rabbitmqctl set_policy logistica-limites "^logistica\." \
         <div class="duo">
           <div>
             <h4>Como funciona por baixo dos panos</h4>
-            <p>Cada binding liga uma fila a uma exchange com uma chave (ou, no headers, com um conjunto de cabeçalhos). Na publicação, o broker avalia os bindings da exchange e entrega uma cópia da mensagem a cada fila que casou; se nenhuma casou, a mensagem não tem rota (c2). Para topic, o RabbitMQ indexa os padrões numa estrutura de árvore por palavra, o que evita testar cada binding um a um.</p>
+            <p>Cada binding liga uma fila a uma exchange com uma chave (ou, no headers, com um conjunto de cabeçalhos). Na publicação, o broker avalia os bindings da exchange e entrega uma cópia da mensagem a cada fila que casou; se nenhuma casou, a mensagem não tem rota (<a class="rt" href="#c2" title="Quando a mensagem não casa com nada">ver tópico</a>). Para topic, o RabbitMQ indexa os padrões numa estrutura de árvore por palavra, o que evita testar cada binding um a um.</p>
           </div>
           <div class="o">
             <h4>Exchanges que já existem</h4>
@@ -1899,7 +1895,7 @@ rabbitTemplate.convertAndSend("pedidos.topic", "pedido.br.criado", evento);</cod
           </div>
           <div class="o">
             <h4>Return e confirm são coisas diferentes</h4>
-            <p>Com publisher confirms ligados (d2), uma mensagem sem rota ainda recebe <b>ack</b>: o broker aceitou a mensagem, só não tinha para onde mandar. O <code>basic.return</code> chega antes do ack. Por isso confirm sozinho não detecta chave errada; é preciso <code>mandatory</code> ou AE.</p>
+            <p>Com publisher confirms ligados (<a class="rt" href="#d2" title="Publisher confirms: a prova de que o broker aceitou">ver tópico</a>), uma mensagem sem rota ainda recebe <b>ack</b>: o broker aceitou a mensagem, só não tinha para onde mandar. O <code>basic.return</code> chega antes do ack. Por isso confirm sozinho não detecta chave errada; é preciso <code>mandatory</code> ou AE.</p>
           </div>
         </div>
 
@@ -1955,9 +1951,9 @@ RabbitTemplate rabbitTemplate(ConnectionFactory cf) {
         <div class="gotcha">
           <b>Armadilhas</b>
           <ul>
-            <li><b>Fila de quarentena sem monitoramento:</b> ela cresce sem ninguém ver até encostar no limite de disco do broker (d3). Ponha alerta de profundidade nela.</li>
+            <li><b>Fila de quarentena sem monitoramento:</b> ela cresce sem ninguém ver até encostar no limite de disco do broker (<a class="rt" href="#d3" title="Backpressure no produtor: quando o broker manda parar">backpressure</a>). Ponha alerta de profundidade nela.</li>
             <li><b>Achar que ack do confirm prova entrega:</b> ack significa que o broker aceitou; uma mensagem sem rota também recebe ack.</li>
-            <li><b>Confundir AE com DLX:</b> a alternate exchange recebe o que não teve rota na publicação; a dead letter exchange recebe o que foi rejeitado, expirou ou estourou o limite de uma fila (f1).</li>
+            <li><b>Confundir AE com DLX:</b> a alternate exchange recebe o que não teve rota na publicação; a dead letter exchange recebe o que foi rejeitado, expirou ou estourou o limite de uma fila (<a class="rt" href="#f1" title="Taxonomia da falha: transitória, permanente e de contrato">tipos de falha</a>).</li>
           </ul>
         </div>
 
@@ -2043,7 +2039,7 @@ RabbitTemplate rabbitTemplate(ConnectionFactory cf) {
         <div class="duo">
           <div>
             <h4>Como funciona por baixo dos panos</h4>
-            <p>Na declaração, <code>durable=true</code> grava os metadados da fila no armazenamento do broker. Na publicação, o broker escreve as mensagens persistentes no armazenamento em disco da fila. A escrita em disco é agrupada e sincronizada (<code>fsync</code>) em lotes, por isso a mensagem pode estar só em buffer por um curto intervalo; o momento em que ela está de fato segura é o do ack do publisher confirm (d2).</p>
+            <p>Na declaração, <code>durable=true</code> grava os metadados da fila no armazenamento do broker. Na publicação, o broker escreve as mensagens persistentes no armazenamento em disco da fila. A escrita em disco é agrupada e sincronizada (<code>fsync</code>) em lotes, por isso a mensagem pode estar só em buffer por um curto intervalo; o momento em que ela está de fato segura é o do ack do publisher confirm (<a class="rt" href="#d2" title="Publisher confirms: a prova de que o broker aceitou">ver tópico</a>).</p>
           </div>
           <div class="o">
             <h4>E as quorum queues</h4>
@@ -2188,7 +2184,7 @@ rabbitTemplate.convertAndSend("", "notas.emitir", nota, m -&gt; {
           </div>
           <div class="o">
             <h4>O que ack e nack não dizem</h4>
-            <p>Ack não diz que a mensagem chegou a uma fila: mensagem sem rota também recebe ack (c2). Nack é raro e indica falha interna do broker; a resposta certa é republicar. Se a conexão cai antes da resposta, a mensagem fica sem confirmação e o produtor deve tratá-la como não entregue.</p>
+            <p>Ack não diz que a mensagem chegou a uma fila: mensagem sem rota também recebe ack (<a class="rt" href="#c2" title="Quando a mensagem não casa com nada">ver tópico</a>). Nack é raro e indica falha interna do broker; a resposta certa é republicar. Se a conexão cai antes da resposta, a mensagem fica sem confirmação e o produtor deve tratá-la como não entregue.</p>
           </div>
         </div>
 
@@ -2210,7 +2206,7 @@ rabbitTemplate.convertAndSend("", "notas.emitir", nota, m -&gt; {
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>É a única forma de saber que o broker aceitou a mensagem sem pagar o custo das transações. Junto com fila durável, mensagem persistente (d1) e ack manual no consumidor (e1), forma o caminho sem perda de ponta a ponta. Reenviar após timeout gera duplicatas, por isso o consumidor precisa ser idempotente (g1).</p>
+            <p>É a única forma de saber que o broker aceitou a mensagem sem pagar o custo das transações. Junto com fila durável, mensagem persistente (<a class="rt" href="#d1" title="Durabilidade e persistência: dois interruptores, não um">durabilidade e persistência</a>) e ack manual no consumidor (<a class="rt" href="#e1" title="Ack manual e a janela entre o commit e a confirmação">ver tópico</a>), forma o caminho sem perda de ponta a ponta. Reenviar após timeout gera duplicatas, por isso o consumidor precisa ser idempotente (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>).</p>
           </div>
         </div>
 
@@ -2240,14 +2236,14 @@ class PedidoPublisher {
         rabbit.convertAndSend("pedidos.topic", "pedido.br.criado", evento, cd);
     }
 }</code></pre>
-        <p class="vg-nota">Em produção, "reenviar depois" costuma ser o outbox (g2): o evento fica numa tabela até a confirmação chegar, e um job republica o que ficou pendente.</p>
+        <p class="vg-nota">Em produção, "reenviar depois" costuma ser o outbox (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>): o evento fica numa tabela até a confirmação chegar, e um job republica o que ficou pendente.</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
           <ul>
             <li><b>Ler <code>confirm.getReason()</code> quando <code>ex != null</code>:</b> nesse caso <code>confirm</code> é nulo e o callback lança <code>NullPointerException</code>, escondendo a falha original.</li>
             <li><b>Bloquear a requisição esperando o confirm:</b> <code>cd.getFuture().get()</code> na thread HTTP põe a latência do disco do broker no tempo de resposta. Se precisar responder só depois da confirmação, defina timeout curto e um plano para o caso de estourar.</li>
-            <li><b>Achar que ack significa entregue ao consumidor:</b> confirm fala da relação produtor-broker. O consumidor tem o próprio ack (e1).</li>
+            <li><b>Achar que ack significa entregue ao consumidor:</b> confirm fala da relação produtor-broker. O consumidor tem o próprio ack (<a class="rt" href="#e1" title="Ack manual e a janela entre o commit e a confirmação">ver tópico</a>).</li>
           </ul>
         </div>
 
@@ -2381,7 +2377,7 @@ RabbitTemplate rabbitTemplate(ConnectionFactory cf) {
     t.setUsePublisherConnection(true);   // publica numa conexão separada da dos listeners
     return t;
 }</code></pre>
-        <p class="vg-nota">Antes de publicar, a API consulta <code>podePublicar()</code> e, se o broker estiver bloqueado, responde 503 ou guarda o evento no outbox (g2) em vez de prender a thread.</p>
+        <p class="vg-nota">Antes de publicar, a API consulta <code>podePublicar()</code> e, se o broker estiver bloqueado, responde 503 ou guarda o evento no outbox (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>) em vez de prender a thread.</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
@@ -2500,7 +2496,7 @@ RabbitTemplate rabbitTemplate(ConnectionFactory cf) {
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>Sempre existe uma janela entre o commit e o ack: se o processo cair depois do commit e antes do ack, o broker reentrega a mensagem e o efeito acontece duas vezes. Ack depois do commit troca perda por duplicidade, e duplicidade se resolve com consumidor idempotente (g1). É o par de decisões que define se um sistema de mensageria perde ou repete dados.</p>
+            <p>Sempre existe uma janela entre o commit e o ack: se o processo cair depois do commit e antes do ack, o broker reentrega a mensagem e o efeito acontece duas vezes. Ack depois do commit troca perda por duplicidade, e duplicidade se resolve com consumidor idempotente (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>). É o par de decisões que define se um sistema de mensageria perde ou repete dados.</p>
           </div>
         </div>
 
@@ -2529,7 +2525,7 @@ class PagamentoConsumer {
           <b>Armadilhas</b>
           <ul>
             <li><b>Esquecer o ack num caminho do código:</b> a mensagem fica unacked para sempre; quando o prefetch se esgota, o consumidor para de receber e a fila trava.</li>
-            <li><b>Requeue infinito:</b> <code>basicNack</code> com <code>requeue=true</code> numa mensagem que sempre falha cria um laço que consome CPU e bloqueia as outras. Limite as tentativas e mande para a DLQ (f1).</li>
+            <li><b>Requeue infinito:</b> <code>basicNack</code> com <code>requeue=true</code> numa mensagem que sempre falha cria um laço que consome CPU e bloqueia as outras. Limite as tentativas e mande para a DLQ (<a class="rt" href="#f1" title="Taxonomia da falha: transitória, permanente e de contrato">tipos de falha</a>).</li>
             <li><b>Ack duas vezes ou em outro canal:</b> o broker fecha o canal com <code>PRECONDITION_FAILED - unknown delivery tag</code>. O <code>deliveryTag</code> só vale no canal que recebeu a mensagem.</li>
           </ul>
         </div>
@@ -2667,7 +2663,7 @@ void gerar(PedidoPdf pedido) { pdfService.gerar(pedido); }</code></pre>
           <b>Armadilhas</b>
           <ul>
             <li><b>Prefetch 1 em mensagens de milissegundos:</b> o consumidor passa boa parte do tempo esperando o ida e volta do ack. Para trabalho leve, aumente e meça.</li>
-            <li><b>Prefetch alto com ordem importando:</b> muitas mensagens em voo por consumidor aumentam a reordenação quando há falha e requeue (e3).</li>
+            <li><b>Prefetch alto com ordem importando:</b> muitas mensagens em voo por consumidor aumentam a reordenação quando há falha e requeue (<a class="rt" href="#e3" title="Ordem: o que a fila garante e o que ela não garante">ordem</a>).</li>
             <li><b>Esquecer que prefetch multiplica:</b> no Spring, o limite vale por consumidor; com <code>concurrentConsumers=10</code> e prefetch 250, uma réplica pode segurar 2.500 mensagens.</li>
           </ul>
         </div>
@@ -2895,9 +2891,9 @@ void aplicar(MovimentoConta mov) { extratoService.aplicar(mov); }
         <table class="didatica">
           <thead><tr><th>Tipo</th><th>Exemplo</th><th>O que fazer</th></tr></thead>
           <tbody>
-            <tr><td>Transitória</td><td>Timeout do banco, 503 de API externa</td><td>Retry limitado com backoff (f2)</td></tr>
+            <tr><td>Transitória</td><td>Timeout do banco, 503 de API externa</td><td>Retry limitado com backoff (<a class="rt" href="#f2" title="Retry com backoff: a fila de espera com TTL e DLX">ver tópico</a>)</td></tr>
             <tr><td>Permanente de negócio</td><td>Conta encerrada, pedido já cancelado</td><td>Registrar e dar ack, ou DLQ para análise</td></tr>
-            <tr><td>Contrato</td><td>JSON inválido, campo obrigatório ausente</td><td>DLQ na primeira falha (f3)</td></tr>
+            <tr><td>Contrato</td><td>JSON inválido, campo obrigatório ausente</td><td>DLQ na primeira falha (<a class="rt" href="#f3" title="Dead Letter Queue e parking lot">ver tópico</a>)</td></tr>
           </tbody>
         </table>
 
@@ -2938,7 +2934,7 @@ void processar(@Valid PedidoDTO pedido) {   // payload inválido: o Spring já t
     }
     // TimeoutException, falha de conexão etc. sobem e caem na política de retry (f2)
 }</code></pre>
-        <p class="vg-nota">Para que mensagens rejeitadas não voltem à fila por padrão, use <code>spring.rabbitmq.listener.simple.default-requeue-rejected: false</code> e configure a DLX (f3).</p>
+        <p class="vg-nota">Para que mensagens rejeitadas não voltem à fila por padrão, use <code>spring.rabbitmq.listener.simple.default-requeue-rejected: false</code> e configure a DLX (<a class="rt" href="#f3" title="Dead Letter Queue e parking lot">DLQ e parking lot</a>).</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
@@ -3045,7 +3041,7 @@ void processar(@Valid PedidoDTO pedido) {   // payload inválido: o Spring já t
         <div class="duo">
           <div>
             <h4>Para que serve</h4>
-            <p>Absorver falhas transitórias (f1) sem perder a mensagem, sem bloquear o consumo e sem sobrecarregar o serviço que falhou.</p>
+            <p>Absorver falhas transitórias (<a class="rt" href="#f1" title="Taxonomia da falha: transitória, permanente e de contrato">tipos de falha</a>) sem perder a mensagem, sem bloquear o consumo e sem sobrecarregar o serviço que falhou.</p>
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
@@ -3165,7 +3161,7 @@ void consumir(PedidoDTO pedido, @Header(name = "x-death", required = false) List
           </div>
           <div class="o">
             <h4>Replay</h4>
-            <p>Corrigida a causa, as mensagens da DLQ voltam à fila principal: pela ação "move messages" do painel de administração (que usa o plugin Shovel), por um shovel configurado ou por um consumidor de reprocessamento. O replay deve ser controlado (quantidade, ritmo) e o consumidor precisa ser idempotente (g1).</p>
+            <p>Corrigida a causa, as mensagens da DLQ voltam à fila principal: pela ação "move messages" do painel de administração (que usa o plugin Shovel), por um shovel configurado ou por um consumidor de reprocessamento. O replay deve ser controlado (quantidade, ritmo) e o consumidor precisa ser idempotente (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>).</p>
           </div>
         </div>
 
@@ -3187,7 +3183,7 @@ void consumir(PedidoDTO pedido, @Header(name = "x-death", required = false) List
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>É o destino final de toda a estratégia de falhas (f1, f2). Uma DLQ sem monitoramento só adia a perda: as mensagens estão salvas, mas ninguém age. Profundidade da DLQ maior que zero deve gerar alerta.</p>
+            <p>É o destino final de toda a estratégia de falhas (<a class="rt" href="#f1" title="Taxonomia da falha: transitória, permanente e de contrato">tipos de falha</a>, <a class="rt" href="#f2" title="Retry com backoff: a fila de espera com TTL e DLX">retry com backoff</a>). Uma DLQ sem monitoramento só adia a perda: as mensagens estão salvas, mas ninguém age. Profundidade da DLQ maior que zero deve gerar alerta.</p>
           </div>
         </div>
 
@@ -3330,7 +3326,7 @@ int replay(@RequestParam int quantidade) {
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>Em entrega contínua, os pods são substituídos o tempo todo. Sem desligamento em ordem, cada deploy gera um pico de reentregas. O shutdown reduz as duplicatas, mas não as elimina (um SIGKILL ou queda do nó ainda acontece): o consumidor idempotente (g1) continua obrigatório.</p>
+            <p>Em entrega contínua, os pods são substituídos o tempo todo. Sem desligamento em ordem, cada deploy gera um pico de reentregas. O shutdown reduz as duplicatas, mas não as elimina (um SIGKILL ou queda do nó ainda acontece): o consumidor idempotente (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>) continua obrigatório.</p>
           </div>
         </div>
 
@@ -3427,7 +3423,7 @@ SimpleRabbitListenerContainerFactory boletosFactory(ConnectionFactory cf) {
 
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um consumidor paga fornecedores. Ele grava o pagamento, chama o banco e cai antes de enviar o ack. O broker reentrega a mensagem, como deve (e1), e o consumidor paga de novo. Nada estava quebrado no broker nem na rede: faltava o consumidor reconhecer que aquela mensagem já tinha produzido efeito.</p>
+          <p>Um consumidor paga fornecedores. Ele grava o pagamento, chama o banco e cai antes de enviar o ack. O broker reentrega a mensagem, como deve (<a class="rt" href="#e1" title="Ack manual e a janela entre o commit e a confirmação">ver tópico</a>), e o consumidor paga de novo. Nada estava quebrado no broker nem na rede: faltava o consumidor reconhecer que aquela mensagem já tinha produzido efeito.</p>
         </div>
 
         <div class="direto">
@@ -3477,7 +3473,7 @@ SimpleRabbitListenerContainerFactory boletosFactory(ConnectionFactory cf) {
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>Entrega exatamente uma vez não existe entre broker e banco. Ack depois do commit (e1), retry (f2), replay (f3) e shutdown (f4) geram reentregas por desenho. Incrementos como <code>saldo = saldo + 100</code> nunca são idempotentes por natureza e precisam de proteção explícita.</p>
+            <p>Entrega exatamente uma vez não existe entre broker e banco. Ack depois do commit (<a class="rt" href="#e1" title="Ack manual e a janela entre o commit e a confirmação">ver tópico</a>), retry (<a class="rt" href="#f2" title="Retry com backoff: a fila de espera com TTL e DLX">ver tópico</a>), replay (<a class="rt" href="#f3" title="Dead Letter Queue e parking lot">DLQ e parking lot</a>) e shutdown (<a class="rt" href="#f4" title="Desligar sem perder trabalho">desligamento seguro</a>) geram reentregas por desenho. Incrementos como <code>saldo = saldo + 100</code> nunca são idempotentes por natureza e precisam de proteção explícita.</p>
           </div>
         </div>
 
@@ -3593,7 +3589,7 @@ class CreditoConsumer {
           </div>
           <div class="o">
             <h4>A garantia é pelo menos uma vez</h4>
-            <p>Se o relay publica e cai antes de marcar o evento como enviado, ele publica de novo ao voltar. A outbox troca perda por possível duplicata, e o consumidor idempotente (g1) absorve a duplicata. O evento deve levar um id estável, gerado quando a linha da outbox é criada.</p>
+            <p>Se o relay publica e cai antes de marcar o evento como enviado, ele publica de novo ao voltar. A outbox troca perda por possível duplicata, e o consumidor idempotente (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>) absorve a duplicata. O evento deve levar um id estável, gerado quando a linha da outbox é criada.</p>
           </div>
         </div>
 
@@ -3615,7 +3611,7 @@ class CreditoConsumer {
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>É a ponte confiável entre o mundo transacional e o mundo de mensagens, sem transação distribuída. Junto com publisher confirms (d2) e consumidor idempotente (g1), fecha o caminho sem perda de ponta a ponta. Sagas (g3) dependem dele para cada passo publicar seu resultado.</p>
+            <p>É a ponte confiável entre o mundo transacional e o mundo de mensagens, sem transação distribuída. Junto com publisher confirms (<a class="rt" href="#d2" title="Publisher confirms: a prova de que o broker aceitou">ver tópico</a>) e consumidor idempotente (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>), fecha o caminho sem perda de ponta a ponta. Sagas (<a class="rt" href="#g3" title="Saga: consistência entre serviços sem transação distribuída">ver tópico</a>) dependem dele para cada passo publicar seu resultado.</p>
           </div>
         </div>
 
@@ -3744,7 +3740,7 @@ class OutboxRelay {
         <div class="duo">
           <div>
             <h4>Como funciona por baixo dos panos</h4>
-            <p>Cada passo é uma transação local que publica seu resultado pelo outbox (g2). Na orquestração, o coordenador guarda o estado da saga (qual passo, quais concluídos) e reage às respostas. Uma compensação não apaga o registro original: cria um novo fato (um estorno, uma liberação), o que mantém o histórico para auditoria.</p>
+            <p>Cada passo é uma transação local que publica seu resultado pelo outbox (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>). Na orquestração, o coordenador guarda o estado da saga (qual passo, quais concluídos) e reage às respostas. Uma compensação não apaga o registro original: cria um novo fato (um estorno, uma liberação), o que mantém o histórico para auditoria.</p>
           </div>
           <div class="o">
             <h4>Coreografia ou orquestração</h4>
@@ -3885,7 +3881,7 @@ class CheckoutSaga {
         </div>
 
         <div class="direto">
-          <b>O que é:</b> Um ponto de partida de configuração para Spring Boot com RabbitMQ que liga as proteções dos tópicos anteriores: <b>publisher confirms e returns</b> no produtor (d2, c2), <b>rejeição sem requeue</b> por padrão (f1), <b>prefetch</b> explícito (e2), <b>retry limitado</b> no consumidor (f2) e um <b>conversor JSON</b> no lugar do conversor padrão.
+          <b>O que é:</b> Um ponto de partida de configuração para Spring Boot com RabbitMQ que liga as proteções dos tópicos anteriores: <b>publisher confirms e returns</b> no produtor (<a class="rt" href="#d2" title="Publisher confirms: a prova de que o broker aceitou">publisher confirms</a>, <a class="rt" href="#c2" title="Quando a mensagem não casa com nada">mensagem sem rota</a>), <b>rejeição sem requeue</b> por padrão (<a class="rt" href="#f1" title="Taxonomia da falha: transitória, permanente e de contrato">tipos de falha</a>), <b>prefetch</b> explícito (<a class="rt" href="#e2" title="Prefetch: o parâmetro que quase todo mundo erra">ver tópico</a>), <b>retry limitado</b> no consumidor (<a class="rt" href="#f2" title="Retry com backoff: a fila de espera com TTL e DLX">ver tópico</a>) e um <b>conversor JSON</b> no lugar do conversor padrão.
         </div>
 
         <div class="analogia">
@@ -3950,7 +3946,7 @@ class CheckoutSaga {
 MessageConverter messageConverter(ObjectMapper objectMapper) {
     return new Jackson2JsonMessageConverter(objectMapper);  // JSON no lugar da serialização Java
 }</code></pre>
-        <p class="vg-nota">Com <code>default-requeue-rejected: false</code>, toda fila de negócio precisa de DLX (f3); sem ela, a mensagem rejeitada é descartada. No Spring AMQP 4, com Jackson 3, o conversor equivalente é o <code>JacksonJsonMessageConverter</code>.</p>
+        <p class="vg-nota">Com <code>default-requeue-rejected: false</code>, toda fila de negócio precisa de DLX (<a class="rt" href="#f3" title="Dead Letter Queue e parking lot">DLQ e parking lot</a>); sem ela, a mensagem rejeitada é descartada. No Spring AMQP 4, com Jackson 3, o conversor equivalente é o <code>JacksonJsonMessageConverter</code>.</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
@@ -3964,7 +3960,7 @@ MessageConverter messageConverter(ObjectMapper objectMapper) {
         <details class="alem">
           <summary><span class="alem-tag">Para ir além</span> Conexões separadas e TLS <span class="alem-opt">opcional</span></summary>
           <div class="alem-body">
-            <p>Para produção, acrescente <code>spring.rabbitmq.ssl.enabled: true</code> com os certificados do ambiente e considere uma conexão separada para publicar (d3). O nome da conexão (<code>spring.rabbitmq.connection-name</code> ou o <code>ConnectionNameStrategy</code>) facilita identificar o serviço no painel do broker.</p>
+            <p>Para produção, acrescente <code>spring.rabbitmq.ssl.enabled: true</code> com os certificados do ambiente e considere uma conexão separada para publicar (<a class="rt" href="#d3" title="Backpressure no produtor: quando o broker manda parar">backpressure</a>). O nome da conexão (<code>spring.rabbitmq.connection-name</code> ou o <code>ConnectionNameStrategy</code>) facilita identificar o serviço no painel do broker.</p>
             <span class="alem-src">Fontes: documentação do Spring Boot, "Messaging: AMQP" e "Common Application Properties"; documentação do Spring AMQP, "Message Converters" e "Connection and Resource Management".</span>
           </div>
         </details>
@@ -4159,7 +4155,7 @@ class FiscalListener {
 
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Os testes do produtor usam um mock do <code>RabbitTemplate</code> e verificam que <code>convertAndSend</code> foi chamado. Tudo passa. Em produção, a routing key não casa com nenhum binding e as mensagens somem (c2). O teste provava que o método foi chamado, não que a mensagem chegava a algum lugar.</p>
+          <p>Os testes do produtor usam um mock do <code>RabbitTemplate</code> e verificam que <code>convertAndSend</code> foi chamado. Tudo passa. Em produção, a routing key não casa com nenhum binding e as mensagens somem (<a class="rt" href="#c2" title="Quando a mensagem não casa com nada">ver tópico</a>). O teste provava que o método foi chamado, não que a mensagem chegava a algum lugar.</p>
         </div>
 
         <div class="direto">
@@ -4325,11 +4321,11 @@ class PedidoMensageriaIT {
         <div class="duo">
           <div>
             <h4>Como funciona por baixo dos panos</h4>
-            <p>O líder recebe as publicações e as replica num log para os seguidores. Quando a maioria grava, a entrada é confirmada e o publisher confirm (d2) é enviado. Se o líder cai, os seguidores elegem um novo entre os que têm o log mais atualizado. Os consumidores se reconectam ao novo líder. Com N réplicas, a fila tolera a perda de (N-1)/2 nós.</p>
+            <p>O líder recebe as publicações e as replica num log para os seguidores. Quando a maioria grava, a entrada é confirmada e o publisher confirm (<a class="rt" href="#d2" title="Publisher confirms: a prova de que o broker aceitou">ver tópico</a>) é enviado. Se o líder cai, os seguidores elegem um novo entre os que têm o log mais atualizado. Os consumidores se reconectam ao novo líder. Com N réplicas, a fila tolera a perda de (N-1)/2 nós.</p>
           </div>
           <div class="o">
             <h4>O que muda em relação às classic</h4>
-            <p>Quorum queues são sempre duráveis e não aceitam ser exclusivas ou temporárias. Têm limite de entregas (<code>x-delivery-limit</code>) para tratar poison messages (f3). Usam mais disco e rede por mensagem, por causa da replicação. Classic queues continuam boas para dados temporários e filas que não precisam sobreviver à perda de um nó.</p>
+            <p>Quorum queues são sempre duráveis e não aceitam ser exclusivas ou temporárias. Têm limite de entregas (<code>x-delivery-limit</code>) para tratar poison messages (<a class="rt" href="#f3" title="Dead Letter Queue e parking lot">DLQ e parking lot</a>). Usam mais disco e rede por mensagem, por causa da replicação. Classic queues continuam boas para dados temporários e filas que não precisam sobreviver à perda de um nó.</p>
           </div>
         </div>
 
@@ -4381,7 +4377,7 @@ Queue liquidacao() {
           <ul>
             <li><b>Cluster com número par de nós:</b> 2 nós toleram zero quedas, como 1; 4 toleram uma, como 3. Use 3 ou 5.</li>
             <li><b>Converter fila existente:</b> não é possível mudar o tipo de uma fila declarada. Crie a quorum queue com outro nome e migre produtores e consumidores.</li>
-            <li><b>Filas muito longas:</b> quorum queues mantêm o log em disco e índice em memória; backlogs enormes aumentam a recuperação. Para histórico longo, use streams (j1).</li>
+            <li><b>Filas muito longas:</b> quorum queues mantêm o log em disco e índice em memória; backlogs enormes aumentam a recuperação. Para histórico longo, use streams (<a class="rt" href="#j1" title="Fila e log: o mesmo problema visto de dois jeitos">fila e log</a>).</li>
           </ul>
         </div>
 
@@ -4463,7 +4459,7 @@ Queue liquidacao() {
           </div>
           <div class="o">
             <h4>Como ler cada combinação</h4>
-            <p><b>Ready subindo, consumers 0:</b> consumidores caíram ou não conectam. <b>Ready subindo, unacked no teto do prefetch:</b> consumidores lentos ou presos. <b>Ready subindo, consumidores ociosos:</b> prefetch ou concorrência baixos demais. <b>Publicação maior que ack por muito tempo:</b> a fila vai crescer até um alarme (d3).</p>
+            <p><b>Ready subindo, consumers 0:</b> consumidores caíram ou não conectam. <b>Ready subindo, unacked no teto do prefetch:</b> consumidores lentos ou presos. <b>Ready subindo, consumidores ociosos:</b> prefetch ou concorrência baixos demais. <b>Publicação maior que ack por muito tempo:</b> a fila vai crescer até um alarme (<a class="rt" href="#d3" title="Backpressure no produtor: quando o broker manda parar">backpressure</a>).</p>
           </div>
         </div>
 
@@ -4473,7 +4469,7 @@ Queue liquidacao() {
             <tr><td>consumers = 0, ready crescendo</td><td>Pods caídos, credencial, rede</td><td>Ver os pods e os logs de conexão</td></tr>
             <tr><td>unacked = prefetch total, entrega 0</td><td>Consumidor travado ou ack esquecido</td><td>Thread dump; timeouts em chamadas externas</td></tr>
             <tr><td>publicação &gt; ack contínuo</td><td>Capacidade de consumo insuficiente</td><td>Escalar consumidores, revisar prefetch</td></tr>
-            <tr><td>conexões em <code>blocked</code></td><td>Alarme de memória ou disco</td><td>Ver alarmes do nó (d3)</td></tr>
+            <tr><td>conexões em <code>blocked</code></td><td>Alarme de memória ou disco</td><td>Ver alarmes do nó (<a class="rt" href="#d3" title="Backpressure no produtor: quando o broker manda parar">backpressure</a>)</td></tr>
           </tbody>
         </table>
 
@@ -4523,7 +4519,7 @@ class ProfundidadeFila {
           <ul>
             <li><b>Sem alerta de consumidores zerados:</b> a fila aceita publicações normalmente e acumula até um alarme de disco parar todos.</li>
             <li><b>Olhar só o tamanho da fila:</b> uma fila grande e estável pode estar saudável; uma pequena com ack zero, não. Compare as taxas.</li>
-            <li><b>Esquecer a DLQ:</b> ela também é uma fila. Profundidade maior que zero merece alerta (f3).</li>
+            <li><b>Esquecer a DLQ:</b> ela também é uma fila. Profundidade maior que zero merece alerta (<a class="rt" href="#f3" title="Dead Letter Queue e parking lot">DLQ e parking lot</a>).</li>
           </ul>
         </div>
 
@@ -4627,7 +4623,7 @@ class ProfundidadeFila {
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>O broker concentra dados sensíveis de muitos serviços. Sem isolamento, o menor elo define a segurança de todos; sem limites, uma fila esquecida dispara alarmes que param o cluster inteiro (d3).</p>
+            <p>O broker concentra dados sensíveis de muitos serviços. Sem isolamento, o menor elo define a segurança de todos; sem limites, uma fila esquecida dispara alarmes que param o cluster inteiro (<a class="rt" href="#d3" title="Backpressure no produtor: quando o broker manda parar">backpressure</a>).</p>
           </div>
         </div>
 
@@ -4798,7 +4794,7 @@ kafkaTemplate.send("pedidos", ev.pedidoId().toString(), ev);</code></pre>
           <ul>
             <li><b>Retry bloqueante numa partição:</b> no log, a mensagem que falha segura todas as seguintes daquela partição. Use tópicos de retry e DLT, como as filas de espera do RabbitMQ.</li>
             <li><b>Fila como arquivo histórico:</b> filas longas pesam na memória e na recuperação do broker. Histórico é caso de log ou de banco.</li>
-            <li><b>Achar que log não duplica:</b> o consumidor também reprocessa depois de falha antes de gravar o offset. Idempotência continua necessária (g1).</li>
+            <li><b>Achar que log não duplica:</b> o consumidor também reprocessa depois de falha antes de gravar o offset. Idempotência continua necessária (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>).</li>
           </ul>
         </div>
 
@@ -5015,11 +5011,11 @@ sqsTemplate.send("relatorios-gerar", new PedidoRelatorio(chave, metadados));</co
         <div class="duo">
           <div>
             <h4>Como funciona por baixo dos panos</h4>
-            <p>O checkout grava o pedido e o evento na outbox numa transação (g2). O relay publica com confirms (d2) numa topic exchange (c1) com AE (c2). Quorum queues (i1) entregam aos consumidores com prefetch (e2) e ack depois do commit (e1). O consumidor registra o message id na mesma transação do efeito (g1). Falhas transitórias vão para filas de espera (f2); as demais, para a DLQ (f3). Os traces seguem nos cabeçalhos da mensagem.</p>
+            <p>O checkout grava o pedido e o evento na outbox numa transação (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>). O relay publica com confirms (<a class="rt" href="#d2" title="Publisher confirms: a prova de que o broker aceitou">publisher confirms</a>) numa topic exchange (<a class="rt" href="#c1" title="Direct, topic, fanout e headers">tipos de exchange</a>) com AE (<a class="rt" href="#c2" title="Quando a mensagem não casa com nada">mensagem sem rota</a>). Quorum queues (<a class="rt" href="#i1" title="Quorum queues e alta disponibilidade">ver tópico</a>) entregam aos consumidores com prefetch (<a class="rt" href="#e2" title="Prefetch: o parâmetro que quase todo mundo erra">ver tópico</a>) e ack depois do commit (<a class="rt" href="#e1" title="Ack manual e a janela entre o commit e a confirmação">ver tópico</a>). O consumidor registra o message id na mesma transação do efeito (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">idempotência</a>). Falhas transitórias vão para filas de espera (<a class="rt" href="#f2" title="Retry com backoff: a fila de espera com TTL e DLX">retry com backoff</a>); as demais, para a DLQ (<a class="rt" href="#f3" title="Dead Letter Queue e parking lot">ver tópico</a>). Os traces seguem nos cabeçalhos da mensagem.</p>
           </div>
           <div class="o">
             <h4>Onde cada falha é absorvida</h4>
-            <p><b>Broker fora:</b> a outbox segura os eventos. <b>Nó caiu:</b> a quorum queue elege outro líder. <b>Consumidor caiu:</b> unacked voltam para a fila. <b>Mensagem repetida:</b> a idempotência a ignora. <b>Payload inválido:</b> DLQ com alerta. <b>Deploy:</b> shutdown em ordem (f4).</p>
+            <p><b>Broker fora:</b> a outbox segura os eventos. <b>Nó caiu:</b> a quorum queue elege outro líder. <b>Consumidor caiu:</b> unacked voltam para a fila. <b>Mensagem repetida:</b> a idempotência a ignora. <b>Payload inválido:</b> DLQ com alerta. <b>Deploy:</b> shutdown em ordem (<a class="rt" href="#f4" title="Desligar sem perder trabalho">desligamento seguro</a>).</p>
           </div>
         </div>
 
@@ -5073,7 +5069,7 @@ class OrderFlowCaosIT {
           <b>Armadilhas</b>
           <ul>
             <li><b>Não testar a falha:</b> sem derrubar o broker ou o consumidor em teste, callbacks de confirm, reconexão e retry nunca são exercitados antes da produção.</li>
-            <li><b>Sucesso HTTP como prova:</b> o cliente recebe 200 e o pedido pode estar parado numa fila. Monitore idade e tamanho das filas, não só erros (i2).</li>
+            <li><b>Sucesso HTTP como prova:</b> o cliente recebe 200 e o pedido pode estar parado numa fila. Monitore idade e tamanho das filas, não só erros (<a class="rt" href="#i2" title="Diagnóstico: os quatro números que resolvem quase tudo">diagnóstico</a>).</li>
             <li><b>Tudo ao mesmo tempo:</b> implemente por etapas (topologia, outbox, idempotência, falhas, observabilidade), com um teste de falha em cada uma.</li>
           </ul>
         </div>
@@ -5290,7 +5286,7 @@ class PedidoEventos {
           </div>
           <div class="o">
             <h4>Onde mora a garantia</h4>
-            <p>Confirmar o offset antes de processar perde mensagem se o consumidor cair no meio. Confirmar depois pode repetir, porque o que foi processado e não confirmado volta para o próximo dono. É a mesma troca do ack no RabbitMQ (e1): perda ou duplicidade.</p>
+            <p>Confirmar o offset antes de processar perde mensagem se o consumidor cair no meio. Confirmar depois pode repetir, porque o que foi processado e não confirmado volta para o próximo dono. É a mesma troca do ack no RabbitMQ (<a class="rt" href="#e1" title="Ack manual e a janela entre o commit e a confirmação">ver tópico</a>): perda ou duplicidade.</p>
           </div>
         </div>
 
@@ -5545,7 +5541,7 @@ kafka-configs.sh --bootstrap-server localhost:9092 --alter \
           </div>
           <div class="o">
             <h4>O limite das transações</h4>
-            <p>A transação do Kafka cobre tópicos e offsets do próprio Kafka. Ela não inclui o seu banco de dados nem chamadas a APIs externas. Gravar no banco e publicar no Kafka juntos continua exigindo outbox (g2), e efeitos externos continuam exigindo idempotência (g1).</p>
+            <p>A transação do Kafka cobre tópicos e offsets do próprio Kafka. Ela não inclui o seu banco de dados nem chamadas a APIs externas. Gravar no banco e publicar no Kafka juntos continua exigindo outbox (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>), e efeitos externos continuam exigindo idempotência (<a class="rt" href="#g1" title="Idempotência de efeito: as três formas">ver tópico</a>).</p>
           </div>
         </div>
 
@@ -5555,7 +5551,7 @@ kafka-configs.sh --bootstrap-server localhost:9092 --alter \
             <tr><td>Perder mensagem confirmada na troca de líder</td><td><code>acks=all</code> + <code>min.insync.replicas=2</code> + replicação 3</td></tr>
             <tr><td>Duplicata por retry do produtor</td><td><code>enable.idempotence=true</code></td></tr>
             <tr><td>Ler, processar e publicar sem duplicar no Kafka</td><td>Transações + <code>isolation.level=read_committed</code></td></tr>
-            <tr><td>Banco e Kafka atômicos</td><td>Outbox (g2), não transação do Kafka</td></tr>
+            <tr><td>Banco e Kafka atômicos</td><td>Outbox (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>), não transação do Kafka</td></tr>
           </tbody>
         </table>
 
@@ -5818,7 +5814,7 @@ class EstoqueConsumer {
         <div class="duo">
           <div>
             <h4>Como funciona por baixo dos panos</h4>
-            <p>O broker conhece o último offset de cada partição e o grupo registra o último offset confirmado. Ferramentas de linha de comando, exportadores de métricas e painéis calculam a diferença por partição. Lag concentrado em poucas partições aponta para chave concentrada (kf1); lag alto em todas aponta para consumo lento ou consumidores de menos.</p>
+            <p>O broker conhece o último offset de cada partição e o grupo registra o último offset confirmado. Ferramentas de linha de comando, exportadores de métricas e painéis calculam a diferença por partição. Lag concentrado em poucas partições aponta para chave concentrada (<a class="rt" href="#kf1" title="Tópico, partição e chave: como o Kafka divide e ordena">partição e chave</a>); lag alto em todas aponta para consumo lento ou consumidores de menos.</p>
           </div>
           <div class="o">
             <h4>Converter em tempo</h4>
@@ -5976,7 +5972,7 @@ kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
           </div>
           <div class="o">
             <h4>Por que é importante</h4>
-            <p>No Kafka, o produtor não sabe quem consome, e o evento fica guardado pela retenção. Uma mudança de formato afeta consumidores desconhecidos e mensagens antigas que ainda vão ser relidas num replay (kf3).</p>
+            <p>No Kafka, o produtor não sabe quem consome, e o evento fica guardado pela retenção. Uma mudança de formato afeta consumidores desconhecidos e mensagens antigas que ainda vão ser relidas num replay (<a class="rt" href="#kf3" title="Retenção, replay e compactação: o log que fica">retenção e replay</a>).</p>
           </div>
         </div>
 
@@ -6089,7 +6085,7 @@ void onPedido(PedidoCriado evento) {                       // classe gerada a pa
           </div>
           <div class="o">
             <h4>CDC e outbox</h4>
-            <p>Capturar a tabela de negócio expõe o modelo de dados interno como evento. Para eventos de domínio, a aplicação grava numa tabela de outbox (g2) e o Debezium captura só ela; o <code>EventRouter</code> manda cada linha para o tópico certo. O CDC vira o relay, sem código de publicação na aplicação.</p>
+            <p>Capturar a tabela de negócio expõe o modelo de dados interno como evento. Para eventos de domínio, a aplicação grava numa tabela de outbox (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">ver tópico</a>) e o Debezium captura só ela; o <code>EventRouter</code> manda cada linha para o tópico certo. O CDC vira o relay, sem código de publicação na aplicação.</p>
           </div>
         </div>
 
@@ -6145,7 +6141,7 @@ void onPedido(PedidoCriado evento) {                       // classe gerada a pa
           <ul>
             <li><b>Slot de replicação parado:</b> com o conector fora do ar, o PostgreSQL guarda o WAL sem limite e o disco do banco enche. Alerte pelo tamanho do slot.</li>
             <li><b>Snapshot inicial de tabela grande:</b> pode levar horas e competir com a carga normal. Planeje a janela ou use snapshot incremental.</li>
-            <li><b>Mudança de schema da tabela:</b> renomear ou remover coluna muda o evento; vale a mesma regra de compatibilidade dos contratos (kf7).</li>
+            <li><b>Mudança de schema da tabela:</b> renomear ou remover coluna muda o evento; vale a mesma regra de compatibilidade dos contratos (<a class="rt" href="#kf7" title="Contratos de eventos: Schema Registry, Avro e compatibilidade">ver tópico</a>).</li>
           </ul>
         </div>
 
@@ -6415,7 +6411,7 @@ record Conta(BigDecimal saldo, int versao) {
     }
 }
 // gravar com versao = conta.versao() + 1; conflito de chave = repetir o comando</code></pre>
-        <p class="vg-nota">Publique os eventos para outros serviços com outbox ou CDC (g2, kf8). Use event sourcing só nos agregados em que o histórico tem valor de negócio; o resto fica em CRUD.</p>
+        <p class="vg-nota">Publique os eventos para outros serviços com outbox ou CDC (<a class="rt" href="#g2" title="Transactional Outbox: o padrão mais importante desta trilha">outbox</a>, <a class="rt" href="#kf8" title="CDC com Debezium e Kafka Connect: o banco como fonte de eventos">CDC com Debezium</a>). Use event sourcing só nos agregados em que o histórico tem valor de negócio; o resto fica em CRUD.</p>
 
         <div class="gotcha">
           <b>Armadilhas</b>
@@ -6487,7 +6483,7 @@ record Conta(BigDecimal saldo, int versao) {
         </div>
 
         <div class="direto">
-          <b>O que é:</b> Reprocessar é ler de novo eventos já consumidos, para corrigir o resultado de um defeito, preencher uma visão nova ou devolver ao fluxo mensagens do tópico de erro. No Kafka isso é possível porque ler não apaga (kf3). O difícil é o que vem junto: refazer o cálculo <b>sem repetir os efeitos externos</b> e sem derrubar o consumo normal.
+          <b>O que é:</b> Reprocessar é ler de novo eventos já consumidos, para corrigir o resultado de um defeito, preencher uma visão nova ou devolver ao fluxo mensagens do tópico de erro. No Kafka isso é possível porque ler não apaga (<a class="rt" href="#kf3" title="Retenção, replay e compactação: o log que fica">retenção e replay</a>). O difícil é o que vem junto: refazer o cálculo <b>sem repetir os efeitos externos</b> e sem derrubar o consumo normal.
         </div>
 
         <div class="analogia">
@@ -7454,6 +7450,7 @@ figure.dg.in .pulse.gen.go{animation:dgFade .5s ease var(--pd,1.15s) forwards}
 
 
 
+<script src="../assets/js/leitura.js" defer></script>
 <script src="../assets/js/responsive-drawer.js" defer></script>
   <script src="../assets/js/quiz-engine.js" defer></script>
   <script defer src="../assets/js/instant-nav.js"></script>

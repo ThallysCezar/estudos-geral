@@ -304,7 +304,7 @@ q.addEventListener("input",function(){
     if(hit&&v)vis++;
   });
   parts.forEach(function(sec){
-    var algum=sec.querySelector("article.topic:not(.hide)");
+    var algum=!v||sec.querySelector("article.topic:not(.hide), .node.hit");
     sec.style.display=algum?"":"none";
     var sa=nav.querySelector('a.sec[href="#'+sec.id+'"]');
     if(sa)sa.classList.toggle("hide",!algum);
@@ -321,7 +321,7 @@ function hl(el){
   e=e.replace(/(@[A-Za-z_]\w*)/g,function(m){return keep("a",m);});
   e=e.replace(/\b(abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|final|finally|float|for|if|implements|import|instanceof|int|interface|long|native|new|package|private|protected|public|record|return|sealed|permits|short|static|super|switch|synchronized|this|throw|throws|transient|try|var|void|volatile|while|when|yield|true|false|null|SELECT|FROM|WHERE|AND|OR|INSERT|INTO|VALUES|UPDATE|SET|JOIN|ON|ORDER|BY|LIMIT|BEGIN|COMMIT|ROLLBACK|CREATE|INDEX|EXPLAIN|ANALYZE|FOR)\b/g,'<span class="k">$1</span>');
   e=e.replace(/\b([A-Z][A-Za-z0-9_]*)\b/g,'<span class="t">$1</span>');
-  e=e.replace(/\b(\d[\d_]*)\b/g,'<span class="n">$1</span>');
+  e=e.replace(/(?<!§)\b(\d[\d_]*)\b(?!§)/g,'<span class="n">$1</span>');
   e=e.replace(/§(\d+)§/g,function(_,i){return store[+i];});
   el.innerHTML=e;
 }

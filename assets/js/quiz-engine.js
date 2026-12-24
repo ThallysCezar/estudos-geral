@@ -47,7 +47,64 @@
       '</div>';
   }
 
+  /* ---------- Revisao espacada ----------
+   * Cada exercicio respondido volta depois de 1, 3, 7, 21 e 60 dias.
+   * Errou: volta para o comeco da escada. A tela inicial mostra a fila do dia.
+   * Registro: { idDoExercicio: { u: pagina#topico, t: titulo, n: degrau, p: quando volta } } */
+  var REV_KEY = 'site.revisao.v1';
+  var DEGRAUS = [1, 3, 7, 21, 60];
+
+  function lerObj(k) {
+    try { var v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+  }
+  function gravarObj(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+  }
+  function topicoDe(el) {
+    var art = el.closest('article.topic');
+    if (!art || !art.id) return null;
+    var h3 = art.querySelector('h3');
+    return {
+      url: location.pathname.split('/').slice(-2).join('/') + '#' + art.id,
+      t: h3 ? h3.textContent.replace(/\s+/g, ' ').trim() : art.id
+    };
+  }
+  /* A volta cai no comeco do dia, para a fila nao depender da hora em que voce estudou. */
+  function daquiA(dias) {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + dias);
+    return d.getTime();
+  }
+  function agendar(exId, el, degrau) {
+    var top = topicoDe(el);
+    if (!top) return;
+    var r = lerObj(REV_KEY);
+    var n = Math.max(0, Math.min(degrau, DEGRAUS.length - 1));
+    r[exId] = { u: top.url, t: top.t, n: n, p: daquiA(DEGRAUS[n]) };
+    gravarObj(REV_KEY, r);
+  }
+  function linkProximaRevisao() {
+    var r = lerObj(REV_KEY), agora = Date.now();
+    var ids = Object.keys(r).filter(function(id) { return r[id].p <= agora && r[id].u; })
+      .sort(function(a, b) { return r[a].p - r[b].p; });
+    var a = document.createElement('a');
+    a.className = 'te-proxima';
+    a.style.cssText = 'display:inline-block;margin-top:12px;color:var(--cyan,#8be9fd)';
+    if (ids.length) {
+      var u = r[ids[0]].u.split('#');
+      a.href = '../' + u[0] + '?revisar=' + encodeURIComponent(ids[0]) + '#' + u[1];
+      a.textContent = 'Próxima revisão: ' + r[ids[0]].t;
+    } else {
+      a.href = '../index.html';
+      a.textContent = 'Revisões de hoje concluídas. Voltar ao início';
+    }
+    return a;
+  }
+
   function initQuizEngine() {
+    var agenda = lerObj(REV_KEY);
+    var emRevisao = new URLSearchParams(location.search).get('revisar');
     // 1. Quizzes padrão (.quiz-card)
     var quizzes = document.querySelectorAll('.quiz-card');
     quizzes.forEach(function(card) {
@@ -105,8 +162,10 @@
 
     // 2. Topico Exercício Integrado (.topico-exercicio) com Gamificação e Restauração de Estado
     var topicoExercicios = document.querySelectorAll('.topico-exercicio');
+    var agendaMudou = false;
     topicoExercicios.forEach(function(ex) {
       var exId = ex.getAttribute('data-exercise-id');
+      var errouAgora = false;
       var opts = ex.querySelectorAll('.te-opt');
       var feedback = ex.querySelector('.te-feedback');
       var statusEl = ex.querySelector('.te-status');
@@ -114,7 +173,18 @@
 
       if (exId) {
         var saved = localStorage.getItem('pratica.ex.' + exId);
-        if (saved && saved === 'correct') {
+        /* Respondido antes de existir a agenda: entra na fila de hoje. */
+        if (saved && !agenda[exId]) {
+          var topAntigo = topicoDe(ex);
+          if (topAntigo) { agenda[exId] = { u: topAntigo.url, t: topAntigo.t, n: 0, p: daquiA(0) }; agendaMudou = true; }
+        }
+        var vencida = !!(saved && agenda[exId] && agenda[exId].p <= Date.now());
+        if (vencida) {
+          if (statusEl) {
+            statusEl.textContent = 'Hora de revisar';
+            statusEl.style.color = 'var(--gold)';
+          }
+        } else if (saved && saved === 'correct') {
           if (statusEl) {
             statusEl.textContent = '✓ Dominado (+50 XP)';
             statusEl.style.color = 'var(--teal)';
@@ -161,7 +231,13 @@
               feedback.innerHTML = '<strong>Correto!</strong> ' + rationale;
               feedback.hidden = false;
             }
-            if (exId) localStorage.setItem('pratica.ex.' + exId, 'correct');
+            if (exId) {
+              /* So sobe de degrau quem acerta de primeira. */
+              var antes = lerObj(REV_KEY)[exId];
+              agendar(exId, ex, errouAgora || !antes ? 0 : antes.n + 1);
+              localStorage.setItem('pratica.ex.' + exId, 'correct');
+              if (feedback && emRevisao) feedback.appendChild(linkProximaRevisao());
+            }
             if (statusEl) {
               statusEl.textContent = '✓ Dominado (+50 XP)';
               statusEl.style.color = 'var(--teal)';
@@ -201,7 +277,12 @@
                 });
               }
             }
-            if (exId) localStorage.setItem('pratica.ex.' + exId, 'wrong');
+            errouAgora = true;
+            if (exId) {
+              agendar(exId, ex, 0);
+              /* Errar numa revisao nao apaga o acerto que ja contava. */
+              if (localStorage.getItem('pratica.ex.' + exId) !== 'correct') localStorage.setItem('pratica.ex.' + exId, 'wrong');
+            }
             if (statusEl) {
               statusEl.textContent = 'Revisar Conceito ⚠️';
               statusEl.style.color = 'var(--rose)';
@@ -209,6 +290,21 @@
           }
         });
       });
+    });
+
+    if (agendaMudou) gravarObj(REV_KEY, agenda);
+
+    /* Chegou pela fila de revisao: vai direto ao exercicio, sem passar pela resposta no texto. */
+    if (emRevisao) {
+      var alvo = Array.prototype.filter.call(topicoExercicios, function(e) { return e.getAttribute('data-exercise-id') === emRevisao; })[0];
+      if (alvo) setTimeout(function() { alvo.scrollIntoView({ block: 'center' }); }, 60);
+    }
+
+    /* Guarda o ultimo topico em que voce mexeu, para a tela inicial oferecer a volta. */
+    document.addEventListener('click', function(e) {
+      var alvoTopico = e.target.closest('article.topic button');
+      var top = alvoTopico && !emRevisao && topicoDe(alvoTopico);
+      if (top) gravarObj('site.ultimo-topico.v1', { url: top.url, t: top.t });
     });
 
     // 3. Flashcards com Delegação Global (.tf-card e .fc-card)

@@ -1,5 +1,5 @@
-/* Titulo em portugues simples de cada topico, usado no cartao principal da tela inicial.
- * O titulo tecnico continua na trilha e aparece pequeno, como apoio, no cartao.
+/* Titulo em portugues simples de cada topico, usado nos links da tela inicial.
+ * O titulo tecnico continua na trilha.
  * Topico novo em um documento da semana: acrescente a linha dele aqui (o contrato de testes cobra). */
 window.ESTUDOS_TITULOS = {
   "trilhas/java.html": {
@@ -566,19 +566,5 @@ window.ESTUDOS_TITULOS = {
     "h1": "Como escrever um texto que convence",
     "i1": "Como treinar gravando a si mesmo",
     "i2": "O básico para falar bem e se conectar com as pessoas"
-  },
-  "lab/plano-de-pratica.html": {
-    "m01": "Crie uma API de pedidos, começando pelo combinado",
-    "m02": "Nenhum pedido se perde quando o sistema falha",
-    "m03": "Envie os pedidos como eventos e trate os que falharem",
-    "m04": "Crie um segundo serviço e garanta que os dois se entendem",
-    "m05": "Crie um assistente que responde e mostra a fonte",
-    "m06": "Dê ferramentas ao assistente e use-as em outro programa",
-    "m07": "Barre a entrega quando as respostas piorarem",
-    "m08": "Transforme ataques em testes",
-    "m09": "Acompanhe quanto custa cada resposta",
-    "m10": "Controle o acesso e o gasto com IA em um só lugar",
-    "m11": "Atenda duas lojas no mesmo sistema",
-    "m12": "Coloque tudo na nuvem e registre as decisões"
   }
 };

@@ -54,7 +54,7 @@ README.md, SECURITY.md, Agent.md, Spec.md, Context.md
 - **Nuvem sem vendor:** conceito primeiro, com mapa de tradução entre provedores.
 - Chaves de `localStorage` **únicas por documento** (trilha, modo teste, fila de revisão, exercícios).
 - O timer Pomodoro é um widget opcional compartilhado nas páginas ativas: começa identificado como “Técnica Pomodoro”, sem mostrar minutos ou iniciar sozinho; a configuração é salva em `ferramentas/pomodoro.html` (`site.pomodoro.config.v1`) e a sessão usa `site.pomodoro.session.v1`. Som local só após gesto explícito.
-- Na semana, cada documento do dia é um link direto; a tela inicial marca de quem é a vez, sem abrir janela de escolha.
+- Na semana, cada documento do dia é um link direto, sem janela de escolha.
 - Chave de API de terceiros (MicroLearning) fica só no `localStorage`, nunca no código nem em backup exportado (ver `SECURITY.md`).
 
 ---

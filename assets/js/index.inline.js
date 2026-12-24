@@ -1,5 +1,5 @@
-/* Tela inicial: o que ler, revisar e construir hoje, o progresso das trilhas e a semana.
- * Depende de indice.js (topicos e marcos) e dados.js (progresso salvo). */
+/* Tela inicial: a etapa do projeto para fazer hoje, a revisao, o progresso das trilhas e a semana.
+ * Depende de indice.js, titulos-simples.js, orderflow-passos.js e dados.js (progresso salvo). */
 
 var SEM=[
  {sig:"seg",tema:"Java e Prática",cor:"var(--cyan)",doc:"trilhas/java.html",ini:"19:30",fim:"22:30",slot:"seg",
@@ -75,14 +75,20 @@ var SEM=[
     "ferramentas/refinador.html":["#6fe3e1",'<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'],
     "https://thallyscezar.github.io/docs-md/":["#aab4ff",'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>']
   };
+  /* Cor e icone de cada fase do OrderFlow: sistema de pedidos, IA e nuvem. */
+  var OBRA=[
+    ["#b79bff",'<path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/>'],
+    ["#6fe3e1",'<path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/>'],
+    ["#5bb8ff",'<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 0 7z"/>']
+  ];
   function visual(url){return VISUAL[url]||["#b79bff",'<path d="M5 4h14v16H5zM9 8h6M9 12h6"/>']}
   function icone(url){
     var v=visual(url);
     return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="'+v[0]+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+v[1]+'</svg>';
   }
   /* Tres cartas com o icone do assunto entrando numa caixa. As cores vem do CSS. */
-  function arte(url){
-    var ic=visual(url)[1];
+  function arte(v){
+    var ic=v[1];
     function carta(x,y,r,n){
       return '<g class="carta c'+n+'" transform="translate('+x+' '+y+') rotate('+r+')"><rect width="104" height="76" rx="11"/>'
         +'<g transform="translate(27 13) scale(2.08)" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ic+'</g></g>';
@@ -102,61 +108,67 @@ var SEM=[
     return {feitos:n,total:d.topicos.length,proximo:prox,marcado:f};
   }
 
-  /* ---------- historico: qual opcao do dia foi aberta por ultimo ---------- */
-  var RK="site.index.alternancia.v1";
-  function historico(slot){var h=Estudos.lerJson(RK)[slot];return Array.isArray(h)?h:[]}
-  function registrar(slot,f){
-    try{
-      var r=Estudos.lerJson(RK),a=historico(slot);
-      a.unshift({f:f,t:Date.now()});r[slot]=a.slice(0,12);
-      localStorage.setItem(RK,JSON.stringify(r));
-    }catch(e){}
+  /* ---------- mao na massa: a proxima etapa do OrderFlow ---------- */
+  var PK="site.orderflow.passos.v1",MK="plano-pratica-v1",desfazer=null;
+  function gravar(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  /* A primeira etapa por fazer. Marco marcado no plano de pratica conta com todas as etapas. */
+  function etapaAtual(){
+    var passos=Estudos.lerJson(PK),marcos=Estudos.lerJson(MK),atual=null,feitas=0,total=0;
+    ORDERFLOW_PASSOS.forEach(function(m){
+      total+=m.passos.length;
+      if(marcos[m.marco]){feitas+=m.passos.length;return}
+      var falta=m.passos.filter(function(p){return !passos[p.id]});
+      feitas+=m.passos.length-falta.length;
+      if(!atual)atual={marco:m,passo:falta[0]||m.passos[m.passos.length-1]};
+    });
+    return {atual:atual,feitas:feitas,total:total};
   }
-  /* A vez e da opcao parada ha mais tempo. Sem historico, vale a ordem da lista. */
-  function daVez(dia){
-    var h=historico(dia.slot);
-    function idade(o){for(var i=0;i<h.length;i++)if(h[i].f===o.f)return i;return h.length+1}
-    return dia.opcoes.slice().sort(function(a,b){return idade(b)-idade(a)})[0];
+  function concluir(e){
+    var passos=Estudos.lerJson(PK),marcos=Estudos.lerJson(MK),m=e.marco;
+    desfazer={passo:e.passo.id,marco:m.marco};
+    passos[e.passo.id]=true;gravar(PK,passos);
+    if(m.passos.every(function(p){return passos[p.id]})){marcos[m.marco]=true;gravar(MK,marcos)}
   }
-  function link(o,slot,texto,classe,ancora){
-    return '<a'+(classe?' class="'+classe+'"':"")+' href="'+esc(o.f+(ancora?"#"+ancora:""))+'" data-slot="'+slot+'" data-doc="'+o.f+'">'+texto+'</a>';
+  function voltar(){
+    var passos=Estudos.lerJson(PK),marcos=Estudos.lerJson(MK);
+    delete passos[desfazer.passo];gravar(PK,passos);
+    if(marcos[desfazer.marco]){delete marcos[desfazer.marco];gravar(MK,marcos)}
+    desfazer=null;
   }
-
-  /* ---------- ler: o topico em que parou, se for assunto de hoje; senao, o proximo da vez ---------- */
-  function parada(){
-    var u=Estudos.lerJson("site.ultimo-topico.v1").url,p=typeof u==="string"?u.split("#"):[],d=docDe(p[0]);
-    if(!d)return null;
-    for(var i=0;i<d.topicos.length;i++)if(d.topicos[i][0]===p[1])return {doc:d,i:i};
-    return null;
+  function barra(atual){
+    var feitos=Estudos.lerJson(MK);
+    return '<div class="marcos" aria-hidden="true">'+ORDERFLOW_PASSOS.map(function(m){return '<i class="'+(feitos[m.marco]?"ok":m===atual?"agora":"")+'"></i>'}).join("")+'</div>';
   }
-  function passoLer(){
-    var p=parada(),o=null,d,a,i,parou=false;
-    if(p&&!andamento(p.doc).marcado[p.doc.topicos[p.i][0]]){
-      o=hoje.opcoes.filter(function(x){return x.f===p.doc.url})[0]||null;
-      parou=!!o;
+  function passoFazer(){
+    var e=etapaAtual(),a=e.atual,n=a?+a.marco.marco.slice(1):12,v=OBRA[n<5?0:n<10?1:2],volta=desfazer?'<button type="button" class="outra" id="desfazer">Desfazer</button>':"";
+    q("passoFazer").parentNode.style.setProperty("--c",v[0]);
+    q("dt").textContent="Mão na massa: projeto OrderFlow";
+    if(!a){
+      q("h1").textContent="O OrderFlow está pronto";q("h1").className="";
+      q("passoFazer").innerHTML='<p class="onde">Você fez as '+e.total+' etapas. Agora use o que aprendeu em um problema seu.</p>'+barra(null)+arte(v)
+        +'<div class="acoes"><a class="ir" href="trilhas/ia.html#t7-ancora">Começar o meu projeto</a>'+volta+'</div>';
+      q("ajuda").innerHTML='<li><a href="lab/plano-de-pratica.html">'+icone("lab/projetos.html")+'Rever o plano de prática</a></li>';
+      return;
     }
-    if(!o)o=daVez(hoje);
-    d=docDe(o.f);
-    var titulo=o.nome,onde=o.nota,tecnico="",ancora="",acao="Abrir";
-    if(d){
-      a=andamento(d);i=parou?p.i:a.proximo;
-      if(i<0){onde="Você dominou os "+a.total+" tópicos. Abra para revisar."}
-      else{
-        ancora=d.topicos[i][0];titulo=simples(d.url,ancora,d.topicos[i][1]);
-        if(titulo!==d.topicos[i][1])tecnico=d.topicos[i][1];
-        onde="Tópico "+(i+1)+" de "+a.total+", 40\u00a0min.";
-        acao=parou?"Continuar lendo":"Ler este tópico";
-      }
-    }
-    var outras=hoje.opcoes.filter(function(x){return x!==o});
-    q("passoLer").parentNode.style.setProperty("--c",visual(o.f)[0]);
-    q("dt").textContent=(parou?"Continue sua leitura: ":"Próxima leitura: ")+o.nome;
-    q("h1").textContent=titulo;
-    q("h1").className=titulo.length>58?"longo":titulo.length>30?"medio":"";
-    q("passoLer").innerHTML='<p class="onde">'+esc(onde)+'</p>'+(tecnico?'<p class="tecnico">Nome na trilha: '+esc(tecnico)+'</p>':"")+arte(o.f)
-      +'<div class="acoes">'+link(o,hoje.slot,acao,"ir",ancora)
-      +outras.map(function(x){return link(x,hoje.slot,"Ou "+esc(x.nome),"outra")}).join("")+'</div>';
+    var p=a.passo,t=p.titulo;
+    q("h1").textContent=t;
+    q("h1").className=t.length>58?"longo":t.length>30?"medio":"";
+    q("passoFazer").innerHTML='<p class="onde">Etapa '+(e.feitas+1)+' de '+e.total+(e.feitas?".":". O OrderFlow é o sistema de pedidos de uma loja. Você constrói do zero, um pedaço por vez.")+'</p>'+barra(a.marco)
+      +'<ol class="tarefas">'+p.fazer.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ol>'
+      +'<p class="pronto"><b>Fica pronto quando</b> '+esc(p.pronto.charAt(0).toLowerCase()+p.pronto.slice(1))+'</p>'+arte(v)
+      +'<div class="acoes"><button type="button" class="ir" id="concluir">Terminei esta etapa</button>'+volta+'</div>';
+    q("ajuda").innerHTML=p.leia.map(function(u){
+      var x=u.split("#"),d=docDe(x[0]),top=d&&d.topicos.filter(function(y){return y[0]===x[1]})[0];
+      return '<li><a href="'+esc(u)+'">'+icone(x[0])+'<span>'+esc(simples(x[0],x[1],top?top[1]:u))+'</span></a></li>';
+    }).join("")+'<li><a href="lab/plano-de-pratica.html#'+a.marco.marco+'">'+icone("lab/projetos.html")+'<span>Ver o plano completo</span></a></li>';
   }
+  q("passoFazer").addEventListener("click",function(ev){
+    var b=ev.target.closest("button");
+    if(!b)return;
+    if(b.id==="concluir")concluir(etapaAtual().atual);else voltar();
+    pintarHoje();
+    q("h1").focus();
+  });
 
   /* ---------- revisar ---------- */
   function passoRevisar(){
@@ -167,17 +179,6 @@ var SEM=[
         var u=String(r.url).split("#");
         return '<li><a href="'+esc(r.url)+'">'+esc(simples(u[0].split("?")[0],u[1],r.t))+'</a></li>';
       }).join("")+'</ul>';
-  }
-
-  /* ---------- construir ---------- */
-  function passoConstruir(){
-    var feitos=Estudos.lerJson("plano-pratica-v1"),ms=ESTUDOS_INDICE.marcos,m=null;
-    for(var i=0;i<ms.length&&!m;i++)if(!feitos[ms[i].id])m=ms[i];
-    var barra='<div class="marcos" aria-hidden="true">'+ms.map(function(x){return '<i class="'+(feitos[x.id]?"ok":x===m?"agora":"")+'"></i>'}).join("")+'</div>';
-    if(!m)return '<p class="nota">Os '+ms.length+' marcos estão prontos.</p><a class="marco" href="trilhas/ia.html#t7-ancora">Começar o seu projeto próprio</a>'+barra;
-    return '<p class="nota">Marco '+(+m.id.slice(1))+' de '+ms.length+', no resto do tempo</p>'
-      +'<a class="marco" href="lab/plano-de-pratica.html#'+m.id+'">'+esc(simples("lab/plano-de-pratica.html",m.id,m.titulo))+'</a>'+barra
-      +(m.leia.length?'<details><summary>O que ler antes</summary>'+m.leia.map(function(l){return '<a href="'+esc(l[1])+'">'+esc(l[0])+'</a>'}).join(", ")+'</details>':"");
   }
 
   /* ---------- trilhas ---------- */
@@ -194,9 +195,8 @@ var SEM=[
   }
 
   function pintarHoje(){
-    passoLer();
+    passoFazer();
     q("passoRevisar").innerHTML=passoRevisar();
-    q("passoConstruir").innerHTML=passoConstruir();
     q("trilhas").innerHTML=trilhas();
     var p=Estudos.progresso();
     q("progressMount").textContent=p.topicos+" de "+p.totalTopicos+" tópicos dominados, contando os cadernos"+(p.acertos?". "+(p.acertos===1?"1 exercício acertado":p.acertos+" exercícios acertados"):"");
@@ -207,13 +207,9 @@ var SEM=[
   q("wk").innerHTML=SEM.map(function(x,i){
     return '<div class="day'+(i===dow?" now":"")+'"'+(i===dow?' aria-current="date"':"")+' title="'+esc(x.livre||(x.ini+" às "+x.fim))+'"><b>'+x.sig.charAt(0).toUpperCase()+x.sig.slice(1)+'</b>'
       +'<span class="icones">'+x.opcoes.map(function(o){return icone(o.f)}).join("")+'</span><div>'
-      +x.opcoes.map(function(o){return link(o,x.slot,esc(o.nome))}).join("")+'</div></div>';
+      +x.opcoes.map(function(o){return '<a href="'+esc(o.f)+'">'+esc(o.nome)+'</a>'}).join("")+'</div></div>';
   }).join("");
 
-  document.addEventListener("click",function(e){
-    var a=e.target.closest("a[data-slot]");
-    if(a)registrar(a.dataset.slot,a.dataset.doc);
-  });
   document.querySelectorAll(".atalhos a,.atalhos button").forEach(function(el){
     el.insertAdjacentHTML("afterbegin",icone(el.getAttribute("href")||"pomodoro"));
   });

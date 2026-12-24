@@ -80,19 +80,24 @@ test('2. Tema Dracula estrito e meta viewport responsivo em todos os documentos'
   }
 });
 
-test('2b. Todo tópico da semana e todo marco têm título simples para o cartão da tela inicial', () => {
+test('2b. Títulos simples e etapas do OrderFlow acompanham os tópicos e os marcos', () => {
   const window = {};
-  for (const arquivo of ['assets/js/indice.js', 'assets/js/titulos-simples.js']) {
+  for (const arquivo of ['assets/js/indice.js', 'assets/js/titulos-simples.js', 'assets/js/orderflow-passos.js']) {
     new Function('window', fs.readFileSync(path.join(RAIZ, arquivo), 'utf8'))(window);
   }
   const { docs, marcos } = window.ESTUDOS_INDICE;
-  const esperados = { 'lab/plano-de-pratica.html': marcos.map((m) => m.id) };
+  const esperados = {};
   const inicio = fs.readFileSync(path.join(RAIZ, 'assets/js/index.inline.js'), 'utf8');
   for (const d of docs) if (inicio.includes(`{f:"${d.url}"`)) esperados[d.url] = d.topicos.map((t) => t[0]);
   assert.deepEqual(Object.keys(window.ESTUDOS_TITULOS).sort(), Object.keys(esperados).sort());
   for (const [url, ids] of Object.entries(esperados)) {
     assert.deepEqual(Object.keys(window.ESTUDOS_TITULOS[url]).sort(), [...ids].sort(), `Títulos simples desatualizados: ${url}`);
   }
+  assert.deepEqual(window.ORDERFLOW_PASSOS.map((m) => m.marco), marcos.map((m) => m.id));
+  const topicos = new Set(docs.flatMap((d) => d.topicos.map((t) => `${d.url}#${t[0]}`)));
+  const passos = window.ORDERFLOW_PASSOS.flatMap((m) => m.passos);
+  assert.equal(new Set(passos.map((p) => p.id)).size, passos.length, 'Etapa do OrderFlow com id repetido');
+  for (const p of passos) for (const u of p.leia) assert.ok(topicos.has(u), `Etapa ${p.id} aponta para um tópico que não existe: ${u}`);
 });
 
 test('3. Ausência da armadilha de realce de sintaxe em cascata (corrupção de tags ou vazamento como texto)', () => {
@@ -263,8 +268,8 @@ test('9. Existência dos elementos de interação fundamentais em index.html', (
     'btnRestaurarJson',
     'progressMount',
     'passoRevisar',
-    'passoLer',
-    'passoConstruir',
+    'passoFazer',
+    'ajuda',
     'wk'
   ];
 

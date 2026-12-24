@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const RAIZ = path.resolve(new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 
@@ -133,18 +134,17 @@ test('5. Contrato do Cronograma Semanal (SEM) em index.html', () => {
     assert.equal(dia.sig, diasEsperados[idx], `Dia ${idx} deve ter sigla ${diasEsperados[idx]}`);
     assert.ok(dia.tema, `Dia ${dia.sig} sem tema`);
     assert.ok(dia.cor, `Dia ${dia.sig} sem cor definida`);
+    assert.ok(dia.opcoes?.length, `Dia ${dia.sig} sem documentos`);
+    for (const o of dia.opcoes) {
+      assert.ok(o.nome && fs.existsSync(path.join(RAIZ, o.f)), `Opcao de ${dia.sig} sem nome ou sem arquivo: ${o.f}`);
+    }
     if (dia.doc) {
       assert.ok(fs.existsSync(path.join(RAIZ, dia.doc)), `Documento principal de ${dia.sig} não existe: ${dia.doc}`);
     }
   });
 
-  // Terça-feira (opções de alternância)
-  const terca = sem[1];
-  assert.ok(terca.opcoes || terca.doc2, 'Terça-feira deve ter opções de alternância (Spring/Mensageria)');
-
-  // Sábado (opções de alternância)
-  const sabado = sem[5];
-  assert.ok(sabado.doc2, 'Sábado deve ter documento alternativo (Inglês/Oratória)');
+  assert.ok(sem[1].opcoes.length > 1, 'Terça-feira alterna Spring e Mensageria');
+  assert.ok(sem[5].opcoes.length > 1, 'Sábado alterna Inglês, Oratória e dúvidas');
 });
 
 test('6. Contrato de Segurança de Backup e Restauração', () => {
@@ -238,8 +238,6 @@ test('8. Balanço de tags de bloco estruturais por tópico (article, section, di
 test('9. Existência dos elementos de interação fundamentais em index.html', () => {
   const indexHtml = lerComScripts('index.html');
   const idsObrigatorios = [
-    'auraWrap',
-    'aura',
     'btnPalette',
     'btnBackup',
     'paletteScrim',
@@ -249,8 +247,9 @@ test('9. Existência dos elementos de interação fundamentais em index.html', (
     'btnExportarJson',
     'btnRestaurarJson',
     'progressMount',
-    'mdl',
-    'mdlBox',
+    'passoRevisar',
+    'passoLer',
+    'passoConstruir',
     'wk'
   ];
 
@@ -347,4 +346,31 @@ test('11. Inventário de documentos consistente entre Acervo, busca global e REA
     assert.ok(fs.readFileSync(path.join(RAIZ, 'README.md'), 'utf8').includes(`(${doc})`), `${doc} está fora do inventário do README`);
   }
   assert.equal(arquivosAcervo.length, documentos.length, 'Acervo contém documentos fora do inventário oficial');
+});
+
+test('12. Índice de tópicos e marcos em dia com as páginas', () => {
+  execFileSync(process.execPath, [path.join(RAIZ, 'scripts/gera-indice.mjs'), '--conferir'], { stdio: 'pipe' });
+});
+
+test('13. O backup leva todas as chaves de progresso e nenhuma chave de API', () => {
+  const janela = {};
+  new Function('window', 'document', fs.readFileSync(path.join(RAIZ, 'assets/js/dados.js'), 'utf8'))(
+    janela, { getElementById: () => null }
+  );
+  const eh = janela.Estudos.ehProgresso;
+
+  // Toda chave declarada nos scripts das paginas (KEY="...", KEYT="...", RK="...") precisa entrar.
+  const dir = path.join(RAIZ, 'assets/js');
+  const chaves = new Set();
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+    const js = fs.readFileSync(path.join(dir, f), 'utf8');
+    for (const m of js.matchAll(/\b(?:KEY[A-Z]?|RK|CHAVE|REV_KEY|SETTINGS_KEY|SESSION_KEY)\s*=\s*["']([^"']+)["']/g)) chaves.add(m[1]);
+  }
+  assert.ok(chaves.size > 35, `Poucas chaves encontradas (${chaves.size}); o padrao da busca mudou?`);
+  for (const k of chaves) assert.ok(eh(k), `A chave ${k} ficaria fora do backup`);
+  for (const k of ['pratica.ex.ex-1', 'ml.streak', 'quiz_xp', 'site.ultimo-topico.v1']) assert.ok(eh(k), k);
+
+  for (const k of ['gemini_api_key', 'refinador_groq_api_key', '__proto__', 'constructor', 'qualquer-outra']) {
+    assert.ok(!eh(k), `${k} nao pode entrar no backup`);
+  }
 });

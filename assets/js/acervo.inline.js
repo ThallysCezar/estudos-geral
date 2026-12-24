@@ -1,35 +1,31 @@
-/* Extraido de acervo.html para tirar o JS do caminho critico de renderizacao.
- * Carregado com <script defer>: roda depois do HTML ser analisado, na mesma
- * ordem em que os blocos apareciam no documento.
- * Gerado por scripts/extrai-js-inline.mjs. Edite o HTML de origem, nao aqui. */
-
-/* ---------- bloco 1 de 1 ---------- */
+/* Acervo: indice dos documentos, filtro e ordem de leitura.
+ * A busca (Ctrl+K) fica em busca.js e o backup em dados.js. */
 
 var DOCS=[
  {n:"01",nome:"Java completo",curto:"Java",file:"trilhas/java.html",cor:"var(--cyan)",hex:"#8be9fd",nos:136,top:51,
-  desc:"Da plataforma ao runtime em produção: escolha entre a Versão V1 (Vault) ou a Versão V2 (7 Pilares Didáticos & Lab Interativo de Concorrência: JMM, JIT C1/C2, Virtual Threads e GC). Ao clicar, abre o modal de escolha.",
+  desc:"Da plataforma ao runtime em produção: valores e referências, coleções, JDBC, concorrência, virtual threads, coletor de lixo e diagnóstico da JVM.",
   tags:["JMM","Virtual Threads","GC"],
-  chaves:"java v1 v2 jvm generics coleções collections list map set stream lambda equals hashcode imutabilidade referência exceção try-with-resources jdbc sql pool concorrência thread synchronized volatile atomic executor java memory model jmm garbage collector gc heap performance bytecode classloader record optional"},
+  chaves:"java jvm generics coleções collections list map set stream lambda equals hashcode imutabilidade referência exceção try-with-resources jdbc sql pool concorrência thread synchronized volatile atomic executor java memory model jmm garbage collector gc heap performance bytecode classloader record optional"},
  {n:"02",nome:"Spring completo",curto:"Spring",file:"trilhas/spring.html",cor:"var(--purple)",hex:"#bd93f9",nos:90,top:57,
-  desc:"Do container de IoC à produção: escolha entre a Versão V1 (Vault) ou a Versão V2 (7 Pilares Didáticos: Spring Boot 3, CGLIB internals, Testcontainers e observabilidade). Ao clicar, abre o modal de escolha.",
+  desc:"Do container de IoC à produção: ciclo de vida do bean, proxies, transação, MVC, segurança, Testcontainers e observabilidade.",
   tags:["IoC","CGLIB","Testcontainers"],
-  chaves:"spring v1 v2 boot ioc injeção dependência bean escopo ciclo de vida configuration component autowired aop proxy cglib transactional transação jpa hibernate repository mvc controller requisição filtro interceptor validação exception handler actuator profile properties teste mockmvc"},
+  chaves:"spring boot ioc injeção dependência bean escopo ciclo de vida configuration component autowired aop proxy cglib transactional transação jpa hibernate repository mvc controller requisição filtro interceptor validação exception handler actuator profile properties teste mockmvc"},
  {n:"03",nome:"Arquitetura completa",curto:"Arquitetura",file:"trilhas/arquitetura.html",cor:"var(--gold)",hex:"#f1fa8c",nos:105,top:55,
-  desc:"O que arquitetura é de verdade: escolha entre a Versão V1 (Vault) ou a Versão V2 (7 Pilares Didáticos & Simulador Circuit Breaker com estados CLOSED/OPEN/HALF-OPEN, Saga e Outbox). Ao clicar, abre o modal de escolha.",
+  desc:"Como traçar fronteiras e justificar decisões: SOLID, estilos, DDD, consistência, saga, resiliência, contratos e ADR.",
   tags:["SOLID","Circuit Breaker","C4"],
-  chaves:"arquitetura v1 v2 solid conway acoplamento coesão hexagonal clean camadas monolito microserviço ddd domínio agregado bounded context evento consistência eventual saga cap escala resiliência disjuntor circuit breaker segurança observabilidade adr decisão documentação c4 trade-off"},
+  chaves:"arquitetura solid conway acoplamento coesão hexagonal clean camadas monolito microserviço ddd domínio agregado bounded context evento consistência eventual saga cap escala resiliência disjuntor circuit breaker segurança observabilidade adr decisão documentação c4 trade-off"},
  {n:"04",nome:"Docker e Kubernetes completo",curto:"Docker e Kubernetes",file:"trilhas/docker-kubernetes.html",cor:"var(--lime)",hex:"#50fa7b",nos:74,top:36,
-  desc:"Do processo isolado ao cluster: escolha entre a Versão V1 (Vault) ou a Versão V2 (7 Pilares Didáticos & Simulador Interativo de Probes Liveness/Readiness, multi-stage e cgroups). Ao clicar, abre o modal de escolha.",
+  desc:"Do processo isolado ao cluster: namespaces, cgroups, imagens, PID 1, probes, recursos, rollout e HPA.",
   tags:["cgroups","Probes","HPA"],
-  chaves:"docker v1 v2 container namespace cgroup imagem camada layer cache dockerfile entrypoint cmd pid 1 sinal volume rede bridge compose kubernetes k8s pod deployment replicaset service ingress configmap secret probe liveness readiness recurso request limit rollout rollback hpa autoescalonamento kubectl linux terminal"},
+  chaves:"docker container namespace cgroup imagem camada layer cache dockerfile entrypoint cmd pid 1 sinal volume rede bridge compose kubernetes k8s pod deployment replicaset service ingress configmap secret probe liveness readiness recurso request limit rollout rollback hpa autoescalonamento kubectl linux terminal"},
  {n:"05",nome:"Nuvem completo",curto:"Nuvem",file:"trilhas/nuvem.html",cor:"var(--orange)",hex:"#ffb86c",nos:51,top:48,
-  desc:"Conceitual e sem vendor: escolha entre a Versão V1 (Vault) ou a Versão V2 (7 Pilares Didáticos & Simulador Interativo de Subnets VPC/CIDR, matriz comparativa e FinOps). Ao clicar, abre o modal de escolha.",
+  desc:"O conceito primeiro, com a tradução entre provedores: compute, rede, identidade, armazenamento, infraestrutura como código e custo.",
   tags:["VPC/CIDR","IAM","FinOps"],
-  chaves:"nuvem v1 v2 cloud aws azure google gcp oracle vmware compute vm instância serverless lambda função rede vpc subnet balanceador storage bucket s3 blob banco rds identidade iam papel role mensageria fila sqs observabilidade métrica log terraform iac infraestrutura como código nuvem privada custo billing região zona"},
+  chaves:"nuvem cloud aws azure google gcp oracle vmware compute vm instância serverless lambda função rede vpc subnet balanceador storage bucket s3 blob banco rds identidade iam papel role mensageria fila sqs observabilidade métrica log terraform iac infraestrutura como código nuvem privada custo billing região zona"},
  {n:"06",nome:"Mensageria e RabbitMQ completo",curto:"Mensageria",file:"trilhas/mensageria.html",cor:"var(--pink)",hex:"#ff79c6",nos:87,top:48,
-  desc:"Da fila à operação confiável: escolha entre a Versão V1 (Vault) ou a Versão V2 (7 Pilares Didáticos: AMQP, Dead Letter Queue, Outbox Pattern e Kafka). Ao clicar, abre o modal de escolha.",
+  desc:"Da fila à operação confiável: AMQP, confirms, ack, DLQ, idempotência, outbox, saga e Kafka na prática.",
   tags:["AMQP","DLQ","Outbox"],
-  chaves:"mensageria v1 v2 mensagem rabbitmq amqp exchange direct topic fanout headers routing key fila queue binding publisher confirm ack nack manual prefetch qos retry dlq dead letter idempotência outbox saga spring amqp listener quorum queue kafka partição offset ordem entrega duplicada"},
+  chaves:"mensageria mensagem rabbitmq amqp exchange direct topic fanout headers routing key fila queue binding publisher confirm ack nack manual prefetch qos retry dlq dead letter idempotência outbox saga spring amqp listener quorum queue kafka partição offset ordem entrega duplicada"},
  {n:"07",nome:"Conceitos de Backend completo",curto:"Conceitos de Backend",file:"cadernos/conceitos-backend.html",cor:"var(--gold)",hex:"#f1fa8c",nos:64,top:31,
   desc:"O caderno de dúvidas, fora da sequência: gargalos e escala, race condition, locks pessimista/otimista/distribuído, idempotência, rate limit e disjuntor, índices e JOINs, sessão versus JWT, OAuth2 e PKCE, upload, observabilidade, deploy e rollback.",
   tags:["locks","JWT","índices"],
@@ -59,9 +55,9 @@ var DOCS=[
    tags:["reavaliação","SBI","narrar"],
    chaves:"oratoria comunicacao falar em publico ansiedade nervosismo reavaliacao reappraisal estou empolgado alison wood brooks exposicao gradual evitacao gravacao respiracao estrutura frase unica tese tres apoios slide por ultimo tempo cronometro decisao tecnica adr restricao opcoes escolha preco trade-off nao tecnico risco custo prazo postmortem sem culpado blameless timeline entrevista prova oral narrar em voz alta pensar sem narrar perguntar antes pergunta hostil nao sei conduzir o tempo palco palestra meetup abertura problema uma ideia video comecar pequeno conversa dificil sbi situacao comportamento impacto intencao feedback discordar de quem decide discordar e comprometer-se receber critica reuniao tomar a vez conduzir recapitular decisao dono prazo escrita rfc proposta leitura em diagonal toastmasters pathways clube prep cnv marshall rosenberg linguagem nao verbal storytelling loom"},
   {n:"14",nome:"Inteligência Artificial",curto:"IA",file:"trilhas/ia.html",cor:"var(--purple)",hex:"#bd93f9",nos:65,top:37,
-   desc:"Toda a área de IA do vault e a engenharia moderna: escolha entre a Versão V1 (fundações, notas atômicas do vault, prompt, embedding e ofício) ou a Versão V4 (6 grandes níveis didáticos com mapas conceituais: Transformers & RoPE, Speculative Decoding & MoE, SDD, Spring AI, pgvector, Topologias Multi-Agente e Evals com Test Harness). Ao clicar, abre o modal de escolha.",
+   desc:"Do token ao agente em produção: como o modelo funciona, prompt, RAG com pgvector, ferramentas, MCP, avaliação, segurança e projetos.",
    tags:["6 Grandes Níveis","Didática Visual"],
-   chaves:"ia v1 v4 inteligencia artificial ai engineering modelo llm token previsao proximo token janela de contexto alucinacao transformer attention qkv rope rotary position embedding scaled dot product speculative decoding draft model moe mixture of experts embedding pgvector qdrant hnsw ann busca semantica rag semantic chunking hyde query rewriting prompt engineering saida estruturada json schema function calling tool calling sdd spec driven development agentes subagentes react loop multi agente supervisor debate consenso checkpointing langgraph crewai mcp test harness quality gate eval recall mrr llm as a judge prompt injection dual llm caching semantico redis"},
+   chaves:"ia inteligencia artificial ai engineering modelo llm token previsao proximo token janela de contexto alucinacao transformer attention qkv rope rotary position embedding scaled dot product speculative decoding draft model moe mixture of experts embedding pgvector qdrant hnsw ann busca semantica rag semantic chunking hyde query rewriting prompt engineering saida estruturada json schema function calling tool calling sdd spec driven development agentes subagentes react loop multi agente supervisor debate consenso checkpointing langgraph crewai mcp test harness quality gate eval recall mrr llm as a judge prompt injection dual llm caching semantico redis"},
  {n:"15",nome:"Governança e segurança de TI",curto:"Governança",file:"cadernos/governanca-seguranca.html",cor:"var(--cyan)",hex:"#8be9fd",nos:0,top:0,radar:false,
   meta:"Caderno de fundamentos · governança, risco e segurança",
   desc:"Fundamentos de governança de TI, alinhamento com o negócio, risco, controles, IAM, privacidade e LGPD, desenvolvimento seguro, resposta a incidentes e continuidade. Inclui aplicação prática em uma API Java/Spring com RabbitMQ.",
@@ -120,20 +116,20 @@ var FIO=[
 ];
 
 var ORD=[
- {u:"comece aqui",b:"Java completo",s:"É a base dos outros seis: sem valores e referências, concorrência e JDBC, o resto vira decoreba.",file:"trilhas/java.html",cor:"var(--cyan)"},
+ {u:"comece aqui",b:"Java completo",s:"É a base dos outros: sem valores e referências, concorrência e JDBC, o resto vira decoreba.",file:"trilhas/java.html",cor:"var(--cyan)"},
  {u:"depois",b:"Spring completo",s:"Cada mecanismo do Spring resolve um problema que o Java puro deixa na sua mão.",file:"trilhas/spring.html",cor:"var(--purple)"},
  {u:"depois",b:"Mensageria e RabbitMQ",s:"Entra melhor com Spring na cabeça: o listener e as transações são metade do assunto.",file:"trilhas/mensageria.html",cor:"var(--pink)"},
  {u:"depois",b:"Arquitetura completa",s:"Só faz sentido quando você já sentiu o acoplamento doer no código dos anteriores.",file:"trilhas/arquitetura.html",cor:"var(--gold)"},
  {u:"depois",b:"Docker e Kubernetes",s:"Empacotar exige saber o que a aplicação precisa: portas, sinais, memória, saúde.",file:"trilhas/docker-kubernetes.html",cor:"var(--lime)"},
  {u:"por fim",b:"Nuvem completo",s:"É o mapa por cima de tudo. Lido antes, é vocabulário; lido depois, é decisão.",file:"trilhas/nuvem.html",cor:"var(--orange)"},
  {u:"em qualquer ponto",b:"Conceitos de Backend",s:"O caderno de dúvidas não tem lugar na fila: é consulta, sempre que travar.",file:"cadernos/conceitos-backend.html",cor:"var(--gold)"},
- {u:"em paralelo",b:"Biblioteca",s:"A estante acompanha tudo: leia um livro por vez, no ritmo dos outros seis. Comece pelo Fundamentals.",file:"cadernos/biblioteca.html",cor:"var(--purple)"},
+ {u:"em paralelo",b:"Biblioteca",s:"A estante acompanha tudo: leia um livro por vez, no seu ritmo. Comece pelo Fundamentals.",file:"cadernos/biblioteca.html",cor:"var(--purple)"},
  {u:"sábado, e 20 min por dia",b:"Inglês técnico",s:"Já tem dia marcado: o sábado. Mas o ganho vem da constância diária — o bloco de sábado é para shadowing e gravação, que pedem tempo seguido.",file:"cadernos/ingles.html",cor:"var(--cyan)"},
  {u:"sábado, uma gravação",b:"Oratória e comunicação",s:"Divide o sábado com o inglês. Não depende de saber mais nada: o material das falas sai das decisões que você já tomou.",file:"cadernos/oratoria.html",cor:"var(--gold)"},
  {u:"em paralelo, desde já",b:"Git completo",s:"Ferramenta de todo dia. O marco 04 — desfazer e recuperar — é o que muda a relação com a ferramenta; faça esse primeiro.",file:"cadernos/git.html",cor:"var(--pink)"},
  {u:"em paralelo, desde já",b:"Linux e terminal",s:"É o térreo: todos os outros pressupõem terminal. Não precisa terminar antes de começar o resto — mas quanto antes entrar, menos coisa fica inexplicada.",file:"cadernos/linux.html",cor:"var(--orange)"},
- {u:"depois dos seis",b:"System Design completo",s:"Faz sentido quando você já tem os mecanismos na cabeça: aqui eles aparecem sendo escolhidos sob restrição e número.",file:"trilhas/system-design.html",cor:"var(--lime)"},
- {u:"domingo, projeto próprio",b:"Inteligência Artificial",s:"O documento de IA é para domingo: escolha no modal entre a Versão V1 (Fundações & Vault) ou a Versão V4 (Didática, Visual & 6 Níveis de Engenharia).",file:"trilhas/ia.html",cor:"var(--purple)"},
+ {u:"depois das trilhas",b:"System Design completo",s:"Faz sentido quando você já tem os mecanismos na cabeça: aqui eles aparecem sendo escolhidos sob restrição e número.",file:"trilhas/system-design.html",cor:"var(--lime)"},
+ {u:"domingo, projeto próprio",b:"Inteligência Artificial",s:"Faz mais sentido depois de Spring e Mensageria, porque os projetos usam os dois.",file:"trilhas/ia.html",cor:"var(--purple)"},
  {u:"do começo ao fim",b:"Laboratório de projetos",s:"A bancada não espera a fila terminar: cada documento lido pede o projeto correspondente na mesma semana, senão vira reconhecimento.",file:"lab/projetos.html",cor:"var(--lime)"}
 ];
 
@@ -260,403 +256,4 @@ q("find").addEventListener("input",function(){
   });
   q("findn").textContent=t?(n===1?"1 documento":n+" documentos"):"";
   q("none").classList.toggle("on",!!t&&n===0);
-});
-
-/* ================= BACKUP & RESTAURAÇÃO JSON ================= */
-var BKP_MODAL = q("backupModal");
-function abrirBackup(){
-  if(!BKP_MODAL) return;
-  BKP_MODAL.hidden = false;
-  BKP_MODAL.classList.add("open");
-  document.documentElement.style.overflow = "hidden";
-}
-function fecharBackup(){
-  if(!BKP_MODAL) return;
-  BKP_MODAL.classList.remove("open");
-  BKP_MODAL.hidden = true;
-  document.documentElement.style.overflow = "";
-}
-
-var btnBackup = q("btnBackup");
-if(btnBackup) btnBackup.addEventListener("click", abrirBackup);
-var btnFecharBkp = q("btnFecharBackup");
-if(btnFecharBkp) btnFecharBkp.addEventListener("click", fecharBackup);
-if(BKP_MODAL){
-  BKP_MODAL.addEventListener("click", function(e){
-    if(e.target === BKP_MODAL) fecharBackup();
-  });
-}
-
-var btnExportar = q("btnExportarJson");
-if(btnExportar){
-  btnExportar.addEventListener("click", function(){
-    var backup = {
-      versao: 1,
-      exportadoEm: new Date().toISOString(),
-      origem: "site-estudos",
-      dados: {}
-    };
-    try {
-      for(var i = 0; i < localStorage.length; i++){
-        var k = localStorage.key(i);
-        // Proteção estrita: NUNCA exportar chaves de API, senhas ou tokens
-        if(!k || /api_key|token|secret|credential|password|gemini/i.test(k)) continue;
-        if(k.startsWith("site.") || k.startsWith("pratica.") || k.includes("-completo-") || k.includes("-trilha-") || k.includes("-conteudo-") || k.includes("-rev-") || k.startsWith("ml.") || k === "quiz_xp"){
-          backup.dados[k] = localStorage.getItem(k);
-        }
-      }
-    } catch(err){
-      var em = q("backupMsg");
-      if(em){ em.textContent = "Não foi possível acessar o armazenamento local (navegação privativa?)."; em.style.display = "block"; }
-      return;
-    }
-    var blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json"});
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url;
-    var d = new Date();
-    a.download = "estudos-backup-" + d.toISOString().slice(0,10) + ".json";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    var msg = q("backupMsg");
-    if(msg){
-      msg.textContent = "✓ Backup exportado com sucesso (sem credenciais)!";
-      msg.style.display = "block";
-      setTimeout(function(){ msg.style.display = "none"; }, 4000);
-    }
-  });
-}
-
-var btnRestaurar = q("btnRestaurarJson");
-var fileInput = q("backupFileInput");
-if(btnRestaurar && fileInput){
-  btnRestaurar.addEventListener("click", function(){ fileInput.click(); });
-  fileInput.addEventListener("change", function(){
-    if(!fileInput.files || !fileInput.files[0]) return;
-    var file = fileInput.files[0];
-    var reader = new FileReader();
-    reader.onload = function(e){
-      try {
-        var raw = e.target.result;
-        if(typeof raw !== "string" || raw.length > 5000000){
-          alert("Arquivo excede o tamanho máximo seguro suportado (5MB).");
-          return;
-        }
-        var json = JSON.parse(raw);
-        if(!json || typeof json !== "object" || Array.isArray(json) || !json.dados || typeof json.dados !== "object" || Array.isArray(json.dados)){
-          alert("Estrutura do arquivo de backup inválida ou corrompida.");
-          return;
-        }
-        var keys = Object.keys(json.dados);
-        if(keys.length > 2500){
-          alert("Quantidade de registros no arquivo excede o limite aceito.");
-          return;
-        }
-        var count = 0;
-        for(var i = 0; i < keys.length; i++){
-          var k = keys[i];
-          // Blindagem contra Prototype Pollution e injeção de credenciais
-          if(k === "__proto__" || k === "constructor" || k === "prototype") continue;
-          if(/api_key|token|secret|credential|password|gemini/i.test(k)) continue;
-          // Validação de escopo de chaves e tipo primitivo seguro
-          if(k.startsWith("site.") || k.startsWith("pratica.") || k.includes("-completo-") || k.includes("-trilha-") || k.includes("-conteudo-") || k.includes("-rev-") || k.startsWith("ml.") || k === "quiz_xp"){
-            var val = json.dados[k];
-            if(typeof val === "string" && val.length <= 500000){
-              localStorage.setItem(k, val);
-              count++;
-            }
-          }
-        }
-        var msg = q("backupMsg");
-        if(msg){
-          msg.textContent = "✓ " + count + " chaves restauradas com validação de esquema! Atualizando...";
-          msg.style.display = "block";
-        }
-        setTimeout(function(){ location.reload(); }, 1200);
-      } catch(err){
-        alert("Erro ao validar e ler arquivo JSON: " + err.message);
-      }
-    };
-    reader.readAsText(file);
-  });
-}
-
-/* ================= UNIVERSAL COMMAND PALETTE (Ctrl+K) ================= */
-var PALETTE_DATA = [
-  {t:"Técnica Pomodoro",sub:"Configurar períodos de foco, pausas e ciclo",cat:"FERRAMENTA",url:"ferramentas/pomodoro.html",cor:"var(--cyan)"},
-  {t:"Java completo (V1)",sub:"Plataforma, JMM, concorrência, JDBC sem ORM e JVM (Vault)",cat:"DOC",url:"trilhas/java.html",cor:"var(--cyan)"},
-  {t:"Java completo (V2 - 7 Pilares)",sub:"Java 21, JMM, Virtual Threads, HikariCP, GC e simulador de concorrência",cat:"DOC V2",url:"trilhas/java.html",cor:"var(--cyan)"},
-  {t:"Spring completo (V1)",sub:"IoC, proxies CGLIB, @Transactional, MVC e Actuator (Vault)",cat:"DOC",url:"trilhas/spring.html",cor:"var(--purple)"},
-  {t:"Spring completo (V2 - 7 Pilares)",sub:"Spring Boot 3, arquitetura interna, Testcontainers e observabilidade",cat:"DOC V2",url:"trilhas/spring.html",cor:"var(--purple)"},
-  {t:"Mensageria e RabbitMQ (V1)",sub:"AMQP, confirms, ack, prefetch, DLQ, outbox e Kafka (Vault)",cat:"DOC",url:"trilhas/mensageria.html",cor:"var(--pink)"},
-  {t:"Mensageria e RabbitMQ (V2 - 7 Pilares)",sub:"Topologia AMQP, Dead Letter Queue, Outbox Pattern e resiliência",cat:"DOC V2",url:"trilhas/mensageria.html",cor:"var(--pink)"},
-  {t:"Nuvem completo (V1)",sub:"Nuvem agnóstica: AWS, Azure, GCP, FinOps e redes (Vault)",cat:"DOC",url:"trilhas/nuvem.html",cor:"var(--orange)"},
-  {t:"Nuvem completo (V2 - 7 Pilares)",sub:"VPC CIDR Simulator, AWS/Azure/GCP matrix, IAM Least Privilege e FinOps",cat:"DOC V2",url:"trilhas/nuvem.html",cor:"var(--orange)"},
-  {t:"Docker e Kubernetes (V1)",sub:"Namespaces, cgroups, PID 1, probes, rollout e HPA (Vault)",cat:"DOC",url:"trilhas/docker-kubernetes.html",cor:"var(--lime)"},
-  {t:"Docker e Kubernetes (V2 - 7 Pilares)",sub:"Probe Simulator (Liveness/Readiness), multi-stage builds e cgroups",cat:"DOC V2",url:"trilhas/docker-kubernetes.html",cor:"var(--lime)"},
-  {t:"Arquitetura completa (V1)",sub:"SOLID, Conway, DDD, Saga, consistência e ADRs (Vault)",cat:"DOC",url:"trilhas/arquitetura.html",cor:"var(--gold)"},
-  {t:"Arquitetura completa (V2 - 7 Pilares)",sub:"Circuit Breaker Simulator, Saga, Outbox, C4 Model e consistência",cat:"DOC V2",url:"trilhas/arquitetura.html",cor:"var(--gold)"},
-  {t:"Conceitos de Backend completo",sub:"Locks, race conditions, índices, JWT e War Room",cat:"DOC",url:"cadernos/conceitos-backend.html",cor:"var(--gold)"},
-  {t:"Biblioteca completa",sub:"5 livros fundamentais de arquitetura e algoritmos",cat:"DOC",url:"cadernos/biblioteca.html",cor:"var(--purple)"},
-  {t:"System Design completo",sub:"Little's Law, sharding, chaves, Bloom filter e SLAs",cat:"DOC",url:"trilhas/system-design.html",cor:"var(--lime)"},
-  {t:"Linux e terminal completo",sub:"Processos, sinais, descritores, pipes e systemd",cat:"DOC",url:"cadernos/linux.html",cor:"var(--orange)"},
-  {t:"Git completo",sub:"Grafo DAG, reflog, rebase, squash e recuperação",cat:"DOC",url:"cadernos/git.html",cor:"var(--pink)"},
-  {t:"Inglês técnico completo",sub:"Input compreensível, vocabulário e reuniões",cat:"DOC",url:"cadernos/ingles.html",cor:"var(--cyan)"},
-  {t:"Oratória e comunicação",sub:"Defesa técnica de decisões, postmortems e SBI",cat:"DOC",url:"cadernos/oratoria.html",cor:"var(--gold)"},
-  {t:"Governança e segurança de TI",sub:"Governança, risco, controles, IAM, privacidade e continuidade",cat:"DOC",url:"cadernos/governanca-seguranca.html",cor:"var(--cyan)"},
-  {t:"Finanças e investimentos",sub:"Orçamento, reserva, risco, renda fixa e variável, plano por fases, aportes e fontes oficiais",cat:"DOC",url:"cadernos/financas-investimentos.html",cor:"var(--teal)"},
-  {t:"Python para quem vem de Java",sub:"Ambiente, tipagem, Pydantic, FastAPI, pytest e ponte para IA",cat:"DOC",url:"cadernos/python-para-java.html",cor:"var(--orange)"},
-  {t:"Micro Frontends & Native Federation",sub:"Composição, Native Federation, shell resiliente, login no shell, eventos, CSS, performance e deploy",cat:"DOC",url:"cadernos/micro-frontends.html",cor:"var(--cyan)"},
-  {t:"Inteligência Artificial completo (V1)",sub:"Tokens, embeddings, RAG, tool calling, MCP e evals (Vault)",cat:"DOC",url:"trilhas/ia.html",cor:"var(--purple)"},
-  {t:"AI Engineering completo (V4 - Didática & Visual)",sub:"Os 6 Grandes Níveis com mapas conceituais: Transformers Q/K/V, RoPE, Speculative Decoding, pgvector, Multi-Agente e Evals",cat:"DOC V4",url:"trilhas/ia.html",cor:"var(--teal)"},
-  {t:"Simulados",sub:"Banco de questões das certificações: treino, simulado cronometrado e caderno de erros",cat:"DOC",url:"lab/simulados.html",cor:"var(--lime)"},
-  {t:"Certificações",sub:"A ordem das provas, trilha de 12 semanas (AZ-900 e AI-200), método e diferenciais",cat:"DOC",url:"lab/certificacoes.html",cor:"var(--lime)"},
-  {t:"Plano de prática",sub:"Um projeto principal, o OrderFlow, em três fases e doze marcos",cat:"DOC",url:"lab/plano-de-pratica.html",cor:"var(--lime)"},
-  {t:"Laboratório de projetos",sub:"Guias dos marcos do plano de prática e missões opcionais",cat:"DOC",url:"lab/projetos.html",cor:"var(--lime)"},
-  {t:"Transactional Outbox & Relay",sub:"Garantia de publicação sem dual-write e at-least-once",cat:"TEMA",url:"trilhas/mensageria.html#g2",cor:"var(--pink)"},
-  {t:"Connection Starvation no HikariCP",sub:"HTTP síncrono lento dentro de @Transactional",cat:"WAR ROOM",url:"cadernos/conceitos-backend.html#j2",cor:"var(--rose)"},
-  {t:"OOMKilled Fantasma (Exit 137)",sub:"Limite do container cgroup vs memória Off-Heap JVM",cat:"WAR ROOM",url:"cadernos/conceitos-backend.html#j1",cor:"var(--rose)"},
-  {t:"Avalanche e Poison Pill no RabbitMQ",sub:"Requeue infinito, prefetch e Dead Letter Queue",cat:"WAR ROOM",url:"cadernos/conceitos-backend.html#j3",cor:"var(--rose)"},
-  {t:"Pool de Conexões e HPA no K8s",sub:"Multiplicação perigosa de conexões sob autoescalonamento",cat:"PONTE",url:"trilhas/java.html#g2",cor:"var(--orange)"},
-  {t:"PID 1, Sinais POSIX e Graceful Shutdown",sub:"Forma shell vs exec e terminação limpa no Kubernetes",cat:"PONTE",url:"trilhas/docker-kubernetes.html#b3",cor:"var(--orange)"},
-  {t:"Java Memory Model & Concorrência",sub:"Volatile, happens-before, atomics e Virtual Threads",cat:"TEMA",url:"trilhas/java.html#p9",cor:"var(--cyan)"},
-  {t:"Proxies Spring, CGLIB e Self-Invocation",sub:"Por que @Transactional falha quando chamado internamente",cat:"TEMA",url:"trilhas/spring.html#c4",cor:"var(--purple)"},
-  {t:"Locks Pessimista, Otimista e Distribuído",sub:"SELECT FOR UPDATE, @Version e Redis Redlock",cat:"TEMA",url:"cadernos/conceitos-backend.html#p3",cor:"var(--gold)"},
-  {t:"Saga e Transações Compensatórias",sub:"Orquestração vs Coreografia e consistência eventual",cat:"TEMA",url:"trilhas/arquitetura.html#f3",cor:"var(--gold)"},
-  {t:"RAG, Embeddings e Bancos Vetoriais",sub:"Busca semântica híbrida com pgvector / Qdrant",cat:"IA",url:"trilhas/ia.html#t4-rag",cor:"var(--purple)"},
-  {t:"Constrained Decoding e Gramáticas BNF",sub:"Saída JSON estruturada estrita contra alucinações",cat:"IA",url:"trilhas/ia.html#t4-structured",cor:"var(--purple)"},
-  {t:"Protocolo MCP (Model Context Protocol)",sub:"Arquitetura de servidores de ferramentas stdio/SSE",cat:"IA",url:"trilhas/ia.html#t5-mcp",cor:"var(--purple)"},
-  {t:"Test Harness & Evals para Agentes (V4)",sub:"Benchmarking determinístico e suites de regressão em CI/CD",cat:"IA V4",url:"trilhas/ia.html#t6-harness",cor:"var(--teal)"},
-  {t:"SDD (Spec-Driven Development) & Prompts (V4)",sub:"As 4 camadas de steering e redução drástica de tokens",cat:"IA V4",url:"trilhas/ia.html#t3-sdd",cor:"var(--teal)"},
-  {t:"Agentes Autônomos & Loop ReAct (V4)",sub:"Ciclo Pensamento-Ação-Observação e padrão Orchestrator-Workers",cat:"IA V4",url:"trilhas/ia.html#t5-react",cor:"var(--teal)"},
-  {t:"Missão R03 · OrderFlow: outbox com CDC",sub:"Outbox na mesma transação e CDC com Debezium e Kafka",cat:"PROJETO",url:"lab/projetos.html",cor:"var(--lime)"},
-  {t:"Projeto P01 · CLI de Conciliação Financeira",sub:"Java puro, streaming e tratamento de arquivos",cat:"PROJETO",url:"lab/projetos.html",cor:"var(--lime)"},
-  {t:"Projeto P02 · Motor de Pagamentos com JDBC",sub:"Transações manuais e contenção de pool HikariCP",cat:"PROJETO",url:"lab/projetos.html",cor:"var(--lime)"},
-  {t:"Projeto P05 · Checkout com Idempotência e Outbox",sub:"Spring Boot, PostgreSQL e RabbitMQ",cat:"PROJETO",url:"lab/projetos.html",cor:"var(--lime)"},
-  {t:"Projeto P16 · Agente RAG com Tool Calling",sub:"Spring AI / LangChain4j e banco vetorial",cat:"PROJETO",url:"lab/projetos.html",cor:"var(--lime)"}
-];
-
-var PALETTE_MODAL = q("paletteScrim");
-var PALETTE_INP = q("paletteInput");
-var PALETTE_RES = q("paletteResults");
-var palSelectedIndex = 0;
-var palFiltered = [];
-
-function abrirPaleta(){
-  if(!PALETTE_MODAL) return;
-  PALETTE_MODAL.hidden = false;
-  PALETTE_MODAL.classList.add("open");
-  document.documentElement.style.overflow = "hidden";
-  PALETTE_INP.value = "";
-  renderPaletaResults("");
-  setTimeout(function(){ PALETTE_INP.focus(); }, 50);
-}
-function fecharPaleta(){
-  if(!PALETTE_MODAL) return;
-  PALETTE_MODAL.classList.remove("open");
-  PALETTE_MODAL.hidden = true;
-  document.documentElement.style.overflow = "";
-}
-
-function renderPaletaResults(query){
-  var qNorm = query.toLowerCase().trim();
-  palFiltered = PALETTE_DATA.filter(function(item){
-    if(!qNorm) return true;
-    return item.t.toLowerCase().includes(qNorm) || item.sub.toLowerCase().includes(qNorm) || item.cat.toLowerCase().includes(qNorm);
-  });
-  palSelectedIndex = 0;
-  if(palFiltered.length === 0){
-    PALETTE_RES.innerHTML = '<div class="palette-empty">Nenhum resultado encontrado para "' + esc(query) + '".</div>';
-    return;
-  }
-  var html = "";
-  palFiltered.forEach(function(item, idx){
-    var activeClass = idx === 0 ? " active" : "";
-    html += '<a href="' + item.url + '" class="palette-item' + activeClass + '" data-idx="' + idx + '">'
-      + '<span class="p-tag" style="background:color-mix(in srgb,' + item.cor + ' 16%,transparent);color:' + item.cor + ';border:1px solid color-mix(in srgb,' + item.cor + ' 36%,transparent)">' + item.cat + '</span>'
-      + '<div class="p-text"><span class="p-title">' + esc(item.t) + '</span><span class="p-sub">' + esc(item.sub) + '</span></div>'
-      + '<span class="palette-kbd" style="font-size:.6rem">↵</span>'
-      + '</a>';
-  });
-  PALETTE_RES.innerHTML = html;
-}
-
-if(PALETTE_INP){
-  PALETTE_INP.addEventListener("input", function(){
-    renderPaletaResults(this.value);
-  });
-  PALETTE_INP.addEventListener("keydown", function(e){
-    if(!palFiltered.length) return;
-    var items = PALETTE_RES.querySelectorAll(".palette-item");
-    if(e.key === "ArrowDown"){
-      e.preventDefault();
-      palSelectedIndex = (palSelectedIndex + 1) % palFiltered.length;
-      items.forEach(function(el, i){ el.classList.toggle("active", i === palSelectedIndex); });
-      if(items[palSelectedIndex]) items[palSelectedIndex].scrollIntoView({block:"nearest"});
-    } else if(e.key === "ArrowUp"){
-      e.preventDefault();
-      palSelectedIndex = (palSelectedIndex - 1 + palFiltered.length) % palFiltered.length;
-      items.forEach(function(el, i){ el.classList.toggle("active", i === palSelectedIndex); });
-      if(items[palSelectedIndex]) items[palSelectedIndex].scrollIntoView({block:"nearest"});
-    } else if(e.key === "Enter"){
-      e.preventDefault();
-      if(palFiltered[palSelectedIndex]){
-        location.href = palFiltered[palSelectedIndex].url;
-      }
-    }
-  });
-}
-
-var btnPal = q("btnPalette");
-if(btnPal) btnPal.addEventListener("click", abrirPaleta);
-if(PALETTE_MODAL){
-  PALETTE_MODAL.addEventListener("click", function(e){
-    if(e.target === PALETTE_MODAL) fecharPaleta();
-  });
-}
-
-document.addEventListener("keydown", function(e){
-  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){
-    e.preventDefault();
-    if(PALETTE_MODAL && !PALETTE_MODAL.hidden) fecharPaleta();
-    else abrirPaleta();
-  } else if(e.key === "Escape"){
-    if(PALETTE_MODAL && !PALETTE_MODAL.hidden) fecharPaleta();
-    if(BKP_MODAL && !BKP_MODAL.hidden) fecharBackup();
-    if(MD_IA && !MD_IA.hidden) fecharModalIA();
-  }
-});
-
-/* ---------- Modal de Escolha de IA (V1 vs V2/V3) no Acervo ---------- */
-var RK = "site.index.alternancia.v1";
-function lerRegIA(){try{return JSON.parse(localStorage.getItem(RK))||{}}catch(e){return {}}}
-function gravarIA(slot,file){
-  try{
-    var r=lerRegIA(),a=r[slot]||[];
-    a.unshift({f:file,t:Date.now()});
-    r[slot]=a.slice(0,12);
-    localStorage.setItem(RK,JSON.stringify(r));
-  }catch(e){}
-}
-function quandoIA(ts,pass){
-  var a=new Date(ts);a.setHours(0,0,0,0);
-  var b=new Date();b.setHours(0,0,0,0);
-  var n=Math.round((b-a)/864e5);
-  var dt=new Date(ts).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
-  if(n<=0)return "hoje mesmo";
-  if(n===1)return "ontem";
-  if(n<6)return "há "+n+" dias, em "+dt;
-  if(n<=10)return pass+", em "+dt;
-  return "há "+Math.round(n/7)+" semanas, em "+dt;
-}
-
-var CFG_MODAIS = {};
-var cfgAtiva = null;
-
-function doDocAcervo(cfg, f){
-  return f===cfg.doc?{f:cfg.doc,nome:cfg.label,nota:cfg.n1}:{f:cfg.doc2,nome:cfg.label2,nota:cfg.n2};
-}
-function ultimaDeIA(h,f){for(var i=0;i<h.length;i++)if(h[i].f===f)return h[i];return null}
-
-var MD_IA=q("mdlIA"),BOX_IA=q("mdlIABox"),voltarFocoIA=null;
-
-function getMDIA(){
-  if(!MD_IA) MD_IA = q("mdlIA");
-  if(!BOX_IA) BOX_IA = q("mdlIABox");
-  return MD_IA;
-}
-
-function abrirModalAcervo(cfg, el){
-  cfgAtiva = cfg;
-  voltarFocoIA = el || null;
-  var md = getMDIA(), box = BOX_IA;
-  if(!md || !box) return;
-  box.style.setProperty("--c", cfg.cor);
-  md.hidden = false;
-  document.documentElement.style.overflow = "hidden";
-  telaEscolhaAcervo(cfg);
-}
-
-function fecharModalIA(){
-  var md=getMDIA(), box=BOX_IA;
-  if(!md)return;
-  md.hidden=true;
-  document.documentElement.style.overflow="";
-  if(box) box.innerHTML="";
-  if(voltarFocoIA&&voltarFocoIA.focus)voltarFocoIA.focus();
-  voltarFocoIA=null;
-}
-function irParaAcervo(cfg, f){gravarIA(cfg.slot, f); location.href = f;}
-
-function cartaoAcervo(cfg, f, h, selo, mudo){
-  var o = doDocAcervo(cfg, f), u = ultimaDeIA(h, f);
-  var isAlt = (f === cfg.doc2 || f.includes("_v2") || f.includes("-v2") || f.includes("_v4") || f.includes("-v4"));
-  var ver = isAlt ? (cfg.doc2.includes("v4") || f.includes("v4") ? "V4" : "V2") : "V1";
-  var badgeTexto = (selo && (selo.includes("V1") || selo.includes("V2") || selo.includes("V4"))) ? selo : (ver + " · " + selo);
-  return '<button class="opt" type="button" data-f="'+o.f+'">'
-    +'<span class="bg'+(mudo?" mudo":"")+'">'+esc(badgeTexto)+'</span>'
-    +'<strong>'+esc(o.nome)+'</strong>'
-    +'<em>'+esc(o.nota)+'</em>'
-    +'<span class="qd">'+(u?"última vez: "+esc(quandoIA(u.t,cfg.passado)):"nunca aberto por aqui")+'</span>'
-    +'</button>';
-}
-
-function telaEscolhaAcervo(cfg){
-  var box = BOX_IA;
-  if(!box) return;
-  var h = lerRegIA()[cfg.slot] || [], ult = h[0] || null;
-  var sug = ult ? (ult.f === cfg.doc ? cfg.doc2 : cfg.doc) : cfg.doc;
-  var outro = sug === cfg.doc ? cfg.doc2 : cfg.doc;
-
-  var hist = ult
-    ? "Você abriu <b>"+esc(doDocAcervo(cfg, ult.f).nome)+"</b> "+esc(quandoIA(ult.t, cfg.passado))
-      +". Pela alternância, a vez é de <b>"+esc(doDocAcervo(cfg, sug).nome)+"</b> — mas quem decide é você."
-    : "Nada registrado ainda para este assunto. Escolha qual versão deseja estudar agora:";
-
-  var c1=0, c2=0;
-  h.forEach(function(e){ e.f === cfg.doc ? c1++ : c2++; });
-  var tally = h.length
-    ? esc(cfg.label)+" "+c1+" × "+esc(cfg.label2)+" "+c2+" · últimas "+h.length+" vez"+(h.length>1?"es":"")
-    : "";
-
-  var rotuloVer = (cfg.doc2 && cfg.doc2.includes("v4")) ? "versão v1 ou v4" : "versão v1 ou v2";
-  box.innerHTML = '<button class="x" type="button" data-fechar aria-label="fechar">×</button>'
-    +'<span class="kk">'+esc(cfg.sig)+' · '+rotuloVer+'</span>'
-    +'<h3 id="mdlIAT">Qual versão você quer estudar?</h3>'
-    +'<p class="hist">'+hist+'</p>'
-    +'<div class="opts">'+cartaoAcervo(cfg, sug, h, "a vez é deste")+cartaoAcervo(cfg, outro, h, ult&&ult.f===outro?"foi o último":"também dá", true)+'</div>'
-    +(tally?'<p class="tally">'+tally+'</p>':'')
-    +'<div class="pe"><button type="button" data-fechar>fechar</button>'
-    +'<span class="nb">sincronizado com o cronograma do início</span></div>';
-
-  box.querySelectorAll(".opt").forEach(function(b){
-    b.addEventListener("click", function(){
-      var f = this.dataset.f;
-      irParaAcervo(cfg, f);
-    });
-  });
-  var pri = box.querySelector(".opt"); if(pri) pri.focus();
-}
-
-/* Interceptar cliques em links do acervo que possuem V2 para abrir o modal */
-document.addEventListener("click", function(e){
-  var md = getMDIA();
-  if(md && !md.hidden){
-    if(e.target === md || (e.target.closest && e.target.closest("[data-fechar]"))){
-      fecharModalIA();
-      return;
-    }
-  }
-  var a = e.target.closest ? e.target.closest("a") : null;
-  if(!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  var h = a.getAttribute("href");
-  if(!h) return;
-  var baseH = h.split("#")[0];
-  var cfg = CFG_MODAIS[baseH];
-  if(cfg){
-    e.preventDefault();
-    abrirModalAcervo(cfg, a);
-  }
 });

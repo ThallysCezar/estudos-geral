@@ -1,6 +1,30 @@
 # Context.md — o que existe no site e em que ponto estamos
 
-Última atualização: 2026-12-11. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+Última atualização: 2026-12-24. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+
+## Simplificação: correções e piloto (2026-12-24)
+
+Pedido do Thallys: analisar o site inteiro, porque ele sente que falta algo e que está complexo demais.
+
+**Defeitos corrigidos**
+- **Código com `§0§` no lugar de comentários, strings e anotações**, em 714 blocos de 10 documentos. A regra que realça números envolvia o marcador antes de ele ser trocado de volta. Corrigida em `hl()` dos dez `*.inline.js`; o `render-check` agora falha se sobrar marcador.
+- **Backup incompleto:** ficavam de fora Java, os tópicos de IA, plano de prática, certificações e simulados. Na tela inicial, restaurar terminava em erro depois de gravar.
+- **Painel de progresso** contava os nós do mapa como se fossem tópicos e ignorava "marcar dominado" e o plano de prática.
+- **A busca lateral** apagava a seção "mapa" até recarregar a página, em todas as trilhas e cadernos com mapa.
+- Janela de escolha do dia mostrava "undefined" e falava de V1/V2; o acervo ainda descrevia versões que não existem mais.
+
+**Estrutura nova**
+- `assets/js/dados.js`: única lista de chaves de progresso, com backup e contagem (tela inicial e acervo). O contrato 13 falha se um documento novo usar chave fora dela.
+- `assets/js/indice.js`: lista de tópicos e marcos, **gerada**. Criou, renomeou ou removeu tópico ou marco: rode `node scripts/gera-indice.mjs` (contrato 12).
+- `assets/js/busca.js`: Ctrl+K único, que acha qualquer tópico.
+- Tela inicial em três passos: revisar, ler, construir. A janela de escolha saiu; o histórico de alternância continua e indica de quem é a vez.
+- **Revisão espaçada** em `quiz-engine.js` (todos os documentos): o exercício volta em 1, 3, 7, 21 e 60 dias; errou, recomeça. Chave `site.revisao.v1`.
+
+`assets/js/progress-widget.js` ficou sem uso; apagar só com OK do Thallys.
+
+**Piloto só em Mensageria, à espera da aprovação do Thallys**
+- `assets/js/leitura.js` e `assets/css/leitura.css`: um tópico por vez, escolhido pela âncora. O HTML continua inteiro; "página inteira" volta ao modo antigo.
+- 84 códigos internos no texto, como "(g2)", viraram links com o nome do tópico.
 
 ## Cinco tópicos novos (2026-12-11)
 

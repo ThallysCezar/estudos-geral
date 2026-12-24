@@ -2,7 +2,7 @@
 
 Documentos de estudo e bancada prática organizados em trilhas especializadas, cadernos de fundamentos e laboratório. As trilhas principais combinam mapa visual interativo e conteúdo aprofundado; os cadernos complementam o estudo com referências, navegação por assunto e exemplos aplicados.
 
-**→ [thallyscezar.github.io/estudos](https://thallyscezar.github.io/estudos)**
+**→ [thallyscezar.github.io/estudos-geral](https://thallyscezar.github.io/estudos-geral/)**
 
 ---
 
@@ -55,7 +55,10 @@ Documentos de estudo e bancada prática organizados em trilhas especializadas, c
 
 ## ⚡ Recursos & Inovações da Plataforma
 
-- **⚡ Pílula de MicroLearning Diário (3 Minutos)**: Desafio prático no dashboard (`index.html`) sincronizado com o cronograma semanal de estudos e contador de streak (dias seguidos).
+- **Hoje em três passos**: a tela inicial mostra o que revisar, o que ler e qual marco do OrderFlow construir.
+- **Revisão espaçada**: cada exercício respondido volta depois de 1, 3, 7, 21 e 60 dias.
+- **Busca (Ctrl+K)** em todos os tópicos do acervo.
+- **Desafio de 3 minutos** na tela inicial, com contador de dias seguidos.
 - **Pomodoro Flutuante**: Timer recolhível nas páginas ativas com ciclos de foco e pausas salvos localmente.
 - **📱 Responsividade Mobile-First com Drawer Navigation**: Menu off-canvas deslizante (`☰ Tópicos`), tabelas adaptativas e rolagem horizontal suave em snippets de código para celulares e tablets.
 - **🏠 Botão Flutuante 'Voltar ao Início'**: Botão elegante com estética Dracula Glassmorphism fixado no canto inferior direito em todas as páginas para navegação direta ao dashboard principal.

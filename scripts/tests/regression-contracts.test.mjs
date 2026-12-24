@@ -292,7 +292,6 @@ test('10. Contrato de correspondência e ordem dos pilares no chassi (Como usar 
   const docsComPilares = [
     'trilhas/arquitetura.html',
     'trilhas/docker-kubernetes.html',
-    'trilhas/java.html',
     'trilhas/nuvem.html',
     'trilhas/spring.html'
   ];
@@ -332,13 +331,13 @@ test('10. Contrato de correspondência e ordem dos pilares no chassi (Como usar 
     }
   }
 
-  // Garante que todos os 5 pilares foram amplamente inspecionados (mais de 1350 blocos verificados)
-  // Piso 250: mensageria e IA migraram para o chassi didatico (sem rotulos numerados).
-  assert.ok(totalUsar >= 250, `Esperado validar ao menos 250 blocos 'Como usar', mas encontrados ${totalUsar}`);
-  assert.ok(totalImporta >= 250, `Esperado validar ao menos 250 blocos 'Por que importa', mas encontrados ${totalImporta}`);
-  assert.ok(totalOque >= 250, `Esperado validar ao menos 250 blocos 'O que é', mas encontrados ${totalOque}`);
-  assert.ok(totalServe >= 250, `Esperado validar ao menos 250 blocos 'Para que serve', mas encontrados ${totalServe}`);
-  assert.ok(totalFunciona >= 250, `Esperado validar ao menos 250 blocos 'Como funciona', mas encontrados ${totalFunciona}`);
+  // Garante que todos os 5 pilares foram amplamente inspecionados
+  // Piso 195: mensageria e IA migraram para o chassi didatico e Java perdeu os numeros nos rotulos.
+  assert.ok(totalUsar >= 195, `Esperado validar ao menos 195 blocos 'Como usar', mas encontrados ${totalUsar}`);
+  assert.ok(totalImporta >= 195, `Esperado validar ao menos 195 blocos 'Por que importa', mas encontrados ${totalImporta}`);
+  assert.ok(totalOque >= 195, `Esperado validar ao menos 195 blocos 'O que é', mas encontrados ${totalOque}`);
+  assert.ok(totalServe >= 195, `Esperado validar ao menos 195 blocos 'Para que serve', mas encontrados ${totalServe}`);
+  assert.ok(totalFunciona >= 195, `Esperado validar ao menos 195 blocos 'Como funciona', mas encontrados ${totalFunciona}`);
 });
 
 test('11. Inventário de documentos consistente entre Acervo, busca global e README', () => {
@@ -393,4 +392,27 @@ test('13. O backup leva todas as chaves de progresso e nenhuma chave de API', ()
   for (const k of ['gemini_api_key', 'refinador_groq_api_key', '__proto__', 'constructor', 'qualquer-outra']) {
     assert.ok(!eh(k), `${k} nao pode entrar no backup`);
   }
+});
+
+test('14. Texto entre < e > não vira etiqueta HTML', () => {
+  // Um `List<Item>` sem escape some da tela, inclusive dentro de exemplos de código.
+  const conhecidas = new Set(('a abbr article aside b blockquote body br button caption circle code col colgroup '
+    + 'dd defs desc details dialog div dl dt ellipse em figcaption figure footer form g h1 h2 h3 h4 h5 h6 head header hr '
+    + 'html i iframe img input kbd label legend li line lineargradient link main mark marker meta nav noscript ol '
+    + 'optgroup option p path pattern picture polygon polyline pre q radialgradient rect s samp script section '
+    + 'select small source span stop strong style sub summary sup svg symbol table tbody td template text textarea '
+    + 'tfoot th thead time title tr tspan u ul use var video').split(' '));
+  const erros = [];
+  for (const dir of ['trilhas', 'cadernos', 'lab', 'ferramentas']) {
+    for (const nome of fs.readdirSync(path.join(RAIZ, dir)).filter((n) => n.endsWith('.html'))) {
+      const html = fs.readFileSync(path.join(RAIZ, dir, nome), 'utf8')
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
+        .replace(/="[^"]*"/g, '=""');
+      for (const m of html.matchAll(/<\/?([a-zA-Z][\w-]*)|<\?/g)) {
+        if (!m[1] || !conhecidas.has(m[1].toLowerCase())) erros.push(`${dir}/${nome}: ${html.slice(m.index, m.index + 40)}`);
+      }
+    }
+  }
+  assert.deepEqual(erros, []);
 });

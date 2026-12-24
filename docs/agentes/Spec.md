@@ -19,7 +19,7 @@ Site estático: um HTML autocontido por documento (sem framework e sem build), t
 
 - Sempre há resposta para 1, 2, 3, 4 e 6. Não pule nenhuma com "não se aplica"; se parecer não haver resposta, pense mais ou pergunte. Só a 5 é opcional.
 - As seis perguntas se somam ao resto do tópico (caso, armadilhas, prova de domínio, fixação); não substituem nada.
-- O chassi de 7 pilares já tem um bloco por pergunta. O chassi "Direto" ainda não responde todas de forma explícita (principalmente 3 e 6); a adaptação segue a regra de piloto (`Context.md`).
+- O chassi de 7 pilares já tem um bloco por pergunta. Em Java os rótulos não têm número nem emoji (2026-12-24); é o formato a seguir quando outra trilha for revista. O chassi "Direto" ainda não responde todas de forma explícita (principalmente 3 e 6); a adaptação segue a regra de piloto (`Context.md`).
 - Esta é a mesma regra do vault de notas. Assunto que nasce numa nota do vault só vem para cá com o meu OK.
 
 ---

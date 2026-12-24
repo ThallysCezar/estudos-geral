@@ -1,4 +1,4 @@
-/* Leitura de um topico por vez (piloto em trilhas/mensageria.html).
+/* Leitura de um topico por vez (trilhas/mensageria.html e trilhas/java.html).
  *
  * O documento continua inteiro no HTML; este script so escolhe o que mostrar, pelo endereco:
  *   sem ancora ou #p3   lista de topicos (a parte, se houver, fica em foco)

@@ -610,7 +610,7 @@ table.vmap td.vp{width:104px;font:700 .72rem/1.4 "Inter",sans-serif;letter-spaci
         <div class="th"><h3>As seis alavancas de escala, na ordem de tentar</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um time de engenharia gastou 3 meses fragmentando um monolito em microsserviços para tentar resolver a lentidão de uma rota de listagem de pedidos. Após o deploy distribuído, a lentidão continuava idêntica porque a query SQL executava um `SELECT *` sem paginação trazendo 120.000 linhas da tabela. A simples adição de um índice composto e paginação (`LIMIT 20`) reduziu o tempo de resposta de 6 segundos para 14 milissegundos, provando que otimização de consulta e índice deve vir antes de escala arquitetural complexa.</p>
+          <p>Um time de engenharia gastou 3 meses fragmentando um monolito em microsserviços para tentar resolver a lentidão de uma rota de listagem de pedidos. Após o deploy distribuído, a lentidão continuava idêntica porque a query SQL executava um <code>SELECT *</code> sem paginação trazendo 120.000 linhas da tabela. A simples adição de um índice composto e paginação (<code>LIMIT 20</code>) reduziu o tempo de resposta de 6 segundos para 14 milissegundos, provando que otimização de consulta e índice deve vir antes de escala arquitetural complexa.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> quando o gargalo está identificado, existem seis respostas conhecidas — e elas têm uma ordem de custo e risco. Tentar na ordem errada é como shardear um banco que precisava de um índice.</p>
@@ -841,7 +841,7 @@ teto de réplicas:    <span class="n">15</span>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um desenvolvedor configura `maximum-pool-size=200` no HikariCP de uma aplicação Spring Boot conectada a um banco MySQL com 4 vCPUs. Durante pico de carga, a latência dispara de 50ms para 4 segundos e a CPU do banco atinge 100% gasta quase inteiramente em Context Switching.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um desenvolvedor configura <code>maximum-pool-size=200</code> no HikariCP de uma aplicação Spring Boot conectada a um banco MySQL com 4 vCPUs. Durante pico de carga, a latência dispara de 50ms para 4 segundos e a CPU do banco atinge 100% gasta quase inteiramente em Context Switching.</p>
                 
                 <p class="te-instrucao">Qual é a correção técnica precisa para restabelecer a performance ótima do banco?</p>
 
@@ -899,7 +899,7 @@ teto de réplicas:    <span class="n">15</span>
         <div class="th"><h3>A janela entre ler e escrever</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">o clássico</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma API de cupons de desconto executava duas operações separadas: primeiro lia se o cupom ainda estava ativo (`SELECT used_count FROM coupons WHERE code = 'DESC50'`) e, em caso afirmativo, incrementava o contador. Durante uma transmissão com 5.000 cliques simultâneos no mesmo milissegundo, 3.200 requisições leram que o cupom de uso único ainda estava livre antes que a primeira escrita ocorresse, gerando um rombo de R$ 160.000 em descontos indevidos. A atomicidade com `UPDATE coupons SET used_count = used_count + 1 WHERE code = 'DESC50' AND used_count = 0` eliminou a janela de corrida.</p>
+          <p>Uma API de cupons de desconto executava duas operações separadas: primeiro lia se o cupom ainda estava ativo (<code>SELECT used_count FROM coupons WHERE code = 'DESC50'</code>) e, em caso afirmativo, incrementava o contador. Durante uma transmissão com 5.000 cliques simultâneos no mesmo milissegundo, 3.200 requisições leram que o cupom de uso único ainda estava livre antes que a primeira escrita ocorresse, gerando um rombo de R$ 160.000 em descontos indevidos. A atomicidade com <code>UPDATE coupons SET used_count = used_count + 1 WHERE code = 'DESC50' AND used_count = 0</code> eliminou a janela de corrida.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> o padrão perigoso é sempre o mesmo: <b>ler o estado → decidir com base nele → escrever</b>. Entre a leitura e a escrita existe uma janela, e nela outro processo pode ter mudado o mundo. O resultado passa a depender de quem chegou primeiro — que é a definição de race condition.</p>
@@ -953,7 +953,7 @@ teto de réplicas:    <span class="n">15</span>
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
                     <b>A Anatomia da Condição de Corrida (Check-Then-Act)</b>
-                    <p>O padrão `1. Ler estado atual → 2. Decidir no código → 3. Gravar novo estado`. Se duas threads executam o passo 1 antes que a primeira conclua o passo 3, ambas tomam decisões baseadas em dados obsoletos.</p>
+                    <p>O padrão <code>1. Ler estado atual → 2. Decidir no código → 3. Gravar novo estado</code>. Se duas threads executam o passo 1 antes que a primeira conclua o passo 3, ambas tomam decisões baseadas em dados obsoletos.</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -976,15 +976,15 @@ teto de réplicas:    <span class="n">15</span>
                 <div class="tr-takeaway-item alert">
                   <span class="tr-icon">⚠️</span>
                   <div>
-                    <b>Achar que a Transação `@Transactional` Evita Lost Update Automaticamente:</b>
-                    <p>Apenas colocar `@Transactional` no método Spring NÃO impede Lost Updates no isolamento Read Committed. Ambas as transações leem o saldo committed de R$ 100 e sobrescrevem a gravação uma da outra. É obrigatório usar `@Version` ou `PESSIMISTIC_WRITE`!</p>
+                    <b>Achar que a Transação <code>@Transactional</code> Evita Lost Update Automaticamente:</b>
+                    <p>Apenas colocar <code>@Transactional</code> no método Spring NÃO impede Lost Updates no isolamento Read Committed. Ambas as transações leem o saldo committed de R$ 100 e sobrescrevem a gravação uma da outra. É obrigatório usar <code>@Version</code> ou <code>PESSIMISTIC_WRITE</code>!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
                   <span class="tr-icon">💡</span>
                   <div>
                     <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em qualquer operação de saldo ou estoque: <strong>Nunca calcule o valor na memória da aplicação e salve de volta</strong>. Use atualização atômica no SQL: `UPDATE conta SET saldo = saldo - 30 WHERE id = 1 AND saldo >= 30;`.</p>
+                    <p>Em qualquer operação de saldo ou estoque: <strong>Nunca calcule o valor na memória da aplicação e salve de volta</strong>. Use atualização atômica no SQL: <code>UPDATE conta SET saldo = saldo - 30 WHERE id = 1 AND saldo >= 30;</code>.</p>
                   </div>
                 </div>
               </div>
@@ -1004,7 +1004,7 @@ teto de réplicas:    <span class="n">15</span>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Em uma aplicação de reservas de hotel, dois clientes clicam no mesmo segundo para reservar o último quarto disponível. Ambos os fluxos leram `status = DISPONIVEL` no banco de dados e ambos emitiram confirmação de reserva com sucesso para os clientes.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Em uma aplicação de reservas de hotel, dois clientes clicam no mesmo segundo para reservar o último quarto disponível. Ambos os fluxos leram <code>status = DISPONIVEL</code> no banco de dados e ambos emitiram confirmação de reserva com sucesso para os clientes.</p>
                 
                 <p class="te-instrucao">Qual anomalia clássica de concorrência ocorreu e como eliminá-la no banco de dados?</p>
 
@@ -1048,7 +1048,7 @@ teto de réplicas:    <span class="n">15</span>
         <div class="th"><h3>As cinco saídas, da mais barata à mais cara</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um arquiteto implementou um lock distribuído pesado no Redis com Redlock para coordenar o saldo de estoque de camisetas. A complexidade do TTL e a latência de rede no Redis limitaram a vazão a 120 compras por segundo. O problema foi resolvido substituindo o lock distribuído por uma simples restrição única de banco (`UNIQUE CONSTRAINT`) combinada com update atômico condicional (`WHERE saldo >= :qtd`), multiplicando a capacidade por 25 a custo computacional quase zero.</p>
+          <p>Um arquiteto implementou um lock distribuído pesado no Redis com Redlock para coordenar o saldo de estoque de camisetas. A complexidade do TTL e a latência de rede no Redis limitaram a vazão a 120 compras por segundo. O problema foi resolvido substituindo o lock distribuído por uma simples restrição única de banco (<code>UNIQUE CONSTRAINT</code>) combinada com update atômico condicional (<code>WHERE saldo >= :qtd</code>), multiplicando a capacidade por 25 a custo computacional quase zero.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> existem cinco formas conhecidas de resolver a disputa pelo último item, e elas têm custos muito diferentes. A regra é escolher a mais barata que resolve o seu caso — não a mais poderosa disponível.</p>
@@ -1089,7 +1089,7 @@ teto de réplicas:    <span class="n">15</span>
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
                     <b>Saídas 2 e 3: Lock Otimista vs Lock Pessimista</b>
-                    <p><strong>Lock Otimista (Version Column):</strong> aposta que colisões são raras; se colidir, lança exception e faz retry. <strong>Lock Pessimista (`FOR UPDATE`):</strong> bloqueia a linha no banco na leitura; garante ordem, mas segura conexões e causa filas.</p>
+                    <p><strong>Lock Otimista (Version Column):</strong> aposta que colisões são raras; se colidir, lança exception e faz retry. <strong>Lock Pessimista (<code>FOR UPDATE</code>):</strong> bloqueia a linha no banco na leitura; garante ordem, mas segura conexões e causa filas.</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -1106,7 +1106,7 @@ teto de réplicas:    <span class="n">15</span>
                   <span class="tr-icon">⚠️</span>
                   <div>
                     <b>Adotar Lock Distribuído no Redis Para Resolver Concorrência de Tabela Relacional:</b>
-                    <p>Adicionar Redis Redlock na frente de um PostgreSQL para controlar concorrência de uma linha de tabela adiciona latência de rede extra, dependência de mais um serviço e risco de falhas de split-brain quando um simples `@Version` no JPA ou `FOR UPDATE` resolveria nativamente no banco!</p>
+                    <p>Adicionar Redis Redlock na frente de um PostgreSQL para controlar concorrência de uma linha de tabela adiciona latência de rede extra, dependência de mais um serviço e risco de falhas de split-brain quando um simples <code>@Version</code> no JPA ou <code>FOR UPDATE</code> resolveria nativamente no banco!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
@@ -1274,7 +1274,7 @@ teto de réplicas:    <span class="n">15</span>
                   <span class="tr-icon">💡</span>
                   <div>
                     <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Para quebrar o Deadlock: <strong>Quebre a Espera Circular</strong>. Ordene os recursos antes de solicitar o lock (`lock(min(idA, idB)); lock(max(idA, idB));`) ou utilize timeouts estritos (`tryLock`).</p>
+                    <p>Para quebrar o Deadlock: <strong>Quebre a Espera Circular</strong>. Ordene os recursos antes de solicitar o lock (<code>lock(min(idA, idB)); lock(max(idA, idB));</code>) ou utilize timeouts estritos (<code>tryLock</code>).</p>
                   </div>
                 </div>
               </div>
@@ -1294,7 +1294,7 @@ teto de réplicas:    <span class="n">15</span>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Em um sistema bancário, o Método `transferir(origem, destino, valor)` adquire lock pessimista primeiro na conta de origem e depois na conta de destino. Duas transferências simultâneas ocorrem: Transferência 1: de Conta #10 para Conta #20. Transferência 2: de Conta #20 para Conta #10. Ambas as threads travam indefinidamente.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Em um sistema bancário, o Método <code>transferir(origem, destino, valor)</code> adquire lock pessimista primeiro na conta de origem e depois na conta de destino. Duas transferências simultâneas ocorrem: Transferência 1: de Conta #10 para Conta #20. Transferência 2: de Conta #20 para Conta #10. Ambas as threads travam indefinidamente.</p>
                 
                 <p class="te-instrucao">Qual problema ocorreu e como eliminá-lo matematicamente do código?</p>
 
@@ -1352,7 +1352,7 @@ teto de réplicas:    <span class="n">15</span>
         <div class="th"><h3>Pessimista x otimista: a aposta que você faz</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um sistema de reservas de passagens aéreas utilizava lock otimista (`@Version`) para a reserva de assentos em voos promocionais de fim de ano. Como 400 usuários disputavam os mesmos 10 assentos promocionais simultaneamente, 98% das transações falhavam repetidamente com `OptimisticLockingFailureException`, forçando retries furiosos que destruíram a CPU da aplicação. A adoção de lock pessimista pontual (`SELECT ... FOR UPDATE`) com fila de espera curta garantiu atendimento determinístico com tempo de resposta estável de 45ms.</p>
+          <p>Um sistema de reservas de passagens aéreas utilizava lock otimista (<code>@Version</code>) para a reserva de assentos em voos promocionais de fim de ano. Como 400 usuários disputavam os mesmos 10 assentos promocionais simultaneamente, 98% das transações falhavam repetidamente com <code>OptimisticLockingFailureException</code>, forçando retries furiosos que destruíram a CPU da aplicação. A adoção de lock pessimista pontual (<code>SELECT ... FOR UPDATE</code>) com fila de espera curta garantiu atendimento determinístico com tempo de resposta estável de 45ms.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> a diferença não é técnica, é de <em>aposta</em>. O lock pessimista assume que vai haver conflito e paga o preço de bloquear antes. O otimista assume que não vai e paga o preço de refazer quando erra. Escolher errado não quebra o sistema — deixa ele lento de um jeito que ninguém entende.</p>
@@ -1409,21 +1409,21 @@ Optional&lt;Produto&gt; <span class="a">findParaAtualizar</span>(<span class="a"
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
                     <b>A Aposta do Lock Otimista</b>
-                    <p>Aposta que o conflito é raro. Não trava nada durante a leitura. Adiciona um campo de controle (`version: 1`). No UPDATE: `UPDATE produto SET estoque = 4, version = 2 WHERE id = 10 AND version = 1`. Se retornar 0 linhas afetadas, outro commit passou na frente e a transação aborta.</p>
+                    <p>Aposta que o conflito é raro. Não trava nada durante a leitura. Adiciona um campo de controle (<code>version: 1</code>). No UPDATE: <code>UPDATE produto SET estoque = 4, version = 2 WHERE id = 10 AND version = 1</code>. Se retornar 0 linhas afetadas, outro commit passou na frente e a transação aborta.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
                     <b>A Aposta do Lock Pessimista</b>
-                    <p>Aposta que o conflito é frequente e inevitável. Trava a linha imediatamente no SELECT com `SELECT * FROM produto WHERE id = 10 FOR UPDATE`. Nenhuma outra transação consegue ler para escrita até que a primeira faça COMMIT ou ROLLBACK.</p>
+                    <p>Aposta que o conflito é frequente e inevitável. Trava a linha imediatamente no SELECT com <code>SELECT * FROM produto WHERE id = 10 FOR UPDATE</code>. Nenhuma outra transação consegue ler para escrita até que a primeira faça COMMIT ou ROLLBACK.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
                     <b>O Custo Oculto do Retry no Otimista</b>
-                    <p>Se você aplicar Lock Otimista em um produto de altíssima concorrência (como ingressos disputados), 99% das transações falharão com `OptimisticLockException`. O custo de processar e refazer transações em loop consumirá mais CPU do que o lock pessimista!</p>
+                    <p>Se você aplicar Lock Otimista em um produto de altíssima concorrência (como ingressos disputados), 99% das transações falharão com <code>OptimisticLockException</code>. O custo de processar e refazer transações em loop consumirá mais CPU do que o lock pessimista!</p>
                   </div>
                 </div>
               </div>
@@ -1433,7 +1433,7 @@ Optional&lt;Produto&gt; <span class="a">findParaAtualizar</span>(<span class="a"
                   <span class="tr-icon">⚠️</span>
                   <div>
                     <b>Esquecer o Tratamento de Exceção no Lock Otimista:</b>
-                    <p>Lançar `OptimisticLockException` diretamente na cara do usuário com erro HTTP 500 é amadorismo. Capture a exceção no Controller/Handler e responda com `409 Conflict` amigável ou aplique retry automático transparente se a operação for idempotente!</p>
+                    <p>Lançar <code>OptimisticLockException</code> diretamente na cara do usuário com erro HTTP 500 é amadorismo. Capture a exceção no Controller/Handler e responda com <code>409 Conflict</code> amigável ou aplique retry automático transparente se a operação for idempotente!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
@@ -1462,7 +1462,7 @@ Optional&lt;Produto&gt; <span class="a">findParaAtualizar</span>(<span class="a"
               <div class="te-body">
                 <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Em uma aplicação de edição de artigos colaborativos, dois jornalistas abrem o mesmo texto às 14:00. O Jornalista A salva uma correção de título às 14:05. O Jornalista B, que ainda tinha a tela antiga aberta, tenta salvar às 14:06.</p>
                 
-                <p class="te-instrucao">Como o Lock Otimista com coluna `@Version` atua para impedir que o Jornalista B apague acidentalmente a correção do Jornalista A?</p>
+                <p class="te-instrucao">Como o Lock Otimista com coluna <code>@Version</code> atua para impedir que o Jornalista B apague acidentalmente a correção do Jornalista A?</p>
 
                 <div class="te-options">
                   <button class="te-opt" type="button" data-correct="false" data-rationale="Bancos relacionais não executam resolução automática de conflitos textuais estilo git merge.">
@@ -1568,7 +1568,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
                     <b>Implementação Básica no Redis (SET NX PX)</b>
-                    <p><code>SET resource_key my_unique_token NX PX 30000</code>. O `NX` garante gravação apenas se a chave não existir; o `PX 30000` define expiração automática (TTL de 30s) para evitar que o lock fique preso para sempre se o nó morrer.</p>
+                    <p><code>SET resource_key my_unique_token NX PX 30000</code>. O <code>NX</code> garante gravação apenas se a chave não existir; o <code>PX 30000</code> define expiração automática (TTL de 30s) para evitar que o lock fique preso para sempre se o nó morrer.</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -1585,7 +1585,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
                   <span class="tr-icon">⚠️</span>
                   <div>
                     <b>Liberar o Lock Distribuído Sem Verificar se o Token Pertence a Você:</b>
-                    <p>Fazer um simples `redis.del(key)` no `finally` pode deletar o lock que acabou de ser adquirido por OUTRO nó (se o seu próprio TTL já expirou durante uma operação demorada). A liberação DEVE ser feita via script Lua que valida se o token gravado é o seu!</p>
+                    <p>Fazer um simples <code>redis.del(key)</code> no <code>finally</code> pode deletar o lock que acabou de ser adquirido por OUTRO nó (se o seu próprio TTL já expirou durante uma operação demorada). A liberação DEVE ser feita via script Lua que valida se o token gravado é o seu!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
@@ -1612,9 +1612,9 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um worker de processamento de vídeos adquire um lock distribuído no Redis com TTL de 10 segundos. O processamento do vídeo demora 15 segundos devido a um pico de I/O. Aos 10 segundos, o TTL expira e outro worker adquire o lock do mesmo vídeo. Aos 15 segundos, o primeiro worker termina e executa `redis.del(video_id)` no bloco `finally`.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um worker de processamento de vídeos adquire um lock distribuído no Redis com TTL de 10 segundos. O processamento do vídeo demora 15 segundos devido a um pico de I/O. Aos 10 segundos, o TTL expira e outro worker adquire o lock do mesmo vídeo. Aos 15 segundos, o primeiro worker termina e executa <code>redis.del(video_id)</code> no bloco <code>finally</code>.</p>
                 
-                <p class="te-instrucao">Qual problema grave de concorrência esse `del` cego causou para o segundo worker?</p>
+                <p class="te-instrucao">Qual problema grave de concorrência esse <code>del</code> cego causou para o segundo worker?</p>
 
                 <div class="te-options">
                   <button class="te-opt" type="button" data-correct="false" data-rationale="O segundo worker recriou a chave sob o mesmo nome; logo, o DEL apaga com sucesso a chave ativa do novo worker.">
@@ -1656,7 +1656,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
         <div class="th"><h3>Lock não é Promise: desfazendo a confusão</h3><div class="badges"><span class="badge b-imp">importante</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um desenvolvedor Node.js assumiu que, por ser uma linguagem baseada em Promises e event loop assíncrono single-thread, a aplicação estaria imune a race conditions em acessos ao banco de dados. Um endpoint de débito em conta fazia `await getSaldo()` e depois `await debitar()`. Durante um teste de carga concorrente, o saldo de um cliente ficou negativo em R$ 8.000 porque múltiplas Promises intercalaram operações I/O na fila de microtasks. O time aprendeu que assincronismo não substitui controle de concorrência e isolamento transacional.</p>
+          <p>Um desenvolvedor Node.js assumiu que, por ser uma linguagem baseada em Promises e event loop assíncrono single-thread, a aplicação estaria imune a race conditions em acessos ao banco de dados. Um endpoint de débito em conta fazia <code>await getSaldo()</code> e depois <code>await debitar()</code>. Durante um teste de carga concorrente, o saldo de um cliente ficou negativo em R$ 8.000 porque múltiplas Promises intercalaram operações I/O na fila de microtasks. O time aprendeu que assincronismo não substitui controle de concorrência e isolamento transacional.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> Promise (ou Future, ou <code class="i">CompletableFuture</code>) é sobre <b>quando</b> um valor fica pronto — é assincronia. Lock é sobre <b>quem</b> pode mexer num recurso — é exclusão mútua. São eixos independentes, e confundi-los leva a código assíncrono cheio de race condition que ninguém consegue explicar.</p>
@@ -1682,7 +1682,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
                     <b>A Confusão Frequente de Iniciantes</b>
-                    <p>Misturar modelos assíncronos não-bloqueantes (`Promise`, `CompletableFuture`, `async/await`) com primitivas de exclusão mútua de concorrência (`Locks`, `Mutex`, `Semaphores`).</p>
+                    <p>Misturar modelos assíncronos não-bloqueantes (<code>Promise</code>, <code>CompletableFuture</code>, <code>async/await</code>) com primitivas de exclusão mútua de concorrência (<code>Locks</code>, <code>Mutex</code>, <code>Semaphores</code>).</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -1706,7 +1706,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
                   <span class="tr-icon">⚠️</span>
                   <div>
                     <b>Achar que Programar com 'async/await' Elimina Condições de Corrida:</b>
-                    <p>Código assíncrono com `Promise` ou `async/await` (em Node.js ou C#) sofre EXATAMENTE com as mesmas Race Conditions se houver duas funções assíncronas lendo e alterando uma variável ou banco compartilhado entre dois `await`!</p>
+                    <p>Código assíncrono com <code>Promise</code> ou <code>async/await</code> (em Node.js ou C#) sofre EXATAMENTE com as mesmas Race Conditions se houver duas funções assíncronas lendo e alterando uma variável ou banco compartilhado entre dois <code>await</code>!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
@@ -1777,7 +1777,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
         <div class="th"><h3>A Matriz Prática de Locks: Bancos Relacionais, ORMs e Coordenadores Distribuídos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">ecossistema</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um desenvolvedor utilizou `@Lock(LockModeType.PESSIMISTIC_WRITE)` em uma consulta JPA que carregava uma árvore de entidades com múltiplos relacionamentos `@OneToMany`. O Hibernate executou locks de linha em todas as tabelas filhas desnecessariamente, travando inserções globais na tabela de histórico de clientes por 40 segundos. O time criou uma matriz de governança técnica para direcionar a escolha precisa entre isolamento transacional, lock explícito de linha única e locks distribuídos em memória.</p>
+          <p>Um desenvolvedor utilizou <code>@Lock(LockModeType.PESSIMISTIC_WRITE)</code> em uma consulta JPA que carregava uma árvore de entidades com múltiplos relacionamentos <code>@OneToMany</code>. O Hibernate executou locks de linha em todas as tabelas filhas desnecessariamente, travando inserções globais na tabela de histórico de clientes por 40 segundos. O time criou uma matriz de governança técnica para direcionar a escolha precisa entre isolamento transacional, lock explícito de linha única e locks distribuídos em memória.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> a escolha da ferramenta de lock deve acompanhar a fronteira física onde a disputa acontece. Disputa por linha de banco resolve-se no motor relacional com <code>SELECT FOR UPDATE</code> ou no ORM via <code>@Version</code>. Disputa entre múltiplos microsserviços ou jobs agendados sem estado compartilhado exige coordenadores distribuídos (Redis/ShedLock/etcd) com <b>fencing tokens</b> para neutralizar pausas de GC e clock drift.</p>
@@ -1835,14 +1835,14 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
                     <b>Locks em Memória Local (JVM / Processo)</b>
-                    <p>`synchronized`, `ReentrantLock`, `Semaphore`. Escopo restrito a uma única instância de servidor; completamente ineficazes em ambientes distribuídos com múltiplos contêineres e pods no Kubernetes.</p>
+                    <p><code>synchronized</code>, <code>ReentrantLock</code>, <code>Semaphore</code>. Escopo restrito a uma única instância de servidor; completamente ineficazes em ambientes distribuídos com múltiplos contêineres e pods no Kubernetes.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
                     <b>Locks no Banco de Dados Relacional</b>
-                    <p><strong>Pessimista:</strong> `SELECT ... FOR UPDATE` (com ou sem `NOWAIT`/`SKIP LOCKED`). Garante ordem atômica sem ferramentas externas, segurando a linha até o commit.<br><strong>Otimista:</strong> `@Version` no JPA/Hibernate. Não bloqueia leitura; aborta no commit por divergência de versão.</p>
+                    <p><strong>Pessimista:</strong> <code>SELECT ... FOR UPDATE</code> (com ou sem <code>NOWAIT</code>/<code>SKIP LOCKED</code>). Garante ordem atômica sem ferramentas externas, segurando a linha até o commit.<br><strong>Otimista:</strong> <code>@Version</code> no JPA/Hibernate. Não bloqueia leitura; aborta no commit por divergência de versão.</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -1859,7 +1859,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
                   <span class="tr-icon">⚠️</span>
                   <div>
                     <b>Usar 'synchronized' em Java Para Proteger Recursos em Aplicações em Nuvem:</b>
-                    <p>Colocar `synchronized` em um método Java de uma API que roda com 4 réplicas no Kubernetes não protege nada: cada pod possui sua própria JVM e sua própria memória, permitindo 4 execuções simultâneas em paralelo!</p>
+                    <p>Colocar <code>synchronized</code> em um método Java de uma API que roda com 4 réplicas no Kubernetes não protege nada: cada pod possui sua própria JVM e sua própria memória, permitindo 4 execuções simultâneas em paralelo!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
@@ -1886,7 +1886,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma rotina agendada (Cron Job com `@Scheduled`) precisa executar exatamente uma vez a cada hora para consolidar relatórios. A aplicação roda com 6 réplicas no Kubernetes para alta disponibilidade.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma rotina agendada (Cron Job com <code>@Scheduled</code>) precisa executar exatamente uma vez a cada hora para consolidar relatórios. A aplicação roda com 6 réplicas no Kubernetes para alta disponibilidade.</p>
                 
                 <p class="te-instrucao">Qual mecanismo impede que todas as 6 réplicas executem o mesmo relatório simultaneamente a cada hora?</p>
 
@@ -1944,7 +1944,7 @@ String meu = UUID.<span class="a">randomUUID</span>().<span class="a">toString</
         <div class="th"><h3>Idempotency key: o padrão que resolve na prática</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">obrigatório</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um usuário clicou 4 vezes no botão de Finalizar Pagamento de R$ 1.200 porque a conexão 4G do celular oscilou e a tela não mostrou indicador de carregamento. Como o backend não exigia cabeçalho de idempotência (`Idempotency-Key`), foram debitados R$ 4.800 no cartão do cliente. A inclusão mandatória de uma chave de idempotência gravada em tabela com constraint de chave única e TTL de 24 horas bloqueou qualquer requisição repetida instantaneamente.</p>
+          <p>Um usuário clicou 4 vezes no botão de Finalizar Pagamento de R$ 1.200 porque a conexão 4G do celular oscilou e a tela não mostrou indicador de carregamento. Como o backend não exigia cabeçalho de idempotência (<code>Idempotency-Key</code>), foram debitados R$ 4.800 no cartão do cliente. A inclusão mandatória de uma chave de idempotência gravada em tabela com constraint de chave única e TTL de 24 horas bloqueou qualquer requisição repetida instantaneamente.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> a rede vai falhar depois que o servidor processou e antes de a resposta chegar. O cliente não tem como saber, e vai repetir. Sem idempotência, isso é cobrança dupla. A solução é o cliente mandar um identificador único da tentativa, e o servidor gravá-lo <em>na mesma transação</em> do efeito.</p>
@@ -2001,14 +2001,14 @@ criarPedido(clienteId, valor);
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
                     <b>O Princípio da Idempotência</b>
-                    <p>Executar uma operação 1 vez ou 10 vezes produz exatamente o mesmo efeito colateral no mundo real: `f(f(x)) = f(x)`. Métodos HTTP GET, PUT e DELETE são idempotentes por especificação; POST não é.</p>
+                    <p>Executar uma operação 1 vez ou 10 vezes produz exatamente o mesmo efeito colateral no mundo real: <code>f(f(x)) = f(x)</code>. Métodos HTTP GET, PUT e DELETE são idempotentes por especificação; POST não é.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
                     <b>O Funcionamento da Idempotency Key</b>
-                    <p>O cliente gera um identificador único (UUID v4) e envia no cabeçalho: `Idempotency-Key: 7b05a2aa...`. O backend armazena a chave e a resposta gerada em um banco relacional com restrição UNIQUE ou no Redis.</p>
+                    <p>O cliente gera um identificador único (UUID v4) e envia no cabeçalho: <code>Idempotency-Key: 7b05a2aa...</code>. O backend armazena a chave e a resposta gerada em um banco relacional com restrição UNIQUE ou no Redis.</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -2025,14 +2025,14 @@ criarPedido(clienteId, valor);
                   <span class="tr-icon">⚠️</span>
                   <div>
                     <b>Tratar Idempotência na Aplicação Sem Restrição UNIQUE no Banco:</b>
-                    <p>Fazer uma checagem `if (!existeNoBanco(chave)) { grava(); }` sofre da mesma condição de corrida clássica (Check-Then-Act): se dois retries chegarem no mesmo milissegundo, ambos passarão pelo IF. A garantia exige índice UNIQUE no banco!</p>
+                    <p>Fazer uma checagem <code>if (!existeNoBanco(chave)) { grava(); }</code> sofre da mesma condição de corrida clássica (Check-Then-Act): se dois retries chegarem no mesmo milissegundo, ambos passarão pelo IF. A garantia exige índice UNIQUE no banco!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
                   <span class="tr-icon">💡</span>
                   <div>
                     <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Em qualquer API transacional de cobrança ou emissão de pedidos: <strong>Torne o header `Idempotency-Key` obrigatório no contrato</strong>. Isso imuniza seu backend contra retries de conexões instáveis e cliques duplos de usuários.</p>
+                    <p>Em qualquer API transacional de cobrança ou emissão de pedidos: <strong>Torne o header <code>Idempotency-Key</code> obrigatório no contrato</strong>. Isso imuniza seu backend contra retries de conexões instáveis e cliques duplos de usuários.</p>
                   </div>
                 </div>
               </div>
@@ -2129,7 +2129,7 @@ criarPedido(clienteId, valor);
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
                     <b>Rate Limiting vs Throttling</b>
-                    <p><strong>Rate Limiting:</strong> rejeita requisições excedentes imediatamente com HTTP `429 Too Many Requests`. <strong>Throttling:</strong> enfileira e desacelera o ritmo de processamento para manter a vazão constante e estável.</p>
+                    <p><strong>Rate Limiting:</strong> rejeita requisições excedentes imediatamente com HTTP <code>429 Too Many Requests</code>. <strong>Throttling:</strong> enfileira e desacelera o ritmo de processamento para manter a vazão constante e estável.</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -2224,7 +2224,7 @@ criarPedido(clienteId, valor);
         <div class="th"><h3>Defesas Distribuídas: Idempotência em Mensageria, Gateways e Semântica Segura</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">resiliência</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um broker RabbitMQ sofreu uma reinicialização de nó e reenviou 30.000 mensagens com a flag `redelivered = true` para uma fila de processamento de reembolsos. O consumidor processou todas as mensagens novamente, realizando R$ 450.000 em estornos duplicados na conta dos clientes. A implementação do padrão de verificação de idempotência no consumidor, checando o ID do evento em uma tabela de controle antes de executar a lógica de estorno, blindou a mensageria contra duplicidades de rede.</p>
+          <p>Um broker RabbitMQ sofreu uma reinicialização de nó e reenviou 30.000 mensagens com a flag <code>redelivered = true</code> para uma fila de processamento de reembolsos. O consumidor processou todas as mensagens novamente, realizando R$ 450.000 em estornos duplicados na conta dos clientes. A implementação do padrão de verificação de idempotência no consumidor, checando o ID do evento em uma tabela de controle antes de executar a lógica de estorno, blindou a mensageria contra duplicidades de rede.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> alguns fluxos de mensageria podem redeliver uma mensagem quando a confirmação não chega ou o consumidor falha. A semântica depende do broker, configuração e momento do ack. Idempotência é uma defesa importante contra duplicidade, mas não é o único mecanismo: restrições únicas, deduplicação, transações locais e outbox podem participar do desenho.</p>
@@ -2296,14 +2296,14 @@ criarPedido(clienteId, valor);
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
                     <b>Mensagens Venenosas (Poison Pills)</b>
-                    <p>Mensagens com erro de sintaxe que causam exceção incondicional no worker. Se o consumidor der `NACK/Requeue`, a mensagem volta imediatamente para a fila, travando a fila em loop infinito e saturando a CPU.</p>
+                    <p>Mensagens com erro de sintaxe que causam exceção incondicional no worker. Se o consumidor der <code>NACK/Requeue</code>, a mensagem volta imediatamente para a fila, travando a fila em loop infinito e saturando a CPU.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
                     <b>Dead Letter Queue (DLQ) e Retry com Backoff</b>
-                    <p>Configure sempre: 1. Tentativas limitadas (`max-attempts = 3`); 2. Espera exponencial entre tentativas; 3. Desvio automático para <strong>Dead Letter Queue (DLQ)</strong> com alertas quando as tentativas se esgotarem.</p>
+                    <p>Configure sempre: 1. Tentativas limitadas (<code>max-attempts = 3</code>); 2. Espera exponencial entre tentativas; 3. Desvio automático para <strong>Dead Letter Queue (DLQ)</strong> com alertas quando as tentativas se esgotarem.</p>
                   </div>
                 </div>
               </div>
@@ -2429,7 +2429,7 @@ criarPedido(clienteId, valor);
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
                     <b>Índice Parcial (Partial Index)</b>
-                    <p>Se você consulta com frequência pedidos com status específico (ex: `WHERE status = 'PENDENTE'`), criar um índice tradicional indexa 100 milhões de pedidos entregues inúteis. Um <strong>Índice Parcial</strong> (`CREATE INDEX ... WHERE status = 'PENDENTE'`) ocupa 1% do espaço em disco com 100% da velocidade!</p>
+                    <p>Se você consulta com frequência pedidos com status específico (ex: <code>WHERE status = 'PENDENTE'</code>), criar um índice tradicional indexa 100 milhões de pedidos entregues inúteis. Um <strong>Índice Parcial</strong> (<code>CREATE INDEX ... WHERE status = 'PENDENTE'</code>) ocupa 1% do espaço em disco com 100% da velocidade!</p>
                   </div>
                 </div>
               </div>
@@ -2439,14 +2439,14 @@ criarPedido(clienteId, valor);
                   <span class="tr-icon">⚠️</span>
                   <div>
                     <b>Adicionar Índices em Cada Coluna da Tabela 'Por Precaução':</b>
-                    <p>Colocar 15 índices em uma tabela que sofre milhares de escritas por segundo destrói a vazão de I/O do banco. O custo de manter os índices superará amplamente qualquer benefício de leitura. Adicione índices guiado estritamente por planos de `EXPLAIN ANALYZE`!</p>
+                    <p>Colocar 15 índices em uma tabela que sofre milhares de escritas por segundo destrói a vazão de I/O do banco. O custo de manter os índices superará amplamente qualquer benefício de leitura. Adicione índices guiado estritamente por planos de <code>EXPLAIN ANALYZE</code>!</p>
                   </div>
                 </div>
                 <div class="tr-takeaway-item tip">
                   <span class="tr-icon">💡</span>
                   <div>
                     <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Índices são <strong>estruturas de acesso otimizadas para leitura que cobram pedágio em escrita e memória RAM</strong>. Monitore e remova índices não utilizados regularmente com `pg_stat_user_indexes`.</p>
+                    <p>Índices são <strong>estruturas de acesso otimizadas para leitura que cobram pedágio em escrita e memória RAM</strong>. Monitore e remova índices não utilizados regularmente com <code>pg_stat_user_indexes</code>.</p>
                   </div>
                 </div>
               </div>
@@ -2466,7 +2466,7 @@ criarPedido(clienteId, valor);
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma tabela de notificações possui 80 milhões de registros. 99% das notificações estão com `lida = true` e apenas 1% com `lida = false`. O sistema consulta constantemente apenas as notificações não lidas dos clientes.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma tabela de notificações possui 80 milhões de registros. 99% das notificações estão com <code>lida = true</code> e apenas 1% com <code>lida = false</code>. O sistema consulta constantemente apenas as notificações não lidas dos clientes.</p>
                 
                 <p class="te-instrucao">Qual estratégia de indexação entrega máxima velocidade consumindo o menor espaço possível de buffer pool e disco?</p>
 
@@ -2510,7 +2510,7 @@ criarPedido(clienteId, valor);
         <div class="th"><h3>JOINs: quem sobra e quem some</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um relatório financeiro de comissão de vendas utilizava um `INNER JOIN` entre a tabela de Vendedores e a tabela de Metas. Vendedores novos que ainda não tinham meta cadastrada no mês foram silenciosamente excluídos da query, deixando 42 colaboradores sem pagamento no fim do mês. A substituição pelo `LEFT JOIN` correto com tratamento de valores nulos corrigiu o relatório e restituiu as comissões devidas.</p>
+          <p>Um relatório financeiro de comissão de vendas utilizava um <code>INNER JOIN</code> entre a tabela de Vendedores e a tabela de Metas. Vendedores novos que ainda não tinham meta cadastrada no mês foram silenciosamente excluídos da query, deixando 42 colaboradores sem pagamento no fim do mês. A substituição pelo <code>LEFT JOIN</code> correto com tratamento de valores nulos corrigiu o relatório e restituiu as comissões devidas.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> os dados ficam separados em tabelas para não repetir informação; o JOIN é o que os junta na hora da consulta. <b>INNER JOIN</b> traz só quem tem par nas duas. <b>LEFT</b> traz todos da esquerda, com <code class="ic">NULL</code> onde não houve par. <b>RIGHT</b> faz o mesmo pela direita. "Esquerda" é a tabela do <code class="ic">FROM</code>.</p>
@@ -2558,7 +2558,7 @@ criarPedido(clienteId, valor);
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
                     <b>A Semântica dos Tipos de JOIN</b>
-                    <p>• <strong>INNER JOIN:</strong> apenas linhas que existem em ambas as tabelas (interseção pura).<br>• <strong>LEFT JOIN:</strong> todas as linhas da tabela da esquerda; se não houver par na direita, preenche com `NULL`.<br>• <strong>FULL OUTER JOIN:</strong> união de todas as linhas de ambos os lados preenchendo nulos onde não há par.</p>
+                    <p>• <strong>INNER JOIN:</strong> apenas linhas que existem em ambas as tabelas (interseção pura).<br>• <strong>LEFT JOIN:</strong> todas as linhas da tabela da esquerda; se não houver par na direita, preenche com <code>NULL</code>.<br>• <strong>FULL OUTER JOIN:</strong> união de todas as linhas de ambos os lados preenchendo nulos onde não há par.</p>
                   </div>
                 </div>
                 <div class="tr-item">
@@ -2572,7 +2572,7 @@ criarPedido(clienteId, valor);
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
                     <b>O Perigo dos Filtros na Cláusula WHERE com LEFT JOIN</b>
-                    <p>Fazer `LEFT JOIN compras c ON ... WHERE c.valor > 100` transforma acidentalmente o `LEFT JOIN` em um `INNER JOIN`, pois a cláusula WHERE filtra os registros onde `c.valor` veio como `NULL`! Condições da tabela opcional pertencem ao `ON`.</p>
+                    <p>Fazer <code>LEFT JOIN compras c ON ... WHERE c.valor > 100</code> transforma acidentalmente o <code>LEFT JOIN</code> em um <code>INNER JOIN</code>, pois a cláusula WHERE filtra os registros onde <code>c.valor</code> veio como <code>NULL</code>! Condições da tabela opcional pertencem ao <code>ON</code>.</p>
                   </div>
                 </div>
               </div>
@@ -2589,7 +2589,7 @@ criarPedido(clienteId, valor);
                   <span class="tr-icon">💡</span>
                   <div>
                     <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Inspecione sempre com `EXPLAIN`: Se o banco escolheu um **Nested Loop sem índice** em uma tabela de 5 milhões de linhas, você achou o motivo exato pelo qual seu endpoint está levando 10 segundos!</p>
+                    <p>Inspecione sempre com <code>EXPLAIN</code>: Se o banco escolheu um **Nested Loop sem índice** em uma tabela de 5 milhões de linhas, você achou o motivo exato pelo qual seu endpoint está levando 10 segundos!</p>
                   </div>
                 </div>
               </div>
@@ -2996,7 +2996,7 @@ criarPedido(clienteId, valor);
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma aplicação corporativa recebe uploads de relatórios e vídeos de auditoria de até 2GB. Atualmente, os arquivos passam por um endpoint Spring `@PostMapping("/upload")` com `MultipartFile`, gravando em disco local. O time nota que quando múltiplos usuários enviam vídeos simultaneamente, o servidor entra em OutOfMemory ou bloqueia novas requisições HTTP.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma aplicação corporativa recebe uploads de relatórios e vídeos de auditoria de até 2GB. Atualmente, os arquivos passam por um endpoint Spring <code>@PostMapping("/upload")</code> com <code>MultipartFile</code>, gravando em disco local. O time nota que quando múltiplos usuários enviam vídeos simultaneamente, o servidor entra em OutOfMemory ou bloqueia novas requisições HTTP.</p>
                 
                 <p class="te-instrucao">Como resolver definitivamente o problema de escalabilidade e estabilidade?</p>
 
@@ -3040,7 +3040,7 @@ criarPedido(clienteId, valor);
         <div class="th"><h3>Multiplexação: várias conversas no mesmo cano</h3><div class="badges"><span class="badge b-imp">importante</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma aplicação de microsserviços utilizava HTTP/1.1 para comunicação interna. Sob pico de carga, as requisições entraram em Head-of-Line Blocking porque o HTTP/1.1 exige uma conexão TCP dedicada para cada requisição simultânea, esgotando portas efêmeras e sockets do sistema operacional em estado `TIME_WAIT`. A atualização para gRPC sobre HTTP/2 com multiplexação de múltiplos fluxos lógicos dentro de uma única conexão TCP persistente resolveu o gargalo de rede.</p>
+          <p>Uma aplicação de microsserviços utilizava HTTP/1.1 para comunicação interna. Sob pico de carga, as requisições entraram em Head-of-Line Blocking porque o HTTP/1.1 exige uma conexão TCP dedicada para cada requisição simultânea, esgotando portas efêmeras e sockets do sistema operacional em estado <code>TIME_WAIT</code>. A atualização para gRPC sobre HTTP/2 com multiplexação de múltiplos fluxos lógicos dentro de uma única conexão TCP persistente resolveu o gargalo de rede.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> multiplexar é enviar várias requisições simultâneas por uma <em>única</em> conexão, sem esperar uma terminar para começar a próxima. É o que o HTTP/2 faz com streams — e é a mesma ideia dos channels do AMQP: transporte caro compartilhado, sessões lógicas baratas dentro dele.</p>
@@ -3165,7 +3165,7 @@ criarPedido(clienteId, valor);
         <div class="th"><h3>Autenticação, autorização e a falha nº 1 do mundo real</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">o mais explorado</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um endpoint de perfil de usuário `/api/users/{id}/faturas` validava corretamente que o cliente estava autenticado com token JWT, mas não verificava se o `{id}` da URL correspondia ao ID do usuário autenticado no token (vulnerabilidade BOLA / IDOR). Um usuário alterou o ID na requisição e conseguiu visualizar as faturas e dados de cartão de crédito de outros 50.000 clientes da plataforma. A inclusão de autorização estrita baseada em contexto do token bloqueou o vazamento.</p>
+          <p>Um endpoint de perfil de usuário <code>/api/users/{id}/faturas</code> validava corretamente que o cliente estava autenticado com token JWT, mas não verificava se o <code>{id}</code> da URL correspondia ao ID do usuário autenticado no token (vulnerabilidade BOLA / IDOR). Um usuário alterou o ID na requisição e conseguiu visualizar as faturas e dados de cartão de crédito de outros 50.000 clientes da plataforma. A inclusão de autorização estrita baseada em contexto do token bloqueou o vazamento.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> <b>autenticação</b> prova quem você é e acontece uma vez. <b>Autorização</b> decide o que você pode fazer e precisa ser verificada <em>a cada requisição</em>, no servidor. Confundir as duas produz o <b>Broken Access Control</b> — a categoria de falha mais comum em aplicações web, e a mais fácil de explorar: basta trocar um número na URL.</p>
@@ -3603,7 +3603,7 @@ SecurityFilterChain api(HttpSecurity http) throws Exception {
         <div class="th"><h3>OAuth 2.0, PKCE e OIDC: o login social explicado</h3><div class="badges"><span class="badge b-imp">importante</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um aplicativo móvel implementou o fluxo OAuth 2.0 Authorization Code padrão sem utilizar PKCE (Proof Key for Code Exchange). Um aplicativo malicioso instalado no mesmo celular interceptou o código de autorização através do Custom URL Scheme do sistema operacional e trocou o código pelo token de acesso, sequestrando a conta da vítima. A adoção mandatória de PKCE com verificação de `code_verifier` e `code_challenge` eliminou o vetor de interceptação.</p>
+          <p>Um aplicativo móvel implementou o fluxo OAuth 2.0 Authorization Code padrão sem utilizar PKCE (Proof Key for Code Exchange). Um aplicativo malicioso instalado no mesmo celular interceptou o código de autorização através do Custom URL Scheme do sistema operacional e trocou o código pelo token de acesso, sequestrando a conta da vítima. A adoção mandatória de PKCE com verificação de <code>code_verifier</code> e <code>code_challenge</code> eliminou o vetor de interceptação.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> OAuth 2.0 é sobre <b>autorização delegada</b> — dar a um aplicativo acesso limitado a algo seu em outro serviço, sem entregar a senha. Ele <em>não</em> é um protocolo de login. Quem faz login é o <b>OIDC</b>, a camada construída em cima dele.</p>
@@ -4352,7 +4352,7 @@ JwtAuthenticationConverter jwtAuthenticationConverter() {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um pipeline de CI/CD no Azure DevOps precisa construir uma imagem Docker e fazer deploy em um cluster AWS EKS em produção. A equipe de segurança corporativa proibiu expressamente a criação de credenciais estáticas de usuário IAM (`AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`) nos segredos do pipeline.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um pipeline de CI/CD no Azure DevOps precisa construir uma imagem Docker e fazer deploy em um cluster AWS EKS em produção. A equipe de segurança corporativa proibiu expressamente a criação de credenciais estáticas de usuário IAM (<code>AWS_ACCESS_KEY_ID</code> e <code>AWS_SECRET_ACCESS_KEY</code>) nos segredos do pipeline.</p>
                 
                 <p class="te-instrucao">Qual a solução recomendada pelas melhores práticas de segurança em nuvem?</p>
 
@@ -4563,7 +4563,7 @@ ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]</code>
         <div class="th"><h3>Rollback e GMUD: voltar atrás sem drama</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um deploy de release em produção aplicou uma migration de banco de dados que apagava uma coluna legada (`DROP COLUMN telefone`). A versão nova do backend continha um bug crítico e precisou de rollback imediato, mas a versão antiga não conseguiu subir porque dependia da coluna que havia sido deletada. A GMUD entrou em pânico com 6 horas de downtime. O time adotou a regra de mudanças retrocompatíveis em duas fases (Expand and Contract), onde colunas nunca são removidas no mesmo release que o código.</p>
+          <p>Um deploy de release em produção aplicou uma migration de banco de dados que apagava uma coluna legada (<code>DROP COLUMN telefone</code>). A versão nova do backend continha um bug crítico e precisou de rollback imediato, mas a versão antiga não conseguiu subir porque dependia da coluna que havia sido deletada. A GMUD entrou em pânico com 6 horas de downtime. O time adotou a regra de mudanças retrocompatíveis em duas fases (Expand and Contract), onde colunas nunca são removidas no mesmo release que o código.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> <b>rollback</b> é voltar rapidamente à última versão boa conhecida. Se voltar não é um comando, todo deploy vira evento de risco e o time passa a publicar menos — o que piora tudo. <b>GMUD</b> é o processo formal que registra o que muda, o risco e justamente o plano de volta.</p>
@@ -4655,7 +4655,7 @@ ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]</code>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma equipe precisa renomear a coluna `cpf` para `documento_fiscal` em uma tabela grande. Como aplicar Expand and Contract para reduzir o risco durante a migração e preservar um caminho de rollback, considerando compatibilidade, backfill, tráfego concorrente e janela de operação?</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma equipe precisa renomear a coluna <code>cpf</code> para <code>documento_fiscal</code> em uma tabela grande. Como aplicar Expand and Contract para reduzir o risco durante a migração e preservar um caminho de rollback, considerando compatibilidade, backfill, tráfego concorrente e janela de operação?</p>
                 
                 <p class="te-instrucao">Qual sequência de etapas garante o padrão Expand and Contract?</p>
 
@@ -4699,7 +4699,7 @@ ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]</code>
         <div class="th"><h3>Git squash e hooks: histórico limpo, erro pego cedo</h3><div class="badges"><span class="badge b-imp">importante</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um desenvolvedor cometeu acidentalmente um arquivo de credenciais de produção `private.key` em um commit intermediário local. Embora ele tenha apagado o arquivo no commit seguinte, o commit com a chave foi enviado para o repositório remoto Git e vazou no histórico. A implementação de hooks locais pré-commit (git-secrets/trufflehog) e a padronização de squash commits nos merges impediram a persistência de segredos no repositório.</p>
+          <p>Um desenvolvedor cometeu acidentalmente um arquivo de credenciais de produção <code>private.key</code> em um commit intermediário local. Embora ele tenha apagado o arquivo no commit seguinte, o commit com a chave foi enviado para o repositório remoto Git e vazou no histórico. A implementação de hooks locais pré-commit (git-secrets/trufflehog) e a padronização de squash commits nos merges impediram a persistência de segredos no repositório.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> <b>squash</b> junta vários commits num só, para que a branch entre na principal como uma unidade lógica. <b>Hooks</b> disparam scripts em momentos do git — antes do commit, antes do push — pegando formatação e teste rápido em segundos, em vez de minutos de esteira.</p>
@@ -4776,7 +4776,7 @@ ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]</code>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um desenvolvedor junior cometeu por engano uma credencial de banco (`AWS_SECRET_ACCESS_KEY`) em um commit local. Ele tentou remover o arquivo no commit seguinte e fez o push da branch para o GitHub. A equipe de segurança alertou que a credencial ainda está vazada.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um desenvolvedor junior cometeu por engano uma credencial de banco (<code>AWS_SECRET_ACCESS_KEY</code>) em um commit local. Ele tentou remover o arquivo no commit seguinte e fez o push da branch para o GitHub. A equipe de segurança alertou que a credencial ainda está vazada.</p>
                 
                 <p class="te-instrucao">Como o Git gerencia o histórico e qual a prática preventiva ideal?</p>
 
@@ -4959,7 +4959,7 @@ java -XX:MaxRAMPercentage=70.0 \
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um microsserviço Spring Boot rodando em um Pod no Kubernetes com `limits: memory: 512Mi` reinicia esporadicamente em horários de pico. O comando `kubectl describe pod` indica `Last State: Terminated, Reason: OOMKilled, Exit Code: 137`. Nos diretórios da aplicação não foi gerado nenhum arquivo `.hprof` de Heap Dump, e os logs da aplicação não contêm stack trace de OutOfMemoryError.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Um microsserviço Spring Boot rodando em um Pod no Kubernetes com <code>limits: memory: 512Mi</code> reinicia esporadicamente em horários de pico. O comando <code>kubectl describe pod</code> indica <code>Last State: Terminated, Reason: OOMKilled, Exit Code: 137</code>. Nos diretórios da aplicação não foi gerado nenhum arquivo <code>.hprof</code> de Heap Dump, e os logs da aplicação não contêm stack trace de OutOfMemoryError.</p>
                 
                 <p class="te-instrucao">O que explica o ocorrido e como corrigir?</p>
 
@@ -5003,7 +5003,7 @@ java -XX:MaxRAMPercentage=70.0 \
         <div class="th"><h3>Cenário 02 · Connection Starvation: o pool asfixiado por I/O externo</h3><div class="badges"><span class="badge b-ess">war room</span><span class="badge b-ver">spring + hikaricp</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma rota `@Transactional` de processamento de pagamentos abria uma conexão com o PostgreSQL, executava uma query rápida, e em seguida fazia uma chamada HTTP síncrona para uma API antifraude externa que demorava 4 segundos para responder. Como a transação manteve a conexão do HikariCP presa durante toda a chamada HTTP externa, todas as 50 conexões do pool foram consumidas em 2 segundos por apenas 50 requisições simultâneas, travando todas as outras rotas do sistema. A remoção da chamada externa de dentro da transação atômica liberou o pool imediatamente.</p>
+          <p>Uma rota <code>@Transactional</code> de processamento de pagamentos abria uma conexão com o PostgreSQL, executava uma query rápida, e em seguida fazia uma chamada HTTP síncrona para uma API antifraude externa que demorava 4 segundos para responder. Como a transação manteve a conexão do HikariCP presa durante toda a chamada HTTP externa, todas as 50 conexões do pool foram consumidas em 2 segundos por apenas 50 requisições simultâneas, travando todas as outras rotas do sistema. A remoção da chamada externa de dentro da transação atômica liberou o pool imediatamente.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> sob carga moderada de apenas 50 req/s, a API de Checkout colapsa com <code class="i">SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms</code>. O PostgreSQL tem CPU em 3% e zero lentidão. O vilão foi uma <b>chamada HTTP externa síncrona feita dentro de um método anotado com <code class="i">@Transactional</code></b>.</p>
@@ -5110,7 +5110,7 @@ public void finalizarPedido(PedidoRequest request) {
     pedidoRepository.save(pedido);
 }
 
-Sob carga de 50 req/s, a aplicação lança `ConnectionTimeoutException: Connection is not available, request timed out after 30000ms`.</p>
+Sob carga de 50 req/s, a aplicação lança <code>ConnectionTimeoutException: Connection is not available, request timed out after 30000ms</code>.</p>
                 
                 <p class="te-instrucao">Qual a causa raiz e a correção arquitetural definitiva?</p>
 
@@ -5154,7 +5154,7 @@ Sob carga de 50 req/s, a aplicação lança `ConnectionTimeoutException: Connect
         <div class="th"><h3>Cenário 03 · A avalanche do RabbitMQ: Poison Pill e loop de Requeue</h3><div class="badges"><span class="badge b-ess">war room</span><span class="badge b-ver">mensageria</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma mensagem com payload malformado provocou um `NullPointerException` durante a deserialização em um `@RabbitListener`. Como a configuração padrão utilizava `requeue = true` sem limite de tentativas, a mensagem era devolvida para o topo da fila e relida no milissegundo seguinte em loop infinito, consumindo 100% de CPU e gerando 500.000 logs de erro por minuto. A configuração de uma Dead Letter Exchange (DLQ) com descarte após 3 tentativas encerrou a avalanche.</p>
+          <p>Uma mensagem com payload malformado provocou um <code>NullPointerException</code> durante a deserialização em um <code>@RabbitListener</code>. Como a configuração padrão utilizava <code>requeue = true</code> sem limite de tentativas, a mensagem era devolvida para o topo da fila e relida no milissegundo seguinte em loop infinito, consumindo 100% de CPU e gerando 500.000 logs de erro por minuto. A configuração de uma Dead Letter Exchange (DLQ) com descarte após 3 tentativas encerrou a avalanche.</p>
         </div>
 
         <p class="direto"><b>Direto:</b> o cluster RabbitMQ atinge o alarme de memória (<code class="i">vm_memory_high_watermark</code>), bloqueia todas as publicações (<code class="i">connection.blocked</code>) e paralisa os pagamentos. A fila acumula milhares de mensagens em estado <em>Unacked</em> e a CPU do broker vai a 100%. A causa: uma <b>mensagem malformada (poison pill) recebendo <code class="i">basic.nack(requeue=true)</code> em loop infinito sem DLQ</b>.</p>
@@ -5251,7 +5251,7 @@ spring.rabbitmq.listener.simple:
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma fila RabbitMQ recebe 500 mensagens por segundo. Uma mensagem com JSON corrompido é postada. O consumidor Spring AMQP lança SerializationException e, por padrão de configuração, rejeita a mensagem com `requeue = true`. Em poucos segundos, o consumo de CPU atinge 100%, os pods entram em CrashLoopBackOff e nenhuma outra mensagem da fila é entregue aos clientes.</p>
+                <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma fila RabbitMQ recebe 500 mensagens por segundo. Uma mensagem com JSON corrompido é postada. O consumidor Spring AMQP lança SerializationException e, por padrão de configuração, rejeita a mensagem com <code>requeue = true</code>. Em poucos segundos, o consumo de CPU atinge 100%, os pods entram em CrashLoopBackOff e nenhuma outra mensagem da fila é entregue aos clientes.</p>
                 
                 <p class="te-instrucao">Como mitigar definitivamente essa vulnerabilidade?</p>
 

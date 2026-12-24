@@ -1,5 +1,12 @@
 /* ==================== QUIZ, FLASHCARD & GAMIFICATION ENGINE ==================== */
 (function() {
+  // A explicacao vem de um atributo em texto puro: escapa e so aceita `codigo`.
+  function explicacao(el) {
+    return (el.getAttribute('data-rationale') || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+
   function getLevels(xp) {
     if (xp >= 2000) return { title: '🏆 Arquiteto Master', next: 2500, min: 2000 };
     if (xp >= 1200) return { title: '⚡ Engenheiro Sênior', next: 2000, min: 1200 };
@@ -197,7 +204,7 @@
             b.disabled = true;
             if (b.getAttribute('data-correct') === 'true') {
               b.classList.add('correct');
-              var rationale = b.getAttribute('data-rationale') || '';
+              var rationale = explicacao(b);
               if (feedback) {
                 feedback.className = 'te-feedback ok';
                 feedback.innerHTML = '<strong>Correto!</strong> ' + rationale;
@@ -216,7 +223,7 @@
       opts.forEach(function(btn) {
         btn.addEventListener('click', function() {
           var isCorrect = btn.getAttribute('data-correct') === 'true';
-          var rationale = btn.getAttribute('data-rationale') || '';
+          var rationale = explicacao(btn);
 
           if (isCorrect) {
             opts.forEach(function(b) {
@@ -269,7 +276,7 @@
                     b.disabled = true;
                     if (b.getAttribute('data-correct') === 'true') {
                       b.classList.add('correct');
-                      var cr = b.getAttribute('data-rationale') || '';
+                      var cr = explicacao(b);
                       feedback.className = 'te-feedback ok';
                       feedback.innerHTML = '<strong>Gabarito Comentado 💡</strong> ' + cr;
                     }

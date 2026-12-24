@@ -2,6 +2,15 @@
 
 Última atualização: 2026-12-24. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
 
+## Java: leitura por tópico, texto e correções (2026-12-24)
+
+- `leitura.js` ligado em `trilhas/java.html`. Abertura curta, com três atalhos; saíram os números e emojis dos rótulos e o tom de propaganda. Código, diagramas, ids, gabaritos e `data-k` não mudaram.
+- **Correções técnicas** em cerca de 60 trechos, entre eles: `computeIfAbsent` só é atômico no `ConcurrentHashMap`; `interrupt()` não acorda thread em `BLOCKED`; `volatile` não grava na RAM; `normalize()` sozinho não impede path traversal; BCrypt não é memory-hard; o Hibernate atualiza todas as colunas por padrão; RFC 9457 no lugar da 7807; as distâncias do exercício `ex-java-a4` agora combinam com o gabarito.
+- **No site todo:** `List<Item>`, `<pid>` e parecidos sumiam da tela por falta de escape (também dentro dos exemplos de código); crases literais viraram `<code>`. O contrato 14 falha se voltar a acontecer. A explicação dos exercícios (`data-rationale`) é texto puro, e o `quiz-engine.js` escapa e converte as crases.
+- Contrato 10: Java saiu de `docsComPilares` (piso 195).
+- Falta: Spring, Arquitetura, Docker/Kubernetes e Nuvem, uma por vez, com leitura técnica junto.
+- Os comentários dentro dos blocos de código de Java não foram revistos.
+
 ## Simplificação: correções e piloto (2026-12-24)
 
 Pedido do Thallys: analisar o site inteiro, porque ele sente que falta algo e que está complexo demais.
@@ -22,7 +31,7 @@ Pedido do Thallys: analisar o site inteiro, porque ele sente que falta algo e qu
 
 `assets/js/progress-widget.js` ficou sem uso; apagar só com OK do Thallys.
 
-**Piloto só em Mensageria, à espera da aprovação do Thallys**
+**Leitura de um tópico por vez: Mensageria (no ar) e Java (ver seção acima)**
 - `assets/js/leitura.js` e `assets/css/leitura.css`: um tópico por vez, escolhido pela âncora. O HTML continua inteiro; "página inteira" volta ao modo antigo.
 - 84 códigos internos no texto, como "(g2)", viraram links com o nome do tópico.
 

@@ -41,11 +41,14 @@
     return lista;
   }
 
+  function altura(n) {
+    return 15 + (n.t ? 17 : 0) + (n.s != null ? 16 : 0) + (n.b != null ? 14 : 0) + (n.q ? 2 + 13 * Math.ceil(n.q[1] / 10) : 0) + (n.L ? n.L.length * 18 : 0);
+  }
   function tamanho(id, todos) {
     var w = 0, h = 0;
     todos.forEach(function (par) {
       par.forEach(function (e) {
-        var n = e[id], alt = 15 + (n.t ? 17 : 0) + (n.s != null ? 16 : 0) + (n.b != null ? 14 : 0) + (n.q ? 2 + 13 * Math.ceil(n.q[1] / 10) : 0) + (n.L ? n.L.length * 18 : 0);
+        var n = e[id], alt = altura(n);
         var larg = Math.max((n.t || "").length * 8.1, String(n.s == null ? "" : n.s).length * 7.1, n.q ? Math.min(n.q[1], 10) * 10 : 0);
         (n.L || []).forEach(function (l) { larg = Math.max(larg, l.length * 7.3); });
         w = Math.max(w, n.w || larg + 22); h = Math.max(h, alt);
@@ -61,18 +64,23 @@
     var linhas = (cena.l || []).map(function (l) { var p = l.split("-"); return [p[0], p[1], el("line", { "class": "li" }, camadaLinhas)]; });
     for (var id in cena.n) { tam[id] = tamanho(id, est); nos[id] = el("g", { "class": "no" }, camadaNos); }
 
+    /* Nenhuma caixa passa da borda do desenho. */
+    est.forEach(function (par) { par.forEach(function (e) {
+      for (var i in e) e[i].x = Math.max(tam[i][0] / 2 + 2, Math.min(LARG - tam[i][0] / 2 - 2, e[i].x));
+    }); });
+
     function pinta(estado) {
       for (var id in nos) desenha(nos[id], estado[id], tam[id]);
       linhas.forEach(function (l) {
-        var a = estado[l[0]], b = estado[l[1]];
-        l[2].setAttribute("x1", a.x); l[2].setAttribute("y1", a.y); l[2].setAttribute("x2", b.x); l[2].setAttribute("y2", b.y);
+        var a = estado[l[0]], b = estado[l[1]], i = borda(a, b, tam[l[0]], [0, 0]), f = borda(b, a, tam[l[1]], [0, 0]);
+        l[2].setAttribute("x1", i[0]); l[2].setAttribute("y1", i[1]); l[2].setAttribute("x2", f[0]); l[2].setAttribute("y2", f[1]);
         l[2].style.opacity = Math.min(a.o == null ? 1 : a.o, b.o == null ? 1 : b.o);
       });
     }
 
     /* As pecas de uma caixa so sao refeitas quando a forma muda; barra e quadradinhos mudam com transicao. */
     function desenha(g, n, t) {
-      var w = t[0], h = t[1], y = -h / 2 + 7.5;
+      var w = t[0], h = t[1], y = -altura(n) / 2 + 7.5;
       g.style.setProperty("--c", COR[n.c] || COR.ro);
       g.style.transform = "translate(" + n.x + "px," + n.y + "px)";
       g.style.opacity = n.o == null ? 1 : n.o;

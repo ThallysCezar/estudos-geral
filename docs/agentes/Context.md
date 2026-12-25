@@ -59,9 +59,9 @@ Escolhido pelo Thallys entre três propostas (Painel, Mapa de metrô, Caderno). 
 
 Aprovado pelo Thallys depois de ver uma página de cada tipo.
 
-- `assets/css/painel.css` vem por último no `<head>` e cobre o visual antigo. `assets/js/painel.js` monta a lista das páginas de leitura, os anéis, a ilustração das outras páginas e os cartões que abrem e fecham.
-- Trilhas e cadernos: todos abrem um tópico por vez (`leitura.css` e `leitura.js`). O título simples aparece grande e o nome técnico fica pequeno; os `h3` no HTML não mudaram. Tópico novo em qualquer documento precisa de uma linha em `titulos-simples.js` (contrato 2b).
-- **Páginas de leitura sem cartão principal (2026-12-25).** O Thallys gostou do cartão com ilustração nas páginas que não são conteúdo, e achou poluído nas trilhas e nos cadernos. Lá ficam só o nome, a lista em partes que abrem e fecham e o texto em uma coluna. Só o código e o "Onde quebra" têm fundo. Resumo, exercício e cartão de revisão ficam em "Praticar este tópico", fechado; os botões antigos da barra lateral ficam em "Mais opções". O rodapé interno das páginas não aparece.
+- `assets/css/painel.css` vem por último no `<head>` e cobre o visual antigo. `assets/js/painel.js` monta o topo das páginas de leitura, os anéis, a ilustração e os cartões que abrem e fecham.
+- Trilhas e cadernos: todos abrem um tópico por vez (`leitura.css` e `leitura.js`). O título simples aparece grande e o nome técnico fica pequeno; os `h3` no HTML não mudaram. O texto do topo de cada página fica em `TEXTO`, no `painel.js`. Tópico novo em qualquer documento precisa de uma linha em `titulos-simples.js` (contrato 2b).
+- **Versão sem cartão nas páginas de leitura: tentada e desfeita (2026-12-25).** O Thallys achou o cartão demais nas trilhas, mas não gostou da versão enxuta: quer manter tudo na barra lateral (progresso, partes numeradas, botões). A versão atual é a do commit 20cb70d; mudanças ali só com o pedido dele, ponto a ponto.
 - **Pomodoro sem página (2026-12-25).** As configurações são um modal criado por `assets/js/pomodoro.js`, aberto por `.abre-pomo` ou por link para `ferramentas/pomodoro.html`, que agora só encaminha para `index.html#pomodoro`. `pomodoro-settings.js` saiu.
 - Prática e ferramentas: o topo (`.hero.pn`) e os textos estão no próprio HTML, com `body.pn-lab` ou `body.pn-ferr`. Os 12 marcos do plano ganharam título simples, com o nome antigo logo abaixo.
 - Acervo: lista em grupos. O radar e a linha animada saíram; as descrições longas ficam em "Mais sobre cada caderno".

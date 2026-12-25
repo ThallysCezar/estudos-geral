@@ -2,12 +2,15 @@
 
 Última atualização: 2026-12-25. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
 
-## Tópico modelo de texto: Nuvem a1 (2026-12-25, aguarda opinião do Thallys)
+## Tópico modelo de texto: Nuvem a1 (2026-12-25, aprovado: "PODE SEGUIR")
 
 - Ele achou que os tópicos juntam conceitos demais. A releitura deu razão a ele: cada caixa trazia um exemplo e termos próprios, e a recapitulação, o exercício e o cartão cobravam coisas novas.
 - `nuvem.html#a1` foi reescrito como modelo: uma ideia central, um só exemplo (OrderFlow) do caso ao cartão, termo novo explicado quando aparece, recapitulação em três frases só com o que foi visto, exercício que continua a história. As caixas, classes e ids não mudaram; saiu o bloco `tr-takeaway`.
 - O que saiu (CapEx/OpEx, egress, quotas, jitter, Savings Plans, Nitro, VXLAN) continua em outros tópicos da trilha.
-- Não aplicar aos outros tópicos antes de ele aprovar.
+- Aprovado, é o padrão de texto de todas as trilhas. **Nuvem está inteira nesse formato** (12 capítulos). As outras vêm depois, uma por vez.
+- Uma só empresa (OrderFlow) atravessa a trilha; o exercício usa um sistema vizinho (estoque, entregas, pagamentos). Os assuntos se ligam por links `#id`.
+- Os subtítulos antigos saíram dos cabeçalhos das caixas 3, 5, 6 e 7. Títulos, ids, `data-exercise-id` e a letra correta não mudaram.
+- Em `l1` a `l3` não há caixa de caso. Preços e limites de provedores mudam: o texto pede para conferir na documentação.
 
 ## Docker e Kubernetes: texto e correções (2026-12-25)
 

@@ -37,6 +37,7 @@ Em 2026-12-06 tudo está commitado e publicado no `main` (último commit: `8555b
 
 ## 2. Onde paramos
 
+- **2026-12-25 — Os nove cadernos públicos também foram reescritos no tópico modelo.** Conceitos de Backend, Git, Linux, Python, Micro-frontends, Governança, Inglês, Oratória e Biblioteca. Só texto.
 - **2026-12-25 — Nuvem, Java, Spring, Arquitetura, Docker/Kubernetes, Mensageria, System Design e IA reescritas no tópico modelo.** Só texto. Na IA, os laboratórios e as etapas do OrderFlow ficaram como estavam. Detalhes em `Context.md`. Em seguida, no mesmo formato: os cadernos, menos o de finanças.
 - **2026-12-25 — Docker e Kubernetes com texto direto e correções técnicas.** Só conteúdo, sem mexer no visual. Detalhes em `Context.md`.
 - **2026-12-25 — Arquitetura com texto direto, correções técnicas e exercícios refeitos.** Só conteúdo, sem mexer no visual. Detalhes em `Context.md`.

@@ -2,6 +2,13 @@
 
 Última atualização: 2026-12-25. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
 
+## Tópico modelo de texto: Nuvem a1 (2026-12-25, aguarda opinião do Thallys)
+
+- Ele achou que os tópicos juntam conceitos demais. A releitura deu razão a ele: cada caixa trazia um exemplo e termos próprios, e a recapitulação, o exercício e o cartão cobravam coisas novas.
+- `nuvem.html#a1` foi reescrito como modelo: uma ideia central, um só exemplo (OrderFlow) do caso ao cartão, termo novo explicado quando aparece, recapitulação em três frases só com o que foi visto, exercício que continua a história. As caixas, classes e ids não mudaram; saiu o bloco `tr-takeaway`.
+- O que saiu (CapEx/OpEx, egress, quotas, jitter, Savings Plans, Nitro, VXLAN) continua em outros tópicos da trilha.
+- Não aplicar aos outros tópicos antes de ele aprovar.
+
 ## Docker e Kubernetes: texto e correções (2026-12-25)
 
 - Só conteúdo: layout, barra lateral, rótulos, ids, gabaritos, `data-k` e títulos dos nós não mudaram.

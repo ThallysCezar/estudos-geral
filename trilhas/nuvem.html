@@ -539,61 +539,62 @@ table.vmap td.vp{width:104px;font:700 .72rem/1.4 "Inter",sans-serif;letter-spaci
         <div class="th"><h3>Nuvem é o datacenter de outra pessoa — com uma API na frente</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">a fundação</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Um script automatizado de CI/CD criava e destruía instâncias via API sem tratar rate limiting de requisições na AWS CloudControl API. Durante um deploy com falha em loop na madrugada, o script disparou 85.000 requisições em 12 minutos, atingindo o throttling da conta inteira. Todas as chamadas de API da nuvem foram bloqueadas com erro <code>429 Too Many Requests</code>, impedindo o Auto Scaling de subir novas máquinas durante um pico matinal e causando 45 minutos de indisponibilidade geral. A implementação de Exponential Backoff com Jitter e verificação de concorrência normalizou as chamadas.</p>
+          <p>O OrderFlow, um sistema de pedidos em Java, roda em um servidor que a empresa comprou e deixa em uma sala do escritório. Na sexta haverá uma promoção, e a equipe espera três vezes mais pedidos do que o normal. Um servidor só não vai dar conta. Comprar outro leva semanas, e a promoção dura um dia. De onde vem a segunda máquina?</p>
         </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-          <p>Nuvem não é mágica nem um lugar abstrato: são servidores físicos, discos NVMe e switches de rede reais, instalados em galpões de alta segurança (datacenters), controlados por uma <b>API programável</b>. Em vez de comprar hardware e esperar meses por importação e montagem em rack, você requisita máquinas, redes e bancos de dados através de chamadas HTTP autenticadas (via CLI, SDK ou Terraform) e devolve esses recursos no instante em que não precisa mais deles, pagando estritamente pelo tempo ou volume consumido.</p>
+          <p>Nuvem é o datacenter de outra empresa, que você usa por meio de uma <b>API</b>. As máquinas continuam sendo físicas e ficam em um prédio com energia, refrigeração e rede. O que muda é o jeito de conseguir uma: em vez de comprar, você faz uma chamada pedindo a máquina, usa pelo tempo que precisar e faz outra chamada para devolver.</p>
+          <p>É daí que vem a segunda máquina do OrderFlow: a equipe pede na quinta e devolve no sábado.</p>
         </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Como alugar um carro em vez de comprar. O carro é o mesmo objeto físico; muda quem compra, quem faz a manutenção do motor e como você paga. Você ganha agilidade extrema — retira um SUV hoje para uma viagem, devolve amanhã e troca por um compacto na segunda-feira — sem se preocupar com desvalorização ou troca de pastilhas de freio. Porém, se você rodar todos os dias do ano com o carro alugado sem negociação de longo prazo, a conta acumulada sairá mais cara que a compra do bem.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como alugar um carro para uma viagem. O carro é o mesmo que você compraria, mas você retira, usa e devolve. Só não pode esquecer de devolver, porque a diária continua correndo.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Serve para eliminar a barreira física de infraestrutura no ciclo de engenharia de software:</p>
+            <p>Serve para ter a quantidade de máquinas que o momento pede. No OrderFlow:</p>
             <ul>
-              <li><b>Autoatendimento imediato:</b> Engenheiros criam ambientes completos de homologação em minutos sem abrir chamados manuais para times de infraestrutura.</li>
-              <li><b>Elasticidade dinâmica:</b> A capacidade computacional cresce durante picos (ex: Black Friday) e encolhe na madrugada, adaptando o custo à receita real.</li>
-              <li><b>Substituição de CapEx por OpEx:</b> Transforma grandes investimentos de capital imobilizado (CapEx com amortização em 5 anos) em despesas operacionais contínuas (OpEx proporcionais ao tráfego).</li>
+              <li><b>Quinta:</b> a equipe pede a segunda máquina e testa o sistema nela.</li>
+              <li><b>Sexta:</b> as duas máquinas dividem os pedidos da promoção.</li>
+              <li><b>Sábado:</b> o movimento volta ao normal, e a segunda máquina é devolvida.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Porque muda drasticamente a velocidade de inovação e o risco de falência de projetos. No modelo tradicional de datacenter próprio on-premises, errar o dimensionamento para cima significa gastar centenas de milhares de dólares em servidores que ficarão ociosos; errar para baixo significa queda do sistema no momento de maior tráfego. Na nuvem, errar um cálculo de capacidade custa apenas o valor de alguns minutos ou horas de instâncias ligadas.</p>
+            <p>Porque errar a previsão fica mais barato. Se a empresa compra um servidor e a promoção vende pouco, ele fica parado e o dinheiro já foi gasto. Se vende mais do que o previsto, não dá tempo de comprar outro. Com a nuvem, a equipe devolve a máquina que sobrou ou pede mais uma no mesmo dia.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-          <p>Toda operação em nuvem deve ser executada através de código declarativo (Infraestrutura como Código) ou linha de comando automatizada em esteiras de CI/CD, evitando cliques manuais no console web:</p>
-          <pre><code># 1. Autentica na CLI do provedor (ex: AWS CLI v2)
-aws configure
-
-# 2. Provisiona uma instância virtual com SO Linux via linha de comando
+          <p>São os mesmos três momentos, agora no terminal: pedir, conferir e devolver. O exemplo usa a AWS, onde uma máquina se chama <b>instância</b>:</p>
+          <pre><code class="language-bash"># Quinta: pedir a segunda máquina (troque o ami-... pelo id de uma imagem Linux da sua região)
 aws ec2 run-instances \
-  --image-id ami-0c7217cdde317cfec \
-  --instance-type t4g.medium \
-  --key-name chave-producao \
-  --security-group-ids sg-0123456789abcdef0 \
-  --subnet-id subnet-0123456789abcdef0 \
-  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=order-service}]'
+  --image-id ami-0123456789abcdef0 \
+  --instance-type t3.medium \
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=orderflow-2}]'
 
-# 3. Consulta o estado e IP público atribuído
-aws ec2 describe-instances --filters "Name=tag:Name,Values=order-service" --query "Reservations[*].Instances[*].[InstanceId,State.Name,PrivateIpAddress]" --output table</code></pre>
+# Conferir se ela já está ligada (o id aparece na resposta do comando acima)
+aws ec2 describe-instances \
+  --instance-ids i-0123456789abcdef0 \
+  --query "Reservations[].Instances[].State.Name"
+
+# Sábado: devolver
+aws ec2 terminate-instances --instance-ids i-0123456789abcdef0</code></pre>
+          <p>Para rodar, você precisa de uma conta com acesso configurado. A máquina pode gerar cobrança enquanto estiver ligada, então termine sempre pelo último comando.</p>
         </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-          <p>Quando você envia uma instrução como <code>aws ec2 run-instances</code>, uma complexa cadeia de controle orquestrada em microsserviços é ativada no provedor:</p>
+          <p>Quando a equipe roda o <code>run-instances</code> na quinta, o provedor faz quatro coisas:</p>
           <ol>
-            <li><b>API Gateway e Validação de IAM:</b> A requisição HTTP REST assinada via SigV4 bate na borda da nuvem, valida suas credenciais criptográficas e checa políticas de autorização.</li>
-            <li><b>Control Plane & Scheduler:</b> O motor de agendamento (control plane) avalia os milhares de servidores físicos (hypervisors baseados em KVM ou AWS Nitro) na Zona de Disponibilidade escolhida e encontra um host com CPU e memória RAM livres.</li>
-            <li><b>Alocação de Recursos (SR-IOV & SDN):</b> O hypervisor fatia núcleos de CPU via cgroups/namespaces de kernel, isola memória física via EPT/SLAT e configura placas de rede virtuais (vNIC) conectadas à rede virtual (VPC) via encapsulamento de pacotes (Geneve ou VXLAN).</li>
-            <li><b>Anexo de Armazenamento de Bloco (EBS/Managed Disks):</b> O disco virtual remoto é mapeado via rede de armazenamento redundante (NVMe-over-Fabrics) e disponibilizado para o sistema operacional iniciar o boot.</li>
+            <li><b>Confere quem está pedindo</b> e se essa pessoa tem permissão para criar máquinas.</li>
+            <li><b>Procura um servidor físico com espaço</b> no datacenter.</li>
+            <li><b>Separa uma parte dele</b> para você: processador, memória, disco e rede. Essa parte é a <b>máquina virtual</b>, e o mesmo servidor físico pode ter várias, de clientes diferentes.</li>
+            <li><b>Liga a máquina.</b> A resposta chega antes de ela terminar de ligar. Por isso o segundo comando confere o estado, que passa de <code>pending</code> para <code>running</code>.</li>
           </ol>
         </div>
           </div>
@@ -605,45 +606,30 @@ aws ec2 describe-instances --filters "Name=tag:Name,Values=order-service" --quer
        <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
      </div>
-          <p>Como uma aplicação Java 21+ interage com a API da nuvem utilizando o AWS SDK v2 com suporte assíncrono e credenciais seguras do ambiente:</p>
-          <pre><code class="language-java">import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.ec2.Ec2AsyncClient;
-import software.amazon.awssdk.services.ec2.model.DescribeInstancesRequest;
-import software.amazon.awssdk.services.ec2.model.DescribeInstancesResponse;
+          <p>O terminal é só um dos jeitos de chamar a API. Este código Java faz a mesma conferência do segundo comando:</p>
+          <pre><code class="language-java">import software.amazon.awssdk.services.ec2.Ec2Client;
 
-public class CloudDiscoveryService {
+public class ConferirMaquina {
+    public static void main(String[] args) {
+        String id = "i-0123456789abcdef0"; // o id que o run-instances devolveu
 
-    private final Ec2AsyncClient ec2Client;
+        // usa a região e o acesso já configurados na sua máquina
+        try (Ec2Client ec2 = Ec2Client.create()) {
+            var resposta = ec2.describeInstances(pedido -&gt; pedido.instanceIds(id));
+            var maquina = resposta.reservations().get(0).instances().get(0);
 
-    public CloudDiscoveryService() {
-        // Inicializa cliente sem credenciais hardcoded (usa IAM Role ou variáveis de ambiente)
-        this.ec2Client = Ec2AsyncClient.builder()
-                .region(Region.SA_EAST_1) // São Paulo
-                .credentialsProvider(DefaultCredentialsProvider.create())
-                .build();
-    }
-
-    public void listarServidoresAtivos() {
-        var request = DescribeInstancesRequest.builder().build();
-        
-        ec2Client.describeInstances(request)
-            .thenAccept(response -> response.reservations().forEach(res -> 
-                res.instances().forEach(inst -> 
-                    System.out.printf("Instância ID: %s | Tipo: %s | Estado: %s%n",
-                        inst.instanceId(), inst.instanceType(), inst.state().name())
-                )
-            ))
-            .join(); // Bloqueia apenas para demonstração
+            System.out.println(maquina.state().nameAsString()); // pending, running...
+        }
     }
 }</code></pre>
+          <p>Se um programa consegue conferir uma máquina, também consegue pedir e devolver. É assim que a nuvem aumenta e diminui sozinha, assunto do capítulo 2.</p>
         </div>
           <div class="gotcha">
           <b>⚠️ 7. Onde "quebra" em produção? (Falhas comuns & Armadilhas)</b>
           <ul>
-            <li><b>A Ilusão da "Capacidade Infinita":</b> Achar que você pode escalar centenas de máquinas a qualquer momento. Toda conta da nuvem possui limites estritos (quotas/service limits) e as próprias regiões podem sofrer esgotamento temporário de tipos específicos de instâncias (ex: <code>InsufficientInstanceCapacityError</code>). <i>Prevenção:</i> Monitore quotas via Service Quotas e configure Auto Scaling com múltiplos tipos de instâncias similares.</li>
-            <li><b>A Falsa Premissa de "A Nuvem é Sempre Mais Barata":</b> Migrar sistemas legados para a nuvem sem alterar arquitetura (estratégia Lift-and-Shift cego). Uma aplicação que consome CPU e RAM constantes 24 horas por dia em servidores próprios costuma ser mais cara na nuvem sob demanda. O ganho financeiro da nuvem só se concretiza com automação de escala, desligamento em horários ociosos e compra de instâncias reservadas / Savings Plans.</li>
-            <li><b>Egress Cost Shock (Custo Invisível de Tráfego de Saída):</b> Focar apenas no custo de CPU e disco e ignorar que enviar dados para a internet ou entre diferentes regiões da nuvem é tarifado por gigabyte. Arquiteturas com alta transferência de dados não otimizadas podem gerar surpresas de dezenas de milhares de dólares na fatura mensal.</li>
+            <li><b>Esquecer de devolver.</b> Se ninguém roda o <code>terminate-instances</code> no sábado, a segunda máquina continua ligada e sendo cobrada, mesmo sem receber pedidos.</li>
+            <li><b>Deixar para pedir na hora.</b> Toda conta tem um limite de máquinas, e o provedor pode estar sem o tipo que você quer. Pedindo na quinta, a equipe descobre isso antes da promoção.</li>
+            <li><b>Achar que a nuvem é sempre mais barata.</b> A segunda máquina, usada por dois dias, compensa. Uma máquina ligada o ano inteiro pode custar mais alugada do que comprada, então faça a conta.</li>
           </ul>
         </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
@@ -653,46 +639,29 @@ public class CloudDiscoveryService {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-                <h4 class="tr-title">Síntese de Fixação: A Nuvem Desmistificada (Data Center com uma API na Frente)</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>O Fim dos Racks Físicos e Cabos</b>
-                    <p>A computação em nuvem não é magia no ar: são data centers hiper-escala ao redor do planeta com servidores físicos, roteadores e discos, automatizados por APIs de controle.</p>
+                    <b>O que é</b>
+                    <p>Nuvem é o datacenter de outra empresa, usado por meio de uma API.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Infraestrutura sob Demanda (On-Demand Self-Service)</b>
-                    <p>Criar um cluster de 100 servidores costumava levar 3 meses de compras, cotações e montagem de rack. Na nuvem, isso leva 45 segundos através de uma chamada HTTP REST na API do provedor.</p>
+                    <b>O que muda</b>
+                    <p>Você pede a máquina quando precisa e devolve quando termina, em vez de comprar.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>CapEx para OpEx</b>
-                    <p>Substitui investimentos maciços em capital fixo adiantado (CapEx) por despesas operacionais flexíveis e variáveis conforme o uso real (OpEx - Pay-as-you-go).</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon">⚠️</span>
-                  <div>
-                    <b>A Nuvem Mal Usada é Mais Cara Que Bare Metal:</b>
-                    <p>Lift-and-shift pode aumentar ou reduzir o custo total, conforme utilização, licenças, rede, armazenamento, suporte, operação e modelo de cobrança. Compare custo total de propriedade e custo por unidade de negócio; elasticidade pode ajudar quando há capacidade ociosa ou picos, mas não é a única fonte de valor da nuvem.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon">💡</span>
-                  <div>
-                    <b>Modelo Mental de Decisão Técnica:</b>
-                    <p>Entenda a nuvem como infraestrutura programável: trate servidores não como máquinas físicas permanentes, mas como variáveis de software instanciáveis via código.</p>
+                    <b>O cuidado</b>
+                    <p>Enquanto você não devolve, a máquina continua sendo cobrada.</p>
                   </div>
                 </div>
               </div>
@@ -712,19 +681,19 @@ public class CloudDiscoveryService {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário de Computação em Nuvem / DevOps:</strong> O CFO de uma empresa pergunta: 'Por que deveríamos migrar nosso datacenter local para a nuvem pública se o custo mensal estimado de instâncias ligadas 24/7 parece similar ao leasing de servidores físicos?'.</p>
+                <p class="te-pergunta">A promoção acabou. No sábado, o OrderFlow voltou ao movimento normal, e a segunda máquina continua ligada, sem receber pedidos.</p>
                 
-                <p class="te-instrucao">Qual é o principal argumento financeiro e operacional que justifica a migração?</p>
+                <p class="te-instrucao">O que a equipe deve fazer?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O valor supremo da nuvem é a velocidade de experimentação e a elasticidade de pagar apenas pelo consumo real de computação.">
-                    <span class="te-letter">A</span> Elasticidade e agilidade: desligar ambientes ociosos à noite, escalar em minutos nos picos e eliminar custos de datacenter físico e refrigeração.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Foi o combinado desde o começo: pedir na quinta e devolver no sábado. O comando é o terminate-instances.">
+                    <span class="te-letter">A</span> Devolver a máquina com uma chamada à API, porque ela é cobrada enquanto estiver ligada.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A economia da nuvem decorre da elasticidade e eliminação de ociosidade, não de conversão gratuita de licenças legadas.">
-                    <span class="te-letter">B</span> Garantia de que a migração automática de licenças legadas perpétuas eliminará completamente o custo unitário por VM frente ao hardware depreciado.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="A cobrança é pelo tempo em que a máquina fica ligada, não pelos pedidos que chegam. Parada, ela custa o mesmo.">
+                    <span class="te-letter">B</span> Deixar a máquina ligada, porque o provedor só cobra quando ela recebe pedidos.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Equipes de engenharia continuam indispensáveis para governança, automação, observabilidade e arquitetura.">
-                    <span class="te-letter">C</span> Eliminação completa da necessidade de engenheiros e administradores de infraestrutura, pois todos os servidores passam a ser autogerenciados sem monitoramento contínuo.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O provedor não sabe se você ainda precisa da máquina. Quem pediu é quem devolve, pela mesma API.">
+                    <span class="te-letter">C</span> Esperar o provedor recolher a máquina, porque ele percebe que ela não está em uso.
                   </button>
                 </div>
 
@@ -737,12 +706,12 @@ public class CloudDiscoveryService {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                  <p class="tf-pergunta">O que significa a mudança de CapEx (Capital Expenditure) para OpEx (Operational Expenditure) viabilizada pela Nuvem?</p>
-                  <span class="tf-hint">Dica: Pense em comprar hardware adiantado com depreciação de 5 anos versus pagar uma conta de luz mensal pelo consumo real →</span>
+                  <p class="tf-pergunta">Qual é a diferença entre comprar um servidor e usar um na nuvem?</p>
+                  <span class="tf-hint">Dica: pense no que a equipe do OrderFlow fez na quinta e no sábado →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                  <p class="tf-resposta"><strong>CapEx (Gasto de Capital)</strong> exige comprar servidores físicos caros, switches e nobreaks adiantados, imobilizando dinheiro antes do produto existir. <strong>OpEx (Gasto Operacional)</strong> troca isso por um modelo de <strong>pagamento pelo uso sob demanda</strong> (como conta de água ou luz), sem investimento inicial e permitindo despesas proporcionais ao crescimento real do negócio.</p>
+                  <p class="tf-resposta">O servidor é físico nos dois casos. Comprado, ele é seu e fica com você, com ou sem uso. Na nuvem, ele é de outra empresa: você <strong>pede por uma API</strong>, paga enquanto usa e <strong>devolve</strong> quando termina.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>

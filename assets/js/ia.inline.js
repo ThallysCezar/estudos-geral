@@ -1274,7 +1274,7 @@ var modeBtn = document.getElementById("mode");
 modeBtn.addEventListener("click", function(){
   isTestMode = !isTestMode;
   modeBtn.classList.toggle("on", isTestMode);
-  modeBtn.textContent = isTestMode ? "🎯 auto-teste" : "📖 estudo";
+  modeBtn.textContent = isTestMode ? "Modo teste ligado" : "Modo teste";
   if(curDrawer >= 0) openDrawer(curDrawer);
 });
 

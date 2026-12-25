@@ -67,13 +67,13 @@ test('1. Existência e integridade de todos os 18 documentos fundamentais', () =
   }
 });
 
-test('2. Visual Painel e meta viewport responsivo em todos os documentos', () => {
+test('2. Visual próprio e meta viewport responsivo em todos os documentos', () => {
   for (const doc of DOCUMENTOS_ESPERADOS) {
     const abs = path.join(RAIZ, doc);
     const html = fs.readFileSync(abs, 'utf8');
     assert.match(html, /<meta\s+name=["']viewport["']/i, `${doc} está sem meta viewport responsivo`);
-    // A tela inicial tem CSS próprio; as outras páginas carregam o painel.css por último
-    assert.match(html, /<link rel="stylesheet" href="(\.\.\/)?assets\/css\/(painel|inicio)\.css">/, `${doc} não carrega o visual Painel`);
+    // Tela inicial: inicio.css; trilhas e cadernos: estudo.css; prática e ferramentas: painel.css
+    assert.match(html, /<link rel="stylesheet" href="(\.\.\/)?assets\/css\/(painel|estudo|inicio)\.css">/, `${doc} não carrega o CSS do seu visual`);
   }
 });
 

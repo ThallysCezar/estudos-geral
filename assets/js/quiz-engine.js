@@ -29,29 +29,10 @@
   }
 
   function updateXpDisplay() {
-    var meter = document.querySelector('.meter');
-    if (!meter) return;
-
-    var totalXp = calculateTotalXP();
-    var lvl = getLevels(totalXp);
-    var range = lvl.next - lvl.min;
-    var progress = Math.min(100, Math.max(0, Math.round(((totalXp - lvl.min) / range) * 100)));
-
-    var box = meter.querySelector('.xp-meter-box');
-    if (!box) {
-      box = document.createElement('div');
-      box.className = 'xp-meter-box';
-      meter.appendChild(box);
-    }
-
-    box.innerHTML = 
-      '<div class="xpm-row">' +
-        '<span class="xpm-lvl">' + lvl.title + '</span>' +
-        '<span class="xpm-pts">⭐ ' + totalXp + ' XP</span>' +
-      '</div>' +
-      '<div class="xpm-bar">' +
-        '<div class="xpm-fill" style="width:' + progress + '%"></div>' +
-      '</div>';
+    var el = document.querySelector('.side .nivel');
+    if (!el) return;
+    var xp = calculateTotalXP(), lvl = getLevels(xp);
+    el.textContent = 'Nível: ' + lvl.title.replace(/^\S+ /, '') + ', ' + xp + ' XP';
   }
 
   /* ---------- Revisao espacada ----------

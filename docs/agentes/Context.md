@@ -13,7 +13,7 @@
 
 ## Java: leitura por tópico, texto e correções (2026-12-24)
 
-- `leitura.js` ligado em `trilhas/java.html`. Abertura curta, com três atalhos; saíram os números e emojis dos rótulos e o tom de propaganda. Código, diagramas, ids, gabaritos e `data-k` não mudaram.
+- Saíram os números e emojis dos rótulos e o tom de propaganda. Código, diagramas, ids, gabaritos e `data-k` não mudaram.
 - **Correções técnicas** em cerca de 60 trechos, entre eles: `computeIfAbsent` só é atômico no `ConcurrentHashMap`; `interrupt()` não acorda thread em `BLOCKED`; `volatile` não grava na RAM; `normalize()` sozinho não impede path traversal; BCrypt não é memory-hard; o Hibernate atualiza todas as colunas por padrão; RFC 9457 no lugar da 7807; as distâncias do exercício `ex-java-a4` agora combinam com o gabarito.
 - **No site todo:** `List<Item>`, `<pid>` e parecidos sumiam da tela por falta de escape (também dentro dos exemplos de código); crases literais viraram `<code>`. O contrato 14 falha se voltar a acontecer. A explicação dos exercícios (`data-rationale`) é texto puro, e o `quiz-engine.js` escapa e converte as crases.
 - Contrato 10: Java saiu de `docsComPilares` (piso 195).
@@ -41,7 +41,7 @@ Pedido do Thallys: analisar o site inteiro, porque ele sente que falta algo e qu
 `assets/js/progress-widget.js` ficou sem uso; apagar só com OK do Thallys.
 
 **Leitura de um tópico por vez: Mensageria (no ar) e Java (ver seção acima)**
-- `assets/js/leitura.js` e `assets/css/leitura.css`: um tópico por vez, escolhido pela âncora. O HTML continua inteiro; "página inteira" volta ao modo antigo.
+- (Desfeito, ver o visual novo) `assets/js/leitura.js` e `assets/css/leitura.css`: um tópico por vez, escolhido pela âncora. O HTML continua inteiro; "página inteira" volta ao modo antigo.
 - 84 códigos internos no texto, como "(g2)", viraram links com o nome do tópico.
 
 ## Tela inicial no visual "Painel" (2026-12-24)
@@ -60,8 +60,8 @@ Escolhido pelo Thallys entre três propostas (Painel, Mapa de metrô, Caderno). 
 Aprovado pelo Thallys depois de ver uma página de cada tipo.
 
 - `assets/css/painel.css` vem por último no `<head>` e cobre o visual antigo. `assets/js/painel.js` monta o topo das páginas de leitura, os anéis, a ilustração e os cartões que abrem e fecham.
-- Trilhas e cadernos: todos abrem um tópico por vez (`leitura.css` e `leitura.js`). O título simples aparece grande e o nome técnico fica pequeno; os `h3` no HTML não mudaram. O texto do topo de cada página fica em `TEXTO`, no `painel.js`. Tópico novo em qualquer documento precisa de uma linha em `titulos-simples.js` (contrato 2b).
-- **Versão sem cartão nas páginas de leitura: tentada e desfeita (2026-12-25).** O Thallys achou o cartão demais nas trilhas, mas não gostou da versão enxuta: quer manter tudo na barra lateral (progresso, partes numeradas, botões). A versão atual é a do commit 20cb70d; mudanças ali só com o pedido dele, ponto a ponto.
+- Trilhas e cadernos (2026-12-24, noite): voltaram ao visual original, a página inteira corrida com toda a navegação na barra lateral, a pedido do Thallys. `leitura.*` saiu do projeto e estas páginas não usam mais `painel.*`. `assets/css/estudo.css` cuida só do topo da lateral, das perguntas da abertura e da posição do Pomodoro. Modo teste, revisar erros, voltar ao topo, zerar e nível ficam no menu de três pontos (`.mais`, aberto e fechado em `responsive-drawer.js`).
+- A abertura de cada página tem uma frase e as perguntas que os assuntos respondem (`.perguntas`), na cor do quadro correspondente. "Um tópico por vez" e a versão enxuta foram tentados e recusados: mudanças ali só com pedido do Thallys. Os títulos de `titulos-simples.js` continuam em uso na tela inicial (contrato 2b).
 - **Pomodoro sem página (2026-12-25).** As configurações são um modal criado por `assets/js/pomodoro.js`, aberto por `.abre-pomo` ou por link para `ferramentas/pomodoro.html`, que agora só encaminha para `index.html#pomodoro`. `pomodoro-settings.js` saiu.
 - Prática e ferramentas: o topo (`.hero.pn`) e os textos estão no próprio HTML, com `body.pn-lab` ou `body.pn-ferr`. Os 12 marcos do plano ganharam título simples, com o nome antigo logo abaixo.
 - Acervo: lista em grupos. O radar e a linha animada saíram; as descrições longas ficam em "Mais sobre cada caderno".

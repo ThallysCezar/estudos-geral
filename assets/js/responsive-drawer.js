@@ -67,6 +67,21 @@
       });
     });
 
+    // Menu "Mais opções": fecha ao escolher um item, clicar fora ou apertar Esc
+    var mais = side.querySelector('.mais');
+    if (mais) {
+      document.addEventListener('click', function(e) {
+        if (e.target.closest('.mais button') || !e.target.closest('.mais')) mais.open = false;
+      });
+      mais.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && mais.open) {
+          e.stopPropagation();
+          mais.open = false;
+          mais.querySelector('summary').focus();
+        }
+      });
+    }
+
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Escape' && side.classList.contains('drawer-open')) {
         closeDrawer();

@@ -100,7 +100,7 @@
       isReviewMode = !isReviewMode;
       document.body.classList.toggle("modo-revisao", isReviewMode);
       modeBtn.classList.toggle("on", isReviewMode);
-      modeBtn.textContent = isReviewMode ? "revisão" : "estudo";
+      modeBtn.textContent = isReviewMode ? "Modo teste ligado" : "Modo teste";
     });
   }
 

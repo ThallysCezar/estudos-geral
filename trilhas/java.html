@@ -580,6 +580,7 @@ java Loja         # a JVM executa</code></pre>
               <li><b>JRE:</b> a JVM com as bibliotecas do Java. Serve para rodar.</li>
               <li><b>JDK:</b> tudo isso mais o <code>javac</code> e outras ferramentas. É o que você instala para programar.</li>
             </ul>
+            <p>Monte os caminhos com <code>Path.of("pedidos", "nota.pdf")</code>, e o Java usa a barra certa. E rode os testes também em Linux, o que a esteira do GitHub já faz de graça. Quanto à memória, em container prefira <code>-XX:MaxRAMPercentage=75</code> a um <code>-Xmx</code> fixo. O limite acompanha o tamanho do container, e sobra um quarto para o resto.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -602,6 +603,8 @@ java Loja         # a JVM executa</code></pre>
             <path d="M530,35 L560,54" class="l"/><path d="M530,91 L560,72" class="lb"/><path d="M560,72 L551,71 L555,79 Z" class="hb"/>
             <rect x="562" y="42" width="152" height="44" rx="10" class="b2"/><text x="638" y="61" class="bt">código nativo</text><text x="638" y="76" class="bs">muito mais rápido</text>
           </svg><figcaption>o mesmo arquivo .class roda em qualquer sistema que tenha uma JVM</figcaption></figure>
+            <p>Se a JVM começa interpretando, por que não traduzir tudo para o processador antes, como fazem outras linguagens? Porque aí seria preciso gerar um programa para cada tipo de servidor, e a equipe perderia a vantagem do caso. O bytecode adia essa decisão para o último momento, quando já se sabe em que máquina está. O preço é um começo mais lento e um programa a mais ocupando memória.</p>
+            <p>A promessa tem um limite. O bytecode é o mesmo, mas o mundo em volta não é. <code>C:\pedidos\nota.pdf</code> não existe no Linux, e lá <code>Nota.pdf</code> e <code>nota.pdf</code> são arquivos diferentes. Esse tipo de erro passa por todos os testes no Windows.</p>
             <figure class="anim" data-anim="a1"><figcaption>Um arquivo, três sistemas<span>Repare no que muda de um sistema para o outro: só a JVM.</span></figcaption></figure>
           </div>
           </div>
@@ -767,6 +770,7 @@ java Loja         # a JVM executa</code></pre>
             <pre><code class="language-bash">jar tf orderflow.jar | grep boletos</code></pre>
             <p>Se a lista vier vazia, o problema é na montagem do arquivo. É assunto do <a href="#a4">Maven</a>. Se quiser ver a JVM carregando cada classe, use:</p>
             <pre><code class="language-bash">java -Xlog:class+load -jar orderflow.jar</code></pre>
+            <p>Para o que é essencial, force o uso na subida. Um teste que percorre cada forma de pagamento uma vez teria achado o boleto antes de publicar. É barato e pega o que a compilação não vê. Se duas versões da mesma biblioteca disputam, descubra de onde a classe veio com <code>GeradorDeBoleto.class.getProtectionDomain().getCodeSource()</code>.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -779,6 +783,8 @@ java Loja         # a JVM executa</code></pre>
               <li>A classe fica pronta e não é carregada de novo.</li>
             </ol>
             <p>O passo 1 impede que alguém troque a classe <code>String</code> do Java por outra com o mesmo nome.</p>
+            <p>Por que a JVM não confere no começo se todas as classes existem? Porque muitas faltam de propósito. O Spring, por exemplo, tem código para o Kafka, que você talvez não use. Se a conferência fosse feita ao subir, você teria que baixar tudo o que alguma biblioteca um dia possa precisar. A flexibilidade vem junto com o risco do caso.</p>
+            <p>Repare que o erro do bloco <code>static</code> pode enganar por dias. O primeiro cliente recebe a causa verdadeira, e os mil seguintes recebem só o nome da classe. Quem abre o log pelo fim vê mil linhas inúteis.</p>
           </div>
           </div>
         </div>
@@ -945,6 +951,7 @@ java Loja         # a JVM executa</code></pre>
             <p>Você não precisa ligar nada, porque o JIT já vem ativo. Para ver o que ele está traduzindo:</p>
             <pre><code class="language-bash">java -XX:+PrintCompilation -jar orderflow.jar</code></pre>
             <p>Para ajudar, escreva métodos curtos. Um método pequeno e muito chamado pode ser copiado para dentro de quem o chama, o que elimina a chamada. Um método gigante pode nem ser traduzido.</p>
+            <p>Antes de mandar clientes, chame as três ou quatro telas mais usadas algumas centenas de vezes. Isso traduz o código principal e, de quebra, abre as conexões e enche os caches. E não tente ajudar o JIT com truques. O código simples é o que ele reconhece melhor.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -956,6 +963,8 @@ java Loja         # a JVM executa</code></pre>
               <li>Depois de milhares, outro tradutor gera uma versão bem mais rápida, apostando que isso vai continuar.</li>
               <li>Se um dia aparecer outro tipo de desconto, a aposta falha. A JVM descarta essa versão, volta para a lenta e traduz de novo.</li>
             </ol>
+            <p>A aposta do passo 4 explica uma lentidão que parece mistério. O sistema roda bem a semana inteira, e na sexta entra um tipo de desconto novo. O método volta à versão lenta por um instante e é traduzido de novo, agora preparado para dois tipos. Ninguém errou. Só não se espante com um pequeno degrau no gráfico logo depois de uma novidade.</p>
+            <p>E o cálculo mostra o tamanho do ganho: de 400 para 40 milissegundos. Se cada publicação reinicia o servidor, e você publica dez vezes por dia, seus clientes passam boa parte do tempo com o garçom novo.</p>
             <figure class="anim" data-anim="a3"><figcaption>Por que fica mais rápido sozinho<span>Acompanhe a barra de velocidade enquanto as chamadas se repetem.</span></figcaption></figure>
           </div>
           </div>
@@ -1138,6 +1147,7 @@ System.out.println(System.nanoTime() - inicio);</code></pre>
             <pre><code class="language-bash">mvn test              # compila e roda os testes
 mvn clean package     # começa do zero e gera o .jar
 mvn dependency:tree   # mostra cada biblioteca e quem a trouxe</code></pre>
+            <p>Se o projeto usa Spring Boot, não escreva a versão das bibliotecas que ele já controla. Escrever uma à mão quebra o conjunto que foi testado junto. E deixe o Maven Wrapper no projeto, o <code>./mvnw</code>: assim, até a versão do próprio Maven é a mesma para todos.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -1150,6 +1160,8 @@ mvn dependency:tree   # mostra cada biblioteca e quem a trouxe</code></pre>
               <li><code>install</code> guarda o <code>.jar</code> no seu computador, para outros projetos usarem.</li>
             </ol>
             <p>Às vezes, duas bibliotecas trazem versões diferentes de uma terceira. O Maven fica com <b>a que está mais perto do seu projeto</b>, e não com a mais nova.</p>
+            <p>A regra do "mais perto" parece estranha, já que a versão mais nova costuma ser melhor. O motivo é o controle: o que você escreve no seu projeto está sempre mais perto do que qualquer outra coisa. A sua decisão vence sem precisar de um recurso especial. Quando ninguém decide, porém, vence quem está a dois passos, e isso é quase um sorteio.</p>
+            <p>O conflito também não aparece ao compilar, porque o seu código não usa a biblioteca de fontes. Quem usa é o relatório, que já chegou compilado. Por isso só a execução mostra.</p>
           </div>
           </div>
         </div>
@@ -1322,6 +1334,7 @@ mvn -version</code></pre>
   &lt;maven.compiler.release&gt;21&lt;/maven.compiler.release&gt;
 &lt;/properties&gt;</code></pre>
             <p>Para um projeto novo, use a 21 ou a 25. Para um antigo, descubra a versão antes de copiar um exemplo da internet.</p>
+            <p>Ao estudar, não decore listas por versão. Escolha três recursos e use-os de verdade: <code>record</code> para dados, <code>switch</code> com tipos para opções conhecidas e textos de várias linhas. Em uma entrevista, contar onde um deles evitou um erro vale mais do que recitar dez nomes.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -1331,6 +1344,8 @@ mvn -version</code></pre>
               <li><b>Na 17,</b> o Java passou a proteger as classes internas dele. Bibliotecas antigas que mexiam nelas quebram com <code>InaccessibleObjectException</code>.</li>
             </ol>
             <p>Por isso, o caminho é: atualizar as bibliotecas, rodar os testes e só depois trocar o Java.</p>
+            <p>Por que tantas empresas ainda estão na 8? Porque ela funciona, e as paradas do caminho exigem trabalho sem mostrar nada novo ao cliente. O custo de ficar cresce devagar. Primeiro, uma biblioteca nova pede o 17. Depois, a versão antiga dela deixa de receber correções. Um dia, uma falha de segurança só está corrigida na versão que você não pode usar, e a migração passa a ter pressa.</p>
+            <p>Para o relatório de 2015, vale perguntar se ele precisa migrar inteiro. Se só roda uma vez por mês e será substituído, talvez não. Se está ligado à internet, sim.</p>
           <figure class="fg"><figcaption>Do 8 ao 25, em uma linha<span>As versões que recebem correções por muitos anos (LTS) e o que cada uma trouxe de mais visível.</span></figcaption><div class="fg-lado"><div class="k-am"><b>Java 8, 2014</b><p>Lambda e Stream</p><p><code>java.time</code></p></div><div class="k-ci"><b>Java 11, 2018</b><p><code>var</code>, desde o 10</p><p>Cliente HTTP novo</p><p>JAXB <b>saiu</b> do JDK</p></div><div class="k-vd"><b>Java 17, 2021</b><p><code>record</code> e <code>sealed</code></p><p>Textos com três aspas</p><p>Classes internas <b>protegidas</b></p></div><div class="k-ro"><b>Java 21, 2023</b><p>Virtual threads</p><p><code>switch</code> que reconhece tipos</p></div><div class="k-rs"><b>Java 25, 2025</b><p><code>ScopedValue</code></p><p><code>main</code> sem cerimônia</p></div></div></figure>
           </div>
           </div>
@@ -1503,6 +1518,7 @@ module java.base does not "opens java.lang" to unnamed module</code></pre>
               <li>Experimente a opção que economiza memória e compare:</li>
             </ol>
             <pre><code class="language-bash">java -XX:+UseCompactObjectHeaders -jar orderflow.jar</code></pre>
+            <p>Não atualize por causa da lista de novidades. Atualize pelo prazo de correções e pelo que dá para medir: memória e tempo de subida antes e depois, com o mesmo movimento. Se o ganho for pequeno, tudo bem. Uma troca pequena e sem susto já é o resultado que se quer.</p>
           </div>
             <div class="pilar-card p-funciona">
               <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -1513,6 +1529,8 @@ module java.base does not "opens java.lang" to unnamed module</code></pre>
               <li><b>Final:</b> faz parte do Java e não muda mais de um dia para o outro.</li>
             </ol>
             <p>Algumas nem chegam ao fim. Os *string templates* estavam em preview no 21 e foram retirados.</p>
+            <p>Vale entender o caso das virtual threads, porque ele muda uma decisão antiga. No 21, uma thread virtual parada dentro de um <code>synchronized</code> segurava também a thread do sistema. Com poucas dessas no total, bastava uma biblioteca antiga esperar o banco dentro do bloco para tudo parar. O erro estava no código de outra pessoa, e você não podia corrigir. No 25, a JVM solta a thread do sistema nesse ponto.</p>
+            <p>Então quem desligou as threads virtuais por causa disso pode tentar de novo. É o tipo de novidade que não aparece em nenhuma linha do seu código.</p>
           </div>
           </div>
         </div>
@@ -1684,6 +1702,7 @@ try {
     }
 }</code></pre>
             <p>Quando um método devolve uma lista, devolva uma lista vazia, e não <code>null</code>. Assim, quem chama não precisa conferir.</p>
+            <p>Prefira métodos que devolvem o resultado aos que alteram o que receberam. <code>total = calcular(itens)</code> conta o que fez. <code>calcular(pedido)</code>, que muda um campo lá dentro, não conta. Quando a mudança for a intenção, ponha no nome: <code>pedido.pagar()</code> deixa claro quem mudou.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -1695,6 +1714,8 @@ try {
               <li><code>p = new Pedido(2)</code> muda só o que está anotado em <code>p</code>.</li>
               <li>O método termina, e <code>p</code> deixa de existir. <code>meuPedido</code> ainda aponta para o pedido 1, agora pago.</li>
             </ol>
+            <p>Por que o Java não entrega o endereço da própria variável, para o segundo caso também funcionar? Porque aí qualquer método poderia trocar o seu pedido por outro sem você ver. Com a cópia, ao ler <code>trocar(meu)</code>, você sabe que <code>meu</code> ainda aponta para o mesmo pedido depois. Só precisa se perguntar se o conteúdo mudou.</p>
+            <p>E essa pergunta é a que mais custa. Uma lista de itens passada a três métodos pode voltar diferente, e nada na chamada avisa. É por isso que objetos que não mudam deixam o código mais fácil de acompanhar.</p>
             <figure class="anim" data-anim="b1"><figcaption>Para onde cada variável aponta<span>Compare o que muda no pedido com o que muda só em p.</span></figcaption></figure>
           </div>
           </div>
@@ -1875,6 +1896,7 @@ BigDecimal total = preco.multiply(BigDecimal.valueOf(3));      // 299.70
 // ao dividir, diga quantas casas quer e como arredondar
 BigDecimal parcela = total.divide(BigDecimal.valueOf(7), 2, RoundingMode.HALF_EVEN);</code></pre>
             <p>O <code>HALF_EVEN</code> arredonda o meio exato para o vizinho par. Assim, os arredondamentos para cima e para baixo se equilibram.</p>
+            <p>Escolha onde arredondar e faça isso uma vez. Arredondar cada item e depois o total dá um resultado diferente de arredondar só o total. A nota fiscal tem a sua regra, e o seu código deve seguir a mesma. No banco, use <code>NUMERIC(12, 2)</code>, para o cuidado não se perder ao gravar.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -1882,6 +1904,8 @@ BigDecimal parcela = total.divide(BigDecimal.valueOf(7), 2, RoundingMode.HALF_EV
             <pre><code class="language-text">número inteiro    9990
 casas decimais    2</code></pre>
             <p>Multiplicar por 3 dá 29970, com duas casas: 299,70. A conta é feita com inteiros, que o computador representa sem erro. É mais lento que o <code>double</code>, mas, para somar pedidos, você não vai notar.</p>
+            <p>Se cada erro é de um quatrilionésimo, como se chega a três centavos? Raramente é pela soma. É pelo arredondamento. Um valor que deveria ser 2,675 está guardado como 2,67499999, e arredondar dá 2,67 em vez de 2,68. Um centavo inteiro some em uma conta só. Em algumas vendas, para cima, em outras, para baixo, e o caixa não fecha.</p>
+            <p>O <code>BigDecimal</code> não resolve tudo. Dividir R$ 100,00 em três dá 33,33 cada, e falta um centavo. Isso não é erro do computador, é da divisão. Alguém precisa decidir quem paga o centavo que sobra, em geral a primeira parcela.</p>
           </div>
           </div>
         </div>
@@ -2064,6 +2088,7 @@ String texto = arquivo.toString();</code></pre>
         Olá, %s!
         Seu pedido %d foi enviado.
         """.formatted(nome, numero);</code></pre>
+            <p>Cuidado com <code>length()</code> para limitar o que a pessoa digita. Um emoji conta como dois, e cortar no meio deixa um símbolo quebrado. E, ao comparar e-mails, use <code>toLowerCase(Locale.ROOT)</code>: sem isso, a conversão segue o idioma do servidor, e em turco o "I" vira outra letra.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -2072,6 +2097,8 @@ String texto = arquivo.toString();</code></pre>
 a         1 byte           1 byte, o mesmo
 ç         2 bytes          1 byte</code></pre>
             <p>Se um lado grava em UTF-8 e o outro lê com a outra tabela, os dois bytes do <code>ç</code> viram duas letras estranhas: "ação" aparece como "aÃ§Ã£o". O texto não se perdeu. Ele foi lido com a tabela errada.</p>
+            <p>Vale ver por que cem mil é tão pior do que cem. A cada linha, copia-se tudo o que já existe. Na linha 10, são nove linhas copiadas. Na linha 100 mil, são quase cem mil. A soma cresce com o quadrado: mil vezes mais pedidos dão um milhão de vezes mais cópias. É por isso que o teste com cem pedidos não mostrou nada.</p>
+            <p>E o arquivo inteiro na memória, mesmo com <code>StringBuilder</code>, também tem um limite. Com milhões de pedidos, escreva direto no arquivo, com um <code>BufferedWriter</code>, uma linha por vez.</p>
           <figure class="fg"><figcaption>A palavra "ação", byte por byte<span>No meio, os bytes em UTF-8, na forma como aparecem em um editor de bytes.</span></figcaption><svg class="fg-svg" viewBox="0 0 440 150" role="img" aria-label="ação em UTF-8 tem seis bytes. Lido como Windows-1252, vira seis letras."><rect x="4" y="20" width="66" height="38" rx="10" fill="#21222c" stroke="#6272a4" stroke-width="1.8"/><text x="37" y="44">a</text><rect x="4" y="74" width="64" height="32" rx="8" fill="#6272a4" opacity=".28"/><text x="36" y="95">61</text><text x="36" y="140" style="font-weight:600">a</text><rect x="77" y="20" width="136" height="38" rx="10" fill="#21222c" stroke="#bd93f9" stroke-width="1.8"/><text x="145" y="44">ç</text><rect x="77" y="74" width="64" height="32" rx="8" fill="#bd93f9" opacity=".28"/><text x="109" y="95">C3</text><text x="109" y="140" fill="#ff5555" style="font-weight:600">Ã</text><rect x="147" y="74" width="64" height="32" rx="8" fill="#bd93f9" opacity=".28"/><text x="179" y="95">A7</text><text x="179" y="140" fill="#ff5555" style="font-weight:600">§</text><rect x="220" y="20" width="136" height="38" rx="10" fill="#21222c" stroke="#8be9fd" stroke-width="1.8"/><text x="288" y="44">ã</text><rect x="220" y="74" width="64" height="32" rx="8" fill="#8be9fd" opacity=".28"/><text x="252" y="95">C3</text><text x="252" y="140" fill="#ff5555" style="font-weight:600">Ã</text><rect x="290" y="74" width="64" height="32" rx="8" fill="#8be9fd" opacity=".28"/><text x="322" y="95">A3</text><text x="322" y="140" fill="#ff5555" style="font-weight:600">£</text><rect x="363" y="20" width="66" height="38" rx="10" fill="#21222c" stroke="#6272a4" stroke-width="1.8"/><text x="396" y="44">o</text><rect x="363" y="74" width="64" height="32" rx="8" fill="#6272a4" opacity=".28"/><text x="395" y="95">6F</text><text x="395" y="140" style="font-weight:600">o</text><text x="4" y="12" text-anchor="start" class="p">o que você escreveu</text><text x="4" y="122" text-anchor="start" class="p">lido com a tabela errada</text></svg><p class="fg-pe">Quatro letras, <b>seis</b> bytes. O <code>ç</code> e o <code>ã</code> ocupam dois cada. Quem lê um byte por letra encontra seis letras: "aÃ§Ã£o".</p></figure>
           </div>
           </div>
@@ -2241,6 +2268,7 @@ ZoneId saoPaulo = ZoneId.of("America/Sao_Paulo");
 ZonedDateTime naTela = compra.atZone(saoPaulo);     // o que a cliente vê
 LocalDate diaDaVenda = naTela.toLocalDate();        // o dia do relatório</code></pre>
             <p>O relatório do caso deveria usar a última linha. Ele pegou o dia direto do horário universal.</p>
+            <p>No relatório, a decisão é de negócio: o "dia da venda" é o dia de quem? De quem comprou, da loja ou do caixa? Quase sempre é o da loja, e então o fuso fica em um lugar só, na configuração. No PostgreSQL, use <code>timestamptz</code> para o instante, porque o tipo sem fuso repete o erro do caso dentro do banco.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -2252,6 +2280,8 @@ LocalDate diaDaVenda = naTela.toLocalDate();        // o dia do relatório</code
               <li>Faz a conta e devolve o dia e a hora de lá.</li>
             </ol>
             <p>A tabela conhece até as mudanças de horário de verão. Por isso, use <code>America/Sao_Paulo</code>, e não <code>-03:00</code>.</p>
+            <p>Gravar o instante tem uma exceção importante: o futuro. Uma entrega marcada para 10 de março, às 9h, em São Paulo, é uma promessa sobre o relógio da parede. Se o governo mudar o horário de verão até lá, o instante calculado hoje fica uma hora errado. Para compromissos, guarde a data e hora local junto com o fuso, e só calcule o instante perto do dia.</p>
+            <p>Para o que já aconteceu, a regra do caso vale sempre. O passado não muda de fuso.</p>
           <figure class="fg"><figcaption>Um instante, três relógios<span>A compra do caso, no mesmo segundo.</span></figcaption><div class="fg-lado"><div class="k-vd"><b>São Paulo</b><p><b>31 de dezembro, 22h</b></p><p>É o que a cliente viu.</p></div><div class="k-la"><b>Horário universal (UTC)</b><p><b>1º de janeiro, 1h</b></p><p>É o que o relatório usou.</p></div><div class="k-ci"><b>Tóquio</b><p><b>1º de janeiro, 10h</b></p><p>Outra data para o mesmo clique.</p></div></div><p class="fg-pe">Os três são o <b>mesmo</b> <code>Instant</code>. Gravando o instante, você pode mostrar qualquer um deles depois.</p></figure>
           </div>
           </div>
@@ -2443,6 +2473,7 @@ assertTrue(cupom.venceu(Instant.parse("2025-12-31T23:59:59Z")));</code></pre>
         status = Status.PAGO;
     }
 }</code></pre>
+            <p>Nem todo <code>get</code> é problema, e nem toda classe precisa de regras. Um objeto que só leva dados de um lado para outro pode ser um <code>record</code> simples. Procure o encapsulamento onde existe um "só pode se": só envia se pagou, só cancela se não enviou. Cada frase dessas é um método esperando para nascer.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -2454,6 +2485,8 @@ assertTrue(cupom.venceu(Instant.parse("2025-12-31T23:59:59Z")));</code></pre>
               <li>O status continua <code>NOVO</code>, e nada foi enviado.</li>
             </ol>
             <p>Escrever <code>pedido.status = ...</code> de fora nem compila, porque o campo é <code>private</code>.</p>
+            <p>Repare no que o teste ganha. Com <code>setStatus</code>, para testar a regra, você precisa abrir a tela de atendimento. Com <code>enviar()</code>, basta criar um pedido novo, chamar o método e esperar a exceção. Três linhas, sem tela. Uma regra dentro do objeto pode ser conferida sozinha.</p>
+            <p>E a mensagem da exceção vira parte do desenho. "Falta pagar" diz à atendente o que fazer. Uma falha silenciosa, em que o status simplesmente não muda, deixaria a pessoa clicando no botão sem entender.</p>
           </div>
           </div>
         </div>
@@ -2660,6 +2693,7 @@ public class AvisoPorSms implements Aviso {
         this.aviso = aviso;
     }
 }</code></pre>
+            <p>Dê à interface o nome do que o pedido precisa, <code>Aviso</code>, e não do que o fornecedor oferece, <code>ClienteTwilio</code>. No dia da troca, o nome continua verdadeiro. E extraia a interface quando o segundo canal chegar. Com dois exemplos na mão, você sabe o que eles têm em comum.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -2670,6 +2704,8 @@ public class AvisoPorSms implements Aviso {
               <li>Ela executa o <code>enviar</code> daquela classe.</li>
             </ol>
             <p>Por isso a mesma linha de código envia e-mail em um dia e SMS em outro.</p>
+            <p>Mas alguém precisa escolher o canal, e o <code>if</code> não desaparece por completo. Ele muda de lugar. Antes, estava em cinco pontos, misturado com a regra do pedido. Agora existe um só, na montagem do sistema, que lê a preferência do cliente e entrega o <code>Aviso</code> certo. Acrescentar o WhatsApp é uma classe nova e uma linha nesse ponto.</p>
+            <p>O tamanho da interface também conta. Com um método, qualquer canal consegue cumprir. Se ela ganhar <code>enviarComAnexo</code> e <code>confirmarLeitura</code>, o SMS não terá como fazer, e vai aparecer o "não suportado".</p>
           </div>
           </div>
         </div>
@@ -2851,6 +2887,7 @@ public record Boleto(LocalDate vencimento) implements Pagamento {}</code></pre>
     };
 }</code></pre>
             <p>O <code>switch</code> com tipos existe desde o Java 21.</p>
+            <p>Se o <code>record</code> precisa de uma mudança, crie outro a partir dele: um método <code>comQuantidade(int nova)</code> devolve um <code>Item</code> novo. E cuidado com o <code>toString</code> automático. Em <code>Cartao</code>, ele mostra o número inteiro, que pode ir parar no log. Reescreva-o nesse caso.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -2861,6 +2898,8 @@ public record Boleto(LocalDate vencimento) implements Pagamento {}</code></pre>
               <li>Ele para e mostra a linha onde falta.</li>
             </ol>
             <p>Isso só funciona porque o <code>switch</code> não tem <code>default</code>. Com ele, o Java entenderia que "qualquer outro" já está tratado, e o esquecimento passaria.</p>
+            <p>Isso inverte uma escolha que parecia só de estilo. Com uma interface aberta, acrescentar um tipo é fácil, e achar todos os lugares que dependem dele é difícil. Com a <code>sealed</code>, acrescentar um tipo quebra a compilação em vários pontos, e cada um é uma pergunta que alguém precisa responder: qual é a taxa? Como se devolve o dinheiro? O incômodo é o benefício.</p>
+            <p>Então, quando não usar? Quando outras pessoas precisam criar tipos sem mexer no seu código, como em uma biblioteca. Os canais de aviso do assunto anterior ficam melhores abertos.</p>
           <figure class="fg"><figcaption>O esquecimento que não compila<span>Saída real do <code>javac</code> do Java 21, depois de incluir <code>Cripto</code> na lista e esquecer da taxa.</span></figcaption><div class="fg-tela" role="group" aria-label="javac"><p class="fg-nome">javac</p><div class="fg-rola" tabindex="0"><span class="l cmd">$ javac Taxa.java</span><span class="l on"><b class="n">1</b>Taxa.java:9: error: the switch expression does not cover</span><span class="l">           all possible input values</span><span class="l on"><b class="n">2</b>        return switch (p) {</span><span class="l">               ^</span><span class="l">1 error</span></div></div><ol class="fg-notas"><li>"O <code>switch</code> não cobre todos os valores possíveis."</li><li>A linha exata onde falta o caso. O erro que no início chegou ao cliente agora aparece antes do primeiro teste.</li></ol></figure>
           </div>
           </div>
@@ -3038,6 +3077,7 @@ new Item("caneca", 0); // lança a exceção</code></pre>
         return codigo.hashCode();
     }
 }</code></pre>
+            <p>Quais campos usar? Os que dizem o que a coisa é. Para um cupom, o código. Para um valor em dinheiro, todos. Para um pedido, só o número, porque o status muda, e continua sendo o mesmo pedido. Se você não consegue decidir, talvez a classe nem devesse ir para um conjunto.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -3049,6 +3089,8 @@ new Item("caneca", 0); // lança a exceção</code></pre>
               <li>Se achar um igual, responde que já existe.</li>
             </ol>
             <p>Sem o <code>hashCode</code> escrito, o passo 1 dá um número que muda de objeto para objeto, e o passo 2 leva à gaveta errada.</p>
+            <p>Aqui dá para ver por que a regra é "iguais têm o mesmo número", e não o contrário. Dois cupons diferentes podem cair no mesmo número. O <code>HashSet</code> abre a gaveta, acha dois e pergunta ao <code>equals</code>. Fica um pouco mais lento, e certo. Já dois cupons iguais com números diferentes nunca se encontram. Um caso custa tempo, e o outro custa dinheiro.</p>
+            <p>Mais uma pergunta sobre o cupom do caso: o <code>HashSet</code> vive na memória de um servidor. Com dois servidores, cada um tem o seu, e o cupom vale duas vezes mesmo com o <code>hashCode</code> certo. Quem impede de verdade é uma regra única no banco.</p>
             <figure class="anim" data-anim="c4"><figcaption>O cupom usado duas vezes<span>Veja em que gaveta o segundo cupom é procurado, com e sem hashCode.</span></figcaption></figure>
           </div>
           </div>
@@ -3229,6 +3271,7 @@ public static &lt;T&gt; T primeiro(List&lt;T&gt; lista) {
     return lista.get(0);
 }</code></pre>
             <p>Chamado com uma <code>List&lt;Produto&gt;</code>, o método <code>primeiro</code> devolve um <code>Produto</code>.</p>
+            <p>No dia a dia, você vai usar muito e escrever pouco. Antes de criar um método com <code>&lt;T&gt;</code>, veja se ele funciona mesmo para qualquer tipo. Se dentro dele há um <code>if</code> que pergunta qual é o tipo, o generics está enfeitando um método que deveria ser dois.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -3239,6 +3282,8 @@ public static &lt;T&gt; T primeiro(List&lt;T&gt; lista) {
               <li>Apaga o tipo. No programa pronto, sobra apenas uma <code>List</code>.</li>
             </ol>
             <p>Isso manteve funcionando o código escrito antes de o recurso existir. E explica por que você não consegue perguntar <code>lista instanceof List&lt;Produto&gt;</code> quando só conhece a lista como <code>Object</code>: a JVM já não sabe qual era o tipo.</p>
+            <p>Volte à regra que surpreende, com o caso na mão. Se <code>List&lt;Livro&gt;</code> pudesse ser usada como <code>List&lt;Produto&gt;</code>, um método receberia a lista e faria <code>lista.add(new Caneca())</code>, o que é válido para produtos. Quem criou a lista abriria um <code>Livro</code> e encontraria uma caneca. Seria exatamente o erro do começo, agora com os tipos escritos. O Java proíbe a passagem para que isso não exista.</p>
+            <p>O <code>? extends</code> libera a leitura porque retira a escrita. Você troca um poder que não ia usar por aceitar mais tipos de lista.</p>
           </div>
           </div>
         </div>
@@ -3419,6 +3464,7 @@ Queue&lt;Tarefa&gt; fila = new ArrayDeque&lt;&gt;();         // fila</code></pre
               <li><b><code>TreeSet</code> e <code>TreeMap</code></b> mantêm tudo em ordem crescente.</li>
             </ul>
             <p>Para uma lista pequena que não muda, use <code>List.of("a", "b")</code>.</p>
+            <p>Um sinal para procurar na revisão: <code>contains</code> de uma lista dentro de um laço. Outro: dois laços, um dentro do outro, comparando ids. Nos dois casos, monte antes um <code>Set</code> ou um <code>Map</code> com os ids e percorra uma vez só.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -3431,6 +3477,8 @@ Queue&lt;Tarefa&gt; fila = new ArrayDeque&lt;&gt;();         // fila</code></pre
               <li>Remover do meio empurra todos os seguintes uma posição.</li>
             </ol>
             <p>Se você já sabe que serão 100 mil itens, <code>new ArrayList&lt;&gt;(100_000)</code> evita as cópias do passo 2.</p>
+            <p>Vale notar o que o <code>HashSet</code> cobra por essa rapidez. Ele ocupa várias vezes mais memória do que a lista e perde a ordem. Para 20 mil nomes, isso é irrelevante. E montar o conjunto custa uma passada pelos nomes, então só compensa se você for procurar várias vezes. Para uma única busca, percorrer a lista é até melhor.</p>
+            <p>O caso também sugere outra pergunta: por que trazer os 20 mil nomes? O banco já sabe quem não quer receber, e uma consulta com <code>NOT EXISTS</code> devolveria só os clientes certos. Às vezes, a melhor coleção é a que você não carregou.</p>
             <figure class="anim" data-anim="d2"><figcaption>Procurar em fila ou em gavetas<span>Compare quantos nomes são olhados em cada caso.</span></figcaption></figure>
           </div>
           </div>
@@ -3605,6 +3653,7 @@ porCliente.computeIfAbsent(pedido.cliente(), c -&gt; new ArrayList&lt;&gt;()).ad
 // conta as vendas de cada produto
 Map&lt;String, Integer&gt; vendas = new HashMap&lt;&gt;();
 vendas.merge(produto, 1, Integer::sum);</code></pre>
+            <p>Um mapa que só cresce é um vazamento. Guardar preços em um <code>HashMap</code> para sempre, sem limite, acaba com a memória e com preços velhos. Se a ideia é guardar por um tempo, use um cache de verdade, como o Caffeine, que tem tamanho máximo e prazo.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -3630,6 +3679,8 @@ vendas.merge(produto, 1, Integer::sum);</code></pre>
             <text x="236" y="82" class="bs">mesma gaveta: ficam lado a lado</text>
           </svg><figcaption>a conta escolhe a gaveta; quando duas chaves caem na mesma, elas ficam lado a lado</figcaption></figure>
             <p>Se muitas chaves caem na mesma gaveta, o Java troca a fila dentro dela por uma árvore, que é mais rápida de percorrer.</p>
+            <p>Por que começar a dobrar em 75%, e não quando enche? Porque a colisão não espera o mapa encher. Com as gavetas quase todas ocupadas, cada chave nova cai com alguém dentro, e a busca volta a ser "olhar um por um". Dobrar cedo demais desperdiça memória. Os 75% são um meio-termo que funciona bem para quase todos.</p>
+            <p>A redistribuição também explica um tipo de lentidão que assusta: um <code>put</code> em um milhão demora muito mais do que os outros, porque foi ele que mandou mudar tudo de gaveta. Na média, continua barato.</p>
             <figure class="anim" data-anim="d3"><figcaption>Como o HashMap acha a gaveta<span>Observe o que acontece quando duas chaves caem no mesmo lugar.</span></figcaption></figure>
           </div>
           </div>
@@ -3792,6 +3843,7 @@ Function&lt;Pedido, String&gt; cliente = p -&gt; p.cliente();       // recebe e 
 Consumer&lt;Pedido&gt; imprimir = p -&gt; System.out.println(p);    // recebe e não devolve nada
 Supplier&lt;Pedido&gt; vazio = () -&gt; new Pedido();               // não recebe nada e devolve</code></pre>
             <p>Quando a lambda só chama um método, há uma forma mais curta: <code>Pedido::cliente</code> é o mesmo que <code>p -&gt; p.cliente()</code>.</p>
+            <p>Dê nome às condições que têm significado: <code>Predicate&lt;Pedido&gt; atrasado = ...</code> lê melhor do que a conta repetida em três filtros. E, se a lambda precisa de um comentário para ser entendida, ela já deveria ser um método.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -3803,6 +3855,8 @@ Supplier&lt;Pedido&gt; vazio = () -&gt; new Pedido();               // não rece
               <li>O <code>sort</code> chama a lambda cada vez que precisa comparar dois pedidos.</li>
             </ol>
             <p>A lambda não roda quando você a escreve. Ela roda quando alguém a chama.</p>
+            <p>Rodar mais tarde tem uma consequência que vale ver no Java: o valor que falta. Em <code>orElse(buscarNoBanco())</code>, a busca acontece sempre, mesmo quando não precisa, porque o Java calcula o argumento antes de chamar. Em <code>orElseGet(() -&gt; buscarNoBanco())</code>, ela só roda se faltar. A diferença são cinco caracteres e uma consulta por chamada.</p>
+            <p>Pelo mesmo motivo, um erro dentro da lambda aparece longe de onde ela foi escrita. A pilha mostra quem a chamou, com um nome estranho como <code>lambda$ordenar$0</code>. O nome do método onde ela nasceu está ali no meio.</p>
           </div>
           </div>
         </div>
@@ -3977,6 +4031,7 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
         .distinct()
         .sorted()
         .toList();</code></pre>
+            <p>Quando um stream der um resultado estranho, ponha um <code>peek(System.out::println)</code> entre dois passos e veja o que passa por ali. Tire depois. E não use <code>parallelStream</code> para acelerar sem medir. Ele divide as threads com o resto do programa e, em listas pequenas, costuma ser mais lento.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -3997,6 +4052,8 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
               <li>O primeiro pedido passa por todos os passos. Depois, o segundo.</li>
             </ol>
             <p>Por isso, com <code>limit(3)</code>, os pedidos seguintes nem são lidos. O <code>sorted</code> é uma exceção: precisa receber todos antes de entregar o primeiro.</p>
+            <p>A ordem dos passos muda o trabalho. Filtrar antes de ordenar ordena só os que sobraram. Ordenar antes de filtrar ordena os 800 mil para jogar fora quase todos. O resultado é igual, e o tempo, não. Como cada passo é uma linha, trocar a ordem é fácil, e também é fácil não perceber.</p>
+            <p>E o mesmo cuidado das coleções vale aqui: se os pedidos estão no banco, o filtro e a ordem pertencem à consulta. Um stream bonito sobre um <code>findAll()</code> traz a tabela inteira para depois escolher vinte linhas.</p>
             <figure class="anim" data-anim="d5"><figcaption>A esteira do stream<span>Repare que um pedido termina o caminho antes de o próximo começar.</span></figcaption></figure>
           </div>
           </div>
@@ -4176,6 +4233,7 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
     throw new FalhaNoBanco("Não foi possível carregar o pedido " + id, e);
 }</code></pre>
             <p>O <code>e</code> no fim é a parte mais importante. Sem ele, a causa se perde.</p>
+            <p>Antes de escrever um <code>catch</code>, complete a frase: "se isto falhar, eu vou...". Se a resposta for "avisar no log", você ainda não resolveu nada, e o melhor é deixar subir. E escreva a mensagem com o dado que ajuda: "não foi possível carregar o pedido 88" vale mais do que "erro ao carregar pedido".</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -4187,6 +4245,8 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
               <li>Chega à entrada do sistema, que responde "não foi possível concluir" e grava tudo no log.</li>
             </ol>
             <p>No log, a causa original aparece depois de <code>Caused by:</code>. É por ali que se começa a ler.</p>
+            <p>Por que o lugar único fica na entrada, e não perto do erro? Porque lá embaixo falta informação. O repositório sabe que o banco recusou, mas não sabe se quem pediu foi um cliente na tela ou uma tarefa da madrugada. Um merece uma mensagem educada, e a outra, uma nova tentativa. Quem está na entrada sabe quem está esperando.</p>
+            <p>Isso também evita um log que confunde. Se cada camada registra e lança de novo, o mesmo problema aparece quatro vezes, e parece que foram quatro.</p>
           </div>
           </div>
         </div>
@@ -4369,6 +4429,7 @@ catch (FalhaNoBanco e) {
     }
 }</code></pre>
             <p>Não é preciso chamar <code>close()</code>.</p>
+            <p>Para confirmar no Linux, conte os arquivos do processo com <code>ls /proc/4821/fd | wc -l</code>, gere um relatório e conte de novo. Se subiu e não voltou, você achou. E ligue o aviso de recurso não fechado na sua IDE, que aponta a linha antes de o código sair do seu computador.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -4386,6 +4447,8 @@ catch (FalhaNoBanco e) {
               <li>Se houve um erro, a exceção continua subindo depois do fechamento.</li>
             </ol>
             <p>E se o fechamento também falhar? A exceção principal é a do trabalho. A do fechamento vai anexada a ela e aparece no log como <code>Suppressed</code>.</p>
+            <p>O horário do caso é uma pista e tanto. Um problema que cresce ao longo do dia e some ao reiniciar quase sempre é algo que se acumula: arquivos, conexões, memória. Compare com um que aparece sempre às 14h, que lembra uma tarefa agendada, ou com um que vem de repente, que lembra uma mudança. O formato do sintoma já diz por onde começar.</p>
+            <p>E por que o relatório funcionava mesmo sem fechar? Porque ler dava certo. Nada no resultado mostra que o arquivo ficou aberto. Só a contagem mostra.</p>
           </div>
           </div>
         </div>
@@ -4568,6 +4631,7 @@ try (Arquivo a = new Arquivo()) {
     }
 }</code></pre>
             <p>O nome do método diz a regra. Quando ele falhar, você saberá o que quebrou só de ler.</p>
+            <p>Comece pelas regras que envolvem dinheiro e pelas que têm limite, como "acima de R$ 200". Deixe para depois o que só repassa dados. E, quando um teste falhar às vezes, conserte ou apague no mesmo dia. Um que falha sem motivo ensina o time a ignorar todos.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -4577,6 +4641,8 @@ try (Arquivo a = new Arquivo()) {
               <li><b>No teste de integração,</b> use a coisa de verdade. O <b>Testcontainers</b> sobe um PostgreSQL em um container só para o teste e o apaga no fim.</li>
             </ol>
             <p>O segundo mostra problemas que o primeiro não vê, como um erro no texto da consulta.</p>
+            <p>Vale perguntar quanto teste é o bastante. Uma medida comum é a cobertura, que diz quantas linhas foram executadas. Ela engana: um teste que chama o método e não confere nada cobre tudo e não protege contra coisa alguma. Uma pergunta melhor é a do caso: se alguém apagar o desconto, algum teste falha? Experimente apagar a linha e rodar. Se tudo continuar verde, falta um teste.</p>
+            <p>O bug que chegou ao cliente também é um presente. Antes de corrigir, escreva o teste que o reproduz e veja-o falhar. Depois corrija. Aquele erro não volta.</p>
           </div>
           </div>
         </div>
@@ -4746,6 +4812,7 @@ void calculaFretePeloValorDaCompra(BigDecimal compra, BigDecimal esperado) {
 jcmd 4821 Thread.print &gt; threads.txt  # o que cada thread está fazendo agora
 jcmd 4821 GC.heap_info                # quanta memória está em uso</code></pre>
             <p>O primeiro arquivo, chamado <b>thread dump</b>, costuma bastar quando o sistema trava. Tire dois ou três, com alguns segundos entre eles: o que aparece parado em todos é o suspeito.</p>
+            <p>Durante o problema, uma pessoa escreve em um canal o que foi visto e o que foi feito, com a hora. Evita que duas pessoas mexam na mesma coisa e vira a base da conversa depois. Nela, a pergunta útil não é quem errou, e sim o que teria mostrado isso às 17h26.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -4757,6 +4824,8 @@ jcmd 4821 GC.heap_info                # quanta memória está em uso</code></pre
               <li><b>O que mudou?</b> Às 17h25, foi ao ar um relatório novo. Ele abre a conexão e <a href="#e2">não a fecha</a>.</li>
               <li><b>Ação:</b> voltar para a versão anterior. O sistema responde, e a correção pode ser feita com calma.</li>
             </ol>
+            <p>Repare que o passo 4 resolveu mais do que os outros. A maioria das quedas vem de uma mudança: uma versão, uma configuração, uma promoção que trouxe gente. Ter uma lista com horário de tudo o que foi ao ar corta a busca pela metade. E a volta para a versão anterior não precisou da causa completa. Bastou a coincidência de cinco minutos e um caminho de volta seguro.</p>
+            <p>Então são dois trabalhos, em ordem. Primeiro, parar o prejuízo. Depois, entender. Quem mistura os dois deixa o cliente esperando enquanto procura a linha exata.</p>
           </div>
           </div>
         </div>
@@ -4938,6 +5007,7 @@ try (Stream&lt;String&gt; linhas = Files.lines(arquivo, StandardCharsets.UTF_8))
     System.out.println(total);
 }</code></pre>
             <p>O <a href="#e2"><code>try</code> com parênteses</a> é necessário, porque o stream mantém o arquivo aberto. E dizer <a href="#b3">a codificação</a> evita acentos estragados.</p>
+            <p>O <code>split(";")</code> serve para um arquivo simples, gerado por um sistema conhecido. Se um campo pode ter o próprio ponto e vírgula entre aspas, ele corta no lugar errado. Aí use uma biblioteca, como a Commons CSV. E confira o total com o que o banco informou no rodapé, porque ler até o fim não prova que veio tudo.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -4949,6 +5019,8 @@ try (Stream&lt;String&gt; linhas = Files.lines(arquivo, StandardCharsets.UTF_8))
               <li>Quando o buffer esvazia, pede o próximo pedaço.</li>
             </ol>
             <p>Cada linha usada é descartada, e a memória se mantém estável.</p>
+            <p>Ler aos poucos muda também o que acontece quando algo dá errado. Com tudo na memória, uma linha estragada para o programa antes de qualquer soma. Lendo em fluxo, você descobre a linha ruim no meio, com metade já processada. Para somar, basta recomeçar. Para gravar pagamentos, não. Decida antes: parar tudo, ou anotar a linha com problema e seguir?</p>
+            <p>Quase sempre, a segunda opção ajuda mais, com um arquivo à parte listando o número da linha e o motivo. Alguém corrige três linhas, em vez de reenviar 4 GB.</p>
           </div>
           </div>
         </div>
@@ -5121,6 +5193,7 @@ if (resposta.statusCode() != 200) {
     throw new FreteIndisponivel("Resposta " + resposta.statusCode());
 }</code></pre>
             <p>Um erro 404 ou 500 não gera exceção. Confira o <code>statusCode</code>.</p>
+            <p>Some o pior caso antes de escolher os números. Três tentativas de 3 segundos com esperas de 1 e 2 dão 12 segundos. Para o frete na tela de compra, é demais: uma tentativa e um valor padrão atendem melhor. Para uma tarefa noturna, dá para esperar minutos.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -5131,6 +5204,8 @@ if (resposta.statusCode() != 200) {
               <li>A terceira falha. Ele desiste e avisa quem chamou.</li>
             </ol>
             <p>Dois detalhes importam. A espera <b>cresce</b>, para dar tempo ao serviço de se recuperar. E ela tem um <b>pouco de sorteio</b>, para mil clientes não voltarem no mesmo instante e derrubá-lo de novo.</p>
+            <p>A chave de idempotência precisa nascer antes da primeira tentativa e ficar gravada. Se o programa cair depois de enviar a cobrança, quem retomar tem que usar a mesma. No exemplo, ela vem do número do pedido, então pode ser refeita a qualquer hora. Mas repare no limite: se o cliente trocar de cartão e tentar de novo, é outra cobrança, e a chave igual devolveria a recusa antiga. Junte o número da tentativa de pagamento.</p>
+            <p>E o que mostrar ao cliente quando o tempo acaba e ninguém sabe se cobrou? "Estamos confirmando o seu pagamento" é a resposta honesta. Uma tarefa consulta o serviço depois e resolve.</p>
           </div>
           </div>
         </div>
@@ -5308,6 +5383,7 @@ public ResponseEntity&lt;Void&gt; criar(@Valid @RequestBody NovoPedido novo) {
     service.criar(novo);
     return ResponseEntity.status(HttpStatus.CREATED).build();
 }</code></pre>
+            <p>Para cada campo do <code>record</code>, pergunte qual é o maior valor que faz sentido. Quantidade até 100, nome até 100 letras, no máximo 50 itens por pedido. Quase todo mundo lembra do mínimo e esquece do máximo, e é pelo máximo que se derruba um servidor.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -5318,6 +5394,8 @@ public ResponseEntity&lt;Void&gt; criar(@Valid @RequestBody NovoPedido novo) {
               <li>O Spring responde com o código <b>400</b>, que significa "o erro está no que você enviou".</li>
               <li>O método <code>criar</code> nem é chamado.</li>
             </ol>
+            <p>Por que conferir duas vezes, na tela e na entrada? Porque servem a pessoas diferentes. A da tela ajuda quem errou de boa-fé, na hora, sem esperar a rede. A da entrada protege a loja de quem não usa a tela. Tirar a primeira incomoda o cliente. Tirar a segunda custa dinheiro.</p>
+            <p>E o caso traz mais um campo que merece desconfiança: o preço. Se o pedido chega com <code>"preco": 1.00</code>, nenhuma anotação reclama, porque é um número positivo. O servidor não deve aceitar o que ele mesmo pode buscar. Receba o produto e a quantidade, e leia o preço do banco.</p>
           </div>
           </div>
         </div>
@@ -5513,6 +5591,7 @@ SELECT cliente_id, SUM(total) AS vendido
 FROM pedidos
 WHERE status = 'PAGO'
 GROUP BY cliente_id;</code></pre>
+            <p>Olhe o <code>EXPLAIN ANALYZE</code> procurando três coisas: a tabela foi lida inteira? Quantas linhas saíram, comparado com quantas entraram? Onde está o maior tempo? Teste com um volume parecido com o real, porque, com cem linhas, o banco ignora o índice, e com razão.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -5523,6 +5602,8 @@ GROUP BY cliente_id;</code></pre>
               <li>Escolhe o mais barato e executa.</li>
             </ol>
             <p>O que mais muda esse custo é um <b>índice</b>. Ele funciona como o do fim de um livro: em vez de ler todas as páginas, o banco vai direto às que interessam. Para ver o que ele escolheu, escreva <code>EXPLAIN</code> antes da consulta.</p>
+            <p>Há uma segunda razão para o banco ganhar, além da rede. Ele pode nem ler os pedidos. Se existe um índice com o status e o total, a soma sai só dele, que é bem menor do que a tabela. No Java, cada linha vira um objeto com todos os campos, e quase todos são jogados fora.</p>
+            <p>Mas nem tudo deve ir para o SQL. A regra de desconto com oito condições fica difícil de ler e de testar ali. O banco reduz os dados, e o Java decide com os que sobraram.</p>
           </div>
           </div>
         </div>
@@ -5713,6 +5794,7 @@ CREATE TABLE itens_pedido (
   preco_unitario NUMERIC(10,2) NOT NULL,
   UNIQUE (pedido_id, produto_id)
 );</code></pre>
+            <p>Antes de criar as tabelas, escreva cinco perguntas que a loja vai fazer, como "quantas canecas em dezembro?". Tente responder cada uma com o desenho no papel. A que exigir malabarismo mostra o que falta. E ponha no banco as regras que nunca mudam, como <code>CHECK (quantidade &gt; 0)</code>.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -5723,6 +5805,8 @@ CREATE TABLE itens_pedido (
               <li>Um pedido tem vários produtos? Sim. Um produto está em vários pedidos? Também. Aí é preciso uma tabela no meio: <code>itens_pedido</code>.</li>
             </ol>
             <p>A cada gravação, o banco confere se o id apontado existe. Se não existir, ele recusa.</p>
+            <p>Copiar o preço para <code>itens_pedido</code> parece contrariar a regra de não repetir informação. Não contraria, porque são duas informações diferentes: quanto custa hoje e quanto custou naquele dia. Elas começam iguais e depois se separam. Esse é o teste para saber se uma cópia é erro: se uma mudar, a outra deveria mudar junto? O nome do cliente, sim, e por isso fica em um lugar só. O preço pago, não.</p>
+            <p>O endereço de entrega segue a mesma ideia. O cliente se muda, e o pedido do ano passado continua tendo ido para a casa antiga.</p>
           </div>
           </div>
         </div>
@@ -5910,6 +5994,7 @@ FROM (
   FROM pedidos
 ) numerados
 WHERE posicao = 1;</code></pre>
+            <p>Crie o hábito de contar antes de somar. Rode a consulta com <code>COUNT(*)</code> e compare com o que você espera: 1.000 clientes, 1.000 linhas. Se vieram mais, um <code>JOIN</code> multiplicou. Se vieram menos, um filtro tirou. Só depois olhe os valores.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -5923,6 +6008,8 @@ WHERE posicao = 1;</code></pre>
               <li><code>ORDER BY</code>: ordena o resultado.</li>
             </ol>
             <p>Isso explica duas dúvidas comuns. O <code>WHERE</code> não aceita <code>COUNT(*) &gt; 5</code>, porque os grupos ainda não existem. E o <code>ROW_NUMBER</code> precisa de uma consulta por fora, porque só é calculado no <code>SELECT</code>.</p>
+            <p>Por que a condição muda de lugar, do <code>WHERE</code> para o <code>ON</code>? Pela ordem dos passos. O <code>LEFT JOIN</code> deixa vazio o lado de quem não comprou. O <code>WHERE</code> vem depois e pergunta se o status é PAGO. Vazio não é PAGO, e a linha cai. No <code>ON</code>, a pergunta é feita durante a junção: "quais pedidos pagos este cliente tem?". Nenhum, então o lado fica vazio, e o cliente permanece.</p>
+            <p>O vazio do SQL surpreende em outro ponto. <code>status &lt;&gt; 'PAGO'</code> também não traz quem está sem status, porque comparar com vazio não dá nem sim nem não.</p>
           </div>
           </div>
         </div>
@@ -6104,6 +6191,7 @@ spring.datasource.hikari.connection-timeout=3000
 # avisa no log se alguém ficar com uma por mais de 10 segundos
 spring.datasource.hikari.leak-detection-threshold=10000</code></pre>
             <p>Comece com 10, que é o padrão. Só aumente depois de medir.</p>
+            <p>Se a mensagem de falta de conexão aparecer, responda antes de mudar o número: quanto tempo cada uma fica emprestada? Se são 5 milissegundos, dez bastam para quase tudo. Se são 2 segundos, alguém está segurando, e trezentas só adiariam a queda.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -6116,6 +6204,8 @@ spring.datasource.hikari.leak-detection-threshold=10000</code></pre>
               <li>Outra thread já pode usá-la.</li>
             </ol>
             <p>Nesse ritmo, cada conexão atende até 200 consultas por segundo, e dez atendem 2.000. Por isso, poucas costumam bastar.</p>
+            <p>Com 300 conexões e um banco de 8 processadores, só oito consultas avançam por vez. As outras 292 não ficam paradas de graça. O banco divide o tempo entre todas, guarda o estado de cada uma e cuida das travas de quem ainda não terminou. Uma consulta que levaria 5 milissegundos leva 100. Como cada uma demora mais, mais gente chega antes de a anterior sair, e a fila cresce.</p>
+            <p>Com 10, a fila continua existindo, só que fora do banco. Quem espera no pool não gasta nada.</p>
           </div>
           </div>
         </div>
@@ -6290,6 +6380,7 @@ try (PreparedStatement consulta = conexao.prepareStatement(sql)) {
     }
 }</code></pre>
             <p>O JPA e o Spring Data fazem o mesmo, com <code>:nome</code> no lugar do <code>?</code>.</p>
+            <p>Limite o estrago do dia em que alguém errar. O usuário do banco que a aplicação usa não precisa poder apagar tabelas. Se só lê e grava, dê só isso. E, na revisão, procure um <code>+</code> perto de um <code>SELECT</code>, inclusive dentro de <code>@Query</code> com <code>nativeQuery</code>.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -6302,6 +6393,8 @@ try (PreparedStatement consulta = conexao.prepareStatement(sql)) {
               <li>Não existe ninguém com esse nome, e o resultado vem vazio.</li>
             </ol>
             <p>As aspas do texto não fecham nada, porque a consulta já foi entendida no passo 2.</p>
+            <p>O mesmo erro existe fora do SQL, e reconhecer o padrão ajuda. Sempre que um texto de fora é colado em algo que será interpretado, ele pode virar ordem: um comando do sistema, uma página HTML, um filtro de busca. A defesa também se repete: manter a instrução e o dado separados.</p>
+            <p>Por isso, limpar o texto não é um bom caminho. Tirar as aspas quebra o cadastro de quem se chama D'Ávila, e sempre há um jeito que a limpeza não previu. O <code>?</code> não precisa prever nada.</p>
           </div>
           </div>
         </div>
@@ -6494,6 +6587,7 @@ public class CompraService {
     }
 }</code></pre>
             <p>Se <code>baixar</code> lançar uma exceção, o pedido gravado antes é desfeito.</p>
+            <p>Para escolher o tamanho, liste o que ficaria errado se só metade acontecesse. Pedido sem itens, sim: juntos. Pedido sem estatística, não: separado. Quanto menor a transação, menos tempo ela segura a linha do produto mais vendido, em que todos querem mexer.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -6506,6 +6600,8 @@ public class CompraService {
               <li>Devolve a conexão.</li>
             </ol>
             <p>A transação pertence à conexão. Se cada gravação usasse uma diferente, seriam duas transações, e uma não desfaria a outra.</p>
+            <p>Um rollback desfaz o que está no banco, e só isso. Se <code>comprar</code> também enviou um e-mail antes de a segunda gravação falhar, o e-mail já saiu. Parece óbvio dito assim, mas dentro do método tudo está na mesma chave, e a impressão é de que tudo volta. Deixe para depois da confirmação o que não dá para desfazer.</p>
+            <p>E há um ponto em que ninguém sabe a resposta: a conexão cai no instante do <code>commit</code>. O banco confirmou, ou não? O programa recebe um erro nos dois casos. Repetir sem conferir pode criar dois pedidos, e um código único por compra resolve isso.</p>
           </div>
           </div>
         </div>
@@ -6680,6 +6776,7 @@ int baixar(@Param("id") Long id);</code></pre>
     throw new SemEstoque(id);
 }</code></pre>
             <p>O número devolvido é a quantidade de linhas alteradas. Zero significa que não havia mais nenhuma.</p>
+            <p>Some uma última proteção: <code>CHECK (estoque &gt;= 0)</code> na tabela. Se um dia alguém escrever outro caminho e esquecer a condição, o banco recusa em vez de vender o que não existe. O código evita o erro, e a regra garante que ele não passe.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -6692,6 +6789,8 @@ int baixar(@Param("id") Long id);</code></pre>
               <li>Ela altera zero linhas, e o sistema avisa que acabou.</li>
             </ol>
             <p>No jeito antigo, a conferência era feita no Java, com um valor lido antes da espera.</p>
+            <p>Por que o banco não impede isso sozinho? Porque ele não sabe que o zero gravado veio de uma leitura feita antes. Ele vê um comando que diz "ponha zero" e obedece. Com <code>estoque = estoque - 1</code>, o comando conta a intenção, e o banco pode aplicá-la sobre o valor atual. A diferença entre os dois é dizer o resultado ou dizer a mudança.</p>
+            <p>Existe um nível de isolamento em que o PostgreSQL percebe o conflito e recusa a segunda transação. É mais uma opção, com um preço: o programa precisa estar pronto para repetir, e qualquer transação pode ser a recusada.</p>
             <figure class="anim" data-anim="g5"><figcaption>A última caneca, vendida duas vezes<span>Compare quem confere o estoque: o Java ou o banco.</span></figcaption></figure>
           </div>
           </div>
@@ -6887,6 +6986,7 @@ try (PreparedStatement gravar = conexao.prepareStatement(sql)) {
     gravar.executeBatch(); // o que sobrou
 }</code></pre>
             <p>No PostgreSQL, acrescente <code>reWriteBatchedInserts=true</code> ao endereço do banco. O driver passa a juntar várias linhas em um só comando.</p>
+            <p>Para uma carga que pode ser interrompida, confirme a cada lote e grave junto, na mesma transação, o último id do sistema antigo. Se cair, a tarefa lê esse número e continua. E, antes da carga de verdade, rode com 1% dos dados: os e-mails repetidos e os nomes vazios aparecem ali.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -6898,6 +6998,8 @@ try (PreparedStatement gravar = conexao.prepareStatement(sql)) {
               <li>Devolve 20.</li>
             </ol>
             <p>Quanto mais longe a página, mais ele lê à toa. A alternativa é dizer <b>onde você parou</b>: "os 20 depois do cliente 48.213". Com um <a href="#g1">índice</a>, o banco vai direto. Isso se chama <b>keyset</b>.</p>
+            <p>Faça a conta do caso. Um milhão vezes 3 milissegundos são 50 minutos. Desses 3, talvez 0,1 seja o banco gravando. O resto é a ida e a volta. Com 2.000 viagens, um pouco mais longas, a tarefa cai para a casa de um minuto. Nenhum computador ficou mais rápido. É por isso que olhar o processador não ajudou: ele não era o limite.</p>
+            <p>O mesmo raciocínio vale para ler. Trazer um milhão de linhas em uma viagem enche a memória, e em um milhão de viagens não acaba nunca. Alguns milhares por vez ficam no meio.</p>
           </div>
           </div>
         </div>
@@ -7069,6 +7171,7 @@ LIMIT 20;</code></pre></div>
     @Query("SELECT p FROM Pedido p JOIN FETCH p.cliente WHERE p.status = :status")
     List&lt;Pedido&gt; comCliente(@Param("status") Status status);
 }</code></pre>
+            <p>Escreva um teste que conta as consultas de cada tela importante. O Hibernate informa o número com <code>hibernate.generate_statistics=true</code>. Se a página de pedidos fazia 2 e passou a fazer 102, o teste falha no mesmo dia. Quando só for mostrar, prefira um <code>record</code> com os campos da tela.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -7080,6 +7183,8 @@ LIMIT 20;</code></pre></div>
               <li>No fim, ele compara o objeto com a cópia, percebe a mudança e envia o <code>UPDATE</code>.</li>
             </ol>
             <p>Por isso não é preciso chamar <code>save</code> em um objeto que você buscou na mesma transação.</p>
+            <p>O número de consultas engana porque cada uma é rápida. São 101 de 2 milissegundos, e nenhuma aparece na lista das lentas. A página leva 200, e o banco parece saudável. Só quem conta por requisição percebe. É a mesma história do caminho no assunto anterior: não é o trabalho, são as viagens.</p>
+            <p>E o <code>JOIN FETCH</code> não é para usar em tudo. Com o cliente, que é um só, ele acrescenta colunas. Com os itens e os pagamentos juntos, ele multiplica as linhas: 10 itens e 3 pagamentos viram 30 por pedido.</p>
             <figure class="anim" data-anim="g7"><figcaption>De onde vêm as 101 consultas<span>Olhe o contador de consultas do banco.</span></figcaption></figure>
           </div>
           </div>
@@ -7274,6 +7379,7 @@ public class PagamentoService {
     }
 }</code></pre>
             <p><code>Notificador</code> é uma <a href="#c2">interface</a>. A classe não sabe se é e-mail ou outra coisa. Com um só construtor, o Spring não precisa de nenhuma anotação nele.</p>
+            <p>Não injete o que não muda e não sai do programa. Uma classe que só faz contas pode ser criada ali mesmo. Reserve a injeção para o que você gostaria de trocar em um teste: banco, rede, relógio, sorteio, arquivos.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -7289,6 +7395,8 @@ PagamentoService servico = new PagamentoService(pedidos, notificador);</code></p
               <li>Entrega essas às próximas, até montar tudo.</li>
             </ol>
             <p>Cada objeto criado por ele se chama <b>bean</b>.</p>
+            <p>O <code>main</code> do exemplo merece atenção, porque alguém sempre precisa conhecer as classes concretas. A injeção não elimina o <code>new EmailSmtp</code>. Ela o leva para um lugar só, o ponto de montagem. Ali, e só ali, está escrito que a loja usa e-mail. Todo o resto fala em <code>Notificador</code>. Quando você perguntar "onde isso é escolhido?", a resposta é uma linha.</p>
+            <p>O teste do caso também fica mais honesto. Antes, ele passava se o servidor de e-mail estivesse no ar. Agora passa se a regra estiver certa.</p>
           </div>
           </div>
         </div>
@@ -7471,6 +7579,7 @@ public class EntregaService {
     ├── PedidoJpa            (banco)
     └── AvisarPeloKafka      (adapter)</code></pre>
             <p>A regra que não pode ser quebrada: <code>dominio</code> nunca importa nada de <code>infra</code>.</p>
+            <p>Se o projeto já existe e está misturado, comece pela regra que mais muda ou que mais quebra. Leve só ela para <code>dominio</code>, com um port, e deixe o resto como está. Um pedaço limpo, com testes rápidos, convence o time melhor do que um desenho.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -7482,6 +7591,8 @@ public class EntregaService {
               <li>O Spring <a href="#h1">injetou</a> o <code>AvisarPeloKafka</code>, que envia a mensagem.</li>
             </ol>
             <p>Repare na direção. Sem o port, a regra dependeria do Kafka. Com ele, é a classe do Kafka que depende da interface da regra. Por isso se fala em <b>inverter a dependência</b>.</p>
+            <p>E se amanhã o Kafka exigir um dado que o RabbitMQ não pedia, como uma chave para manter a ordem? O adapter resolve, usando o <code>pedidoId</code>. Se ele não bastar, a interface muda, e isso é aceitável, desde que a mudança seja contada na língua do negócio: "avisar o pagamento do cliente", e não "enviar com a partição 3".</p>
+            <p>A conta também precisa incluir o que se paga: mais arquivos, e um passo a mais para achar quem faz o trabalho. Em 42 classes misturadas, compensa. Em um cadastro com três campos, você só lê mais.</p>
           </div>
           </div>
         </div>
@@ -7675,6 +7786,7 @@ class GravadorDePedido {
     public void gravar(Pedido pedido) { /* ... */ }
 }</code></pre>
             <p>O método anotado deve ser <code>public</code>. Se for <code>private</code> ou <code>final</code>, o proxy não consegue ficar na frente dele.</p>
+            <p>Quando criar a sua própria anotação, lembre que ela precisa do <code>RetentionPolicy.RUNTIME</code>. Sem isso, o Java a descarta antes de o programa rodar, e a reflection não a encontra. É o mesmo sintoma do caso, por outro motivo: está escrita, e ninguém lê.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -7694,6 +7806,8 @@ class GravadorDePedido {
             <text x="170" y="88" class="bs">é aqui que a transação abre e fecha</text>
           </svg><figcaption>a chamada passa primeiro pelo proxy, que age antes e depois do método</figcaption></figure>
             <p>Com <code>this.gravar(...)</code>, a chamada começa e termina dentro do objeto real. O passo 1 não acontece, nem os outros.</p>
+            <p>Repare no que o teste do colega ensinou. Ele provocou a falha, e só por isso descobriu. Se tivesse testado apenas o caminho em que tudo dá certo, os dados estariam no banco, e a conclusão seria "funciona". Uma anotação ignorada só aparece quando ela seria necessária.</p>
+            <p>O proxy também explica por que o Spring demora um pouco a subir: ele examina as classes, decide quais precisam de um porteiro e cria um para cada. Depois disso, passar por ele custa quase nada perto de uma consulta ao banco.</p>
           </div>
           </div>
         </div>
@@ -7906,6 +8020,7 @@ public class ProdutoService {
     }
     // o laço acabou: feche o que estiver aberto
 }</code></pre>
+            <p>Teste o desligamento como testa qualquer função: inicie a tarefa, chame <code>interrupt()</code>, espere com <code>join(2000)</code> e confira que <code>isAlive()</code> é falso. Poucas linhas evitam descobrir isso na próxima publicação. E dê nome às threads, para achá-las no thread dump.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -7917,6 +8032,8 @@ public class ProdutoService {
               <li>Se o <code>catch</code> só escrever no log, o laço confere o sinal, não vê nada e continua.</li>
             </ol>
             <p>Por isso é preciso marcar de novo com <code>interrupt()</code>.</p>
+            <p>Por que o Java apaga o sinal ao lançar a exceção? Porque ele entende que o aviso foi entregue. A partir dali, a responsabilidade é de quem recebeu. Se você vai cuidar de tudo e sair, não precisa marcar. Se há outro método acima, que também decide se continua, ele precisa saber, e marcar de novo é o jeito de passar o recado adiante.</p>
+            <p>Os 30 segundos também contam. Uma tarefa que leva dois minutos por item não vai terminar, mesmo respeitando o sinal. Ela precisa de pedaços menores, ou de poder recomeçar o item sem estragar nada.</p>
             <figure class="anim" data-anim="i1"><figcaption>O sinal que some<span>Acompanhe a linha do sinal dentro da tarefa.</span></figcaption></figure>
           </div>
           </div>
@@ -8106,6 +8223,7 @@ public class ProdutoService {
         }
     }
 }</code></pre>
+            <p>Antes de usar <code>volatile</code>, tente não precisar dele. Objetos com campos <code>final</code> podem ser lidos por várias threads sem cuidado extra. Uma configuração pode ser um <code>record</code> novo a cada mudança, guardado em um só campo <code>volatile</code>. E classes prontas, como <code>ConcurrentHashMap</code> e <code>CountDownLatch</code>, já trazem a garantia.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -8126,6 +8244,8 @@ public class ProdutoService {
               <li>sai de um bloco <a href="#i3"><code>synchronized</code></a>, e outra thread entra no mesmo;</li>
               <li>inicia uma thread, ou espera ela terminar com <code>join()</code>.</li>
             </ul>
+            <p>A garantia vai além do próprio campo, e isso é útil. Se uma thread preenche a tabela de preços e só depois escreve <code>pronto = true</code> em um <code>volatile</code>, quem ler <code>pronto</code> como verdadeiro também verá a tabela completa. Tudo o que veio antes vai junto. Sem o <code>volatile</code>, a outra thread poderia ver o <code>true</code> e uma tabela pela metade, porque o Java e o processador podem trocar a ordem das gravações.</p>
+            <p>O último item das quebras fica mais claro assim: o que vale é o momento em que a referência é escrita. Um <code>add</code> depois disso não tem momento nenhum.</p>
             <figure class="anim" data-anim="i2"><figcaption>O valor que a outra thread não vê<span>Veja se a thread B volta à memória para ler de novo.</span></figcaption></figure>
           </div>
           </div>
@@ -8315,6 +8435,7 @@ public synchronized boolean vender() {
     return true;
 }</code></pre>
             <p>Com <code>synchronized</code> no método, só uma thread por vez entra naquele objeto.</p>
+            <p>Se usar uma trava, proteja a leitura também. Um <code>getDisponiveis()</code> sem <code>synchronized</code> pode ver um valor antigo ou os dois números em desacordo. A regra é: o mesmo dado, sempre a mesma trava, para ler e para gravar.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -8335,6 +8456,8 @@ public synchronized boolean vender() {
             <path d="M248,91 C300,91 300,33 60,20" class="ln dash"/>
           </svg><figcaption>compara e troca em um passo só; se falhar, tenta de novo</figcaption></figure>
             <p>Ninguém fica parado esperando. Já com a trava, quem não consegue entrar dorme até a vez chegar.</p>
+            <p>Quando a disputa é enorme, o caminho sem trava também cansa. Com cinquenta threads tentando trocar o mesmo 10 por 11, uma consegue e 49 refazem a conta. Para um contador muito disputado, existe o <code>LongAdder</code>: ele divide a contagem em várias partes, cada thread soma na sua, e o total só é calculado quando alguém pergunta. Para visitas, é perfeito. Para estoque, não, porque ali você precisa do número certo a cada passo.</p>
+            <p>E o contador do caso some se o servidor reiniciar. Se o número importa de verdade, ele precisa ser gravado em algum lugar.</p>
             <figure class="anim" data-anim="i3"><figcaption>A visita que se perde<span>Siga o número que cada thread leu antes de gravar.</span></figcaption></figure>
           </div>
           </div>
@@ -8516,6 +8639,7 @@ Uma vai de A para B. A outra, no mesmo instante, de B para A.</p>
 
 executor.execute(() -&gt; enviarEmail(pedido));</code></pre>
             <p><code>CallerRunsPolicy</code> faz quem enviou a tarefa executá-la. Enquanto trabalha, ele não envia mais nada, e a entrada desacelera sozinha.</p>
+            <p>Para escolher o tamanho da fila, multiplique quantas tarefas saem por segundo pelo atraso que você aceita. Com 100 por segundo e 10 segundos de paciência, são 1.000 lugares. E ponha no painel quantas estão esperando. Esse número sobe minutos antes de qualquer cliente reclamar.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -8527,6 +8651,8 @@ executor.execute(() -&gt; enviarEmail(pedido));</code></pre>
               <li>Com a fila cheia e o máximo atingido, ele recusa a tarefa.</li>
             </ol>
             <p>Por isso, com uma fila sem limite, o passo 3 nunca acontece. O número máximo não serve para nada.</p>
+            <p>A conta do caso mostra que nenhuma fila resolveria. Se cada e-mail leva 200 milissegundos, 20 threads enviam 100 por segundo. As 500 mil compras precisariam de quase uma hora e meia. A fila não cria capacidade, só dá tempo. Mil lugares seguram um pico de dez segundos. Para uma hora e meia de atraso, o lugar é uma fila fora do programa.</p>
+            <p>O <code>CallerRunsPolicy</code> também tem um lado que surpreende. Quem executa o e-mail pode ser a thread que atende o cliente. A compra fica mais lenta, em vez de o sistema cair. É uma troca boa, desde que alguém tenha escolhido por ela.</p>
             <figure class="anim" data-anim="i4"><figcaption>Quando as threads novas aparecem<span>Compare a fila sem limite com a fila de mil lugares.</span></figcaption></figure>
           </div>
           </div>
@@ -8705,6 +8831,7 @@ for (Pedido p : pedidos) {
               <li><b><code>join</code>:</b> espera o resultado.</li>
             </ul>
             <p>Entregue sempre o seu próprio <a href="#i4">executor</a> ao <code>supplyAsync</code>. Sem ele, a tarefa vai para um grupo pequeno de threads dividido com o programa inteiro.</p>
+            <p>Antes de disparar em paralelo, veja se uma resposta pode dispensar as outras. Se metade das compras para por falta de estoque, consultar o estoque primeiro poupa o antifraude, que talvez cobre por consulta. E, no Java 21 ou mais novo, prefira virtual threads quando só quer esperar várias coisas.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -8716,6 +8843,8 @@ for (Pedido p : pedidos) {
               <li>O estoque termina. A thread que o concluiu executa a combinação.</li>
             </ol>
             <p>Quem de fato espera é o <code>join()</code>. Por isso ele fica no fim, depois de tudo ter começado.</p>
+            <p>Fazer junto também junta os custos. Antes, a compra ocupava uma thread por 750 milissegundos. Agora ocupa a sua e mais três por até 300. O cliente ganha, e o servidor trabalha com mais threads ao mesmo tempo. Se o executor tiver 20, só seis compras cabem por vez, e a sétima espera. Aumentar o paralelismo sem olhar esse número troca uma fila por outra.</p>
+            <p>Repare ainda no que cada falha significa. O frete tem um substituto honesto. O antifraude, não. Se ele falhar, <code>exceptionally</code> devolvendo "aprovado" seria uma porta aberta.</p>
             <figure class="anim" data-anim="i5"><figcaption>Somar as esperas ou esperar juntas<span>Olhe o tempo que o cliente já esperou.</span></figcaption></figure>
           </div>
           </div>
@@ -8879,6 +9008,7 @@ var b = CompletableFuture.supplyAsync(() -&gt; parceiroB.preco(), executor);</co
         executor.submit(() -&gt; consultarEntrega(pedido));
     }
 } // espera todas terminarem</code></pre>
+            <p>Depois de ligar, compare com a mesma carga: quantas requisições por segundo, a demora das mais lentas e o uso do pool do banco. Se nada mudou, a espera estava nas conexões, e não nas threads. Olhe também quem usa <code>ThreadLocal</code> para guardar objetos grandes, porque agora pode haver milhares de cópias.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -8899,6 +9029,8 @@ var b = CompletableFuture.supplyAsync(() -&gt; parceiroB.preco(), executor);</co
             <path d="M278,64 C278,88 51,88 51,66" class="ln dash"/><path d="M51,66 L48,72 L54,72 Z" class="hd"/>
             <text x="165" y="100" class="bs">chegou a resposta: continua de onde parou</text>
           </svg><figcaption>enquanto uma espera, a thread de verdade atende outra</figcaption></figure>
+            <p>Então o limite de 200 era inútil? Não. Sem ninguém ter pensado nisso, ele protegia o banco e a transportadora: nunca mais de 200 pedidos ao mesmo tempo. Com as virtual threads, essa proteção some, e chegam 5 mil de uma vez a quem só aguenta 100. O limite precisa voltar, agora no lugar certo: um para cada recurso que é escasso.</p>
+            <p>É uma mudança de pergunta. Antes, "quantas threads eu tenho?". Agora, "quantas chamadas este parceiro aguenta?".</p>
             <figure class="anim" data-anim="i6"><figcaption>A thread que não fica parada<span>Repare no que a thread faz enquanto o banco não responde.</span></figcaption></figure>
           </div>
           </div>
@@ -9067,6 +9199,7 @@ System.out.println(System.currentTimeMillis() - inicio + " ms");</code></pre>
     return new Pagina(pedido.get(), estoque.get());
 }</code></pre>
             <p>Para compilar e rodar no Java 25, é preciso <code>--enable-preview</code>.</p>
+            <p>Enquanto for preview, use para aprender e em ferramentas internas. Em produção, um executor de virtual threads dentro de um <code>try</code> já garante parte do que importa: ninguém sai do bloco com tarefas rodando. O que falta nele é cancelar as outras na primeira falha.</p>
           </div>
             <div class="pilar-card p-funciona">
               <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -9079,6 +9212,8 @@ System.out.println(System.currentTimeMillis() - inicio + " ms");</code></pre>
               <li>Ao sair, o grupo espera as canceladas encerrarem.</li>
             </ol>
             <p>O cancelamento é um pedido, como em qualquer thread. Uma tarefa que ignora a interrupção segura o grupo inteiro.</p>
+            <p>Parar as outras é a regra padrão, e nem sempre é a que você quer. Na página do pedido, se só o frete falhar, talvez dê para mostrar o resto com "frete indisponível". O grupo aceita outras formas de decidir, os <code>Joiner</code>: esperar todas mesmo com falhas, ou ficar com a primeira que responder bem. A escolha fica escrita na linha que abre o grupo, e quem lê sabe o que acontece quando algo dá errado.</p>
+            <p>Com <code>CompletableFuture</code>, essa mesma decisão fica espalhada em cada tarefa.</p>
           </div>
           </div>
         </div>
@@ -9255,6 +9390,7 @@ log.info("requisição {}", REQUISICAO.get());</code></pre>
      -XX:HeapDumpPath=/dados/ \
      -jar orderflow.jar</code></pre>
             <p>Sem nenhuma configuração, o Java costuma usar 25% da memória para o heap, o que é pouco. Comece entre 60% e 70%, faça um teste de carga e ajuste.</p>
+            <p>Para escolher, rode um teste de carga de meia hora e olhe duas linhas: o heap logo depois das limpezas e a memória total do processo. A primeira diz quanto os objetos precisam. A diferença entre elas diz quanto reservar para o resto. A porcentagem sai dessa conta.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -9273,6 +9409,8 @@ log.info("requisição {}", REQUISICAO.get());</code></pre>
             <path d="M104,64 L118,64" class="ln dash"/><text x="111" y="58" class="bs">ref</text>
           </svg><figcaption>a stack é de cada thread, o heap é de todas, e o metaspace fica fora dele</figcaption></figure>
             <p>O painel atrasou alguns segundos e mostrava a última medida, de 700 MB.</p>
+            <p>Repare que ninguém errou uma conta de objetos. O heap cresceu porque tinha permissão. O Java não limpa quando chega a 700: ele deixa crescer até perto do limite, porque limpar custa trabalho. Um <code>-Xmx</code> de 900 é um convite para usar 900. Por isso, o tamanho dele precisa ser pensado como "vai chegar lá", e não como "se um dia precisar".</p>
+            <p>O contrário também custa. Com 25%, o contêiner de 1 GB dá 256 MB aos objetos. O programa não cai, mas passa o tempo limpando, e você paga por três quartos de memória que ninguém usa.</p>
           </div>
           </div>
         </div>
@@ -9437,6 +9575,7 @@ jcmd 4242 VM.native_memory summary</code></pre>
               <li><b>ZGC:</b> paradas muito curtas, em troca de mais processador e memória. Ligue com <code>-XX:+UseZGC</code>.</li>
               <li><b>Parallel:</b> termina o trabalho total mais rápido, com paradas maiores. Bom para tarefas noturnas.</li>
             </ul>
+            <p>Para achar quem segura, tire um heap dump, abra no Eclipse MAT e olhe o relatório "Leak Suspects". Ele mostra o objeto que retém mais memória e o caminho até ele. No caso, a primeira linha seria o mapa estático. Se não puder parar o programa, <code>jcmd 4242 GC.class_histogram</code> já lista as classes com mais objetos.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -9457,6 +9596,8 @@ jcmd 4242 VM.native_memory summary</code></pre>
             <text x="170" y="94" class="bs">a maioria dos objetos morre jovem</text>
           </svg><figcaption>quase tudo morre jovem; quem sobrevive vai para a área antiga</figcaption></figure>
             <p>Os carrinhos do caso sobrevivem sempre, e a Old só cresce.</p>
+            <p>Vale notar por que as paradas aparecem antes da queda. Limpar custa conforme o que fica, e não conforme o que sai. Com poucos objetos vivos, é rápido, por maior que seja o lixo. Com milhões de carrinhos vivos, o GC precisa passar por todos, não encontra quase nada para soltar e logo é chamado de novo. O programa passa mais tempo limpando do que atendendo.</p>
+            <p>A troca pelo Caffeine também traz uma decisão que não é técnica. Um carrinho parado há 30 minutos some. Se o cliente voltar depois do almoço, vai reclamar. O cache guarda uma cópia rápida, e o carrinho de verdade deve morar no banco.</p>
             <figure class="anim" data-anim="j2"><figcaption>O que o GC consegue limpar<span>Compare a área antiga nos dois casos.</span></figcaption></figure>
           </div>
           </div>
@@ -9638,6 +9779,7 @@ jcmd 4242 GC.heap_dump /dados/memoria.hprof   # cópia dos objetos
 # grava 2 minutos do que acontece
 jcmd 4242 JFR.start duration=120s filename=/dados/gravacao.jfr</code></pre>
             <p>O heap dump se abre no <b>Eclipse MAT</b>, e o JFR, no <b>JDK Mission Control</b>. Os dois são gratuitos.</p>
+            <p>Escreva os quatro comandos em um arquivo no servidor, com o caminho onde gravar já testado. No contêiner, confira antes se o <code>jcmd</code> existe na imagem, porque muitas trazem só o necessário para rodar. E deixe o JFR sempre ligado, guardando a última hora: quando o problema acontecer, a gravação já existe.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -9650,6 +9792,8 @@ jcmd 4242 JFR.start duration=120s filename=/dados/gravacao.jfr</code></pre>
               <li>A causa apareceu: a chamada segura a conexão, e não tem prazo.</li>
             </ol>
             <p>Uma foto só não bastaria. Uma thread pode estar em uma linha por acaso. Se está na mesma nas três, está parada ali.</p>
+            <p>O processador em 2% foi a primeira pista, e ela já separa dois mundos. Processador parado quer dizer que todos esperam, e o thread dump mostra o quê. Processador em 100% quer dizer que alguém trabalha demais, e aí o JFR ajuda mais, porque mostra em qual método o tempo é gasto. Olhar esse número antes de escolher a ferramenta economiza meia hora.</p>
+            <p>Repare também nas dez threads que tinham a conexão. As 200 paradas chamam atenção, mas são vítimas. A causa estava na minoria que fazia outra coisa.</p>
           </div>
           </div>
         </div>
@@ -9811,6 +9955,7 @@ jcmd 4242 JFR.start duration=120s filename=/dados/gravacao.jfr</code></pre>
             <pre><code class="language-properties">management.endpoints.web.exposure.include=health,metrics
 management.metrics.distribution.percentiles.http.server.requests=0.5,0.95,0.99</code></pre>
             <p>Depois de saber <b>qual</b> página está lenta, grave com o <a href="#j3">JFR</a> para saber <b>onde</b>.</p>
+            <p>Combine um alvo antes de começar, como "99 em cada 100 pessoas veem a lista em até 300 ms". Sem ele, não há como saber se terminou. Anote cada tentativa com o número de antes e o de depois. As que não ajudaram devem ser desfeitas, para não deixar o código mais difícil à toa.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -9822,6 +9967,8 @@ management.metrics.distribution.percentiles.http.server.requests=0.5,0.95,0.99</
               <li>O p99 dá 8 segundos. Ele mostra que alguém está sofrendo.</li>
             </ol>
             <p>A mesma pessoa abre várias páginas por visita. Com 2% das respostas lentas, quem abre 30 páginas quase sempre encontra pelo menos uma.</p>
+            <p>Há uma conta simples para fazer antes das duas semanas. Se uma parte ocupa 5% do tempo, o melhor resultado possível ao zerá-la é ganhar 5%. O time ficou perto do máximo que podia, e mesmo assim ninguém notou. A consulta ocupava 95%, e um índice poderia levar a página para menos de 100 milissegundos.</p>
+            <p>Depois disso, a proporção muda. Os 50 do Java passam a ser metade do total. Por isso se mede de novo: a parte mais lenta de hoje não é a de amanhã. E, em algum momento, a resposta certa é parar, porque 80 milissegundos já bastam para quem usa.</p>
           </div>
           </div>
         </div>
@@ -10002,6 +10149,7 @@ Path localizar(String nome) {
             <p><b>Segredos.</b> Leia de fora do projeto:</p>
             <pre><code class="language-properties">spring.datasource.password=${SENHA_DO_BANCO}</code></pre>
             <p><b>Dependências.</b> Ligue o Dependabot no GitHub. Ele avisa e abre a atualização quando uma biblioteca sua tem uma falha conhecida.</p>
+            <p>Escolha três perguntas para toda tela nova: o que acontece se alguém mudar este valor na mão? Quem está logado pode ver isto? O que aparece se der erro? Cinco minutos de curiosidade, fazendo o papel do curioso do caso, acham mais do que uma lista de cem itens lida às pressas.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -10013,6 +10161,8 @@ Path localizar(String nome) {
               <li>O pedido é recusado.</li>
             </ol>
             <p>Falta ainda uma pergunta: <b>esta nota é deste cliente?</b> O caminho pode estar certo, e a nota ser de outra pessoa. O mais seguro é receber o número do pedido, conferir o dono no banco e descobrir o arquivo a partir dali.</p>
+            <p>Por que não basta tirar os <code>../</code> do texto? Porque há muitas formas de escrever a mesma coisa. Se o código apaga <code>../</code> uma vez, <code>....//</code> vira <code>../</code> depois da limpeza. O <code>localizar</code> não procura truques. Ele calcula aonde o caminho chega e pergunta se é um lugar permitido. Conferir o resultado é mais seguro do que adivinhar as entradas.</p>
+            <p>A mesma troca aparece na senha. Em vez de esconder o banco para sempre, aceita-se que um dia ele pode vazar e prepara-se o que há dentro para ser inútil.</p>
           </div>
           </div>
         </div>
@@ -10192,6 +10342,7 @@ management.endpoint.health.probes.enabled=true</code></pre>
               <li><b><code>/actuator/health/liveness</code>:</b> o programa travou? Se sim, reinicie.</li>
               <li><b><code>/actuator/health/readiness</code>:</b> ele pode receber clientes agora? Se não, espere, sem reiniciar.</li>
             </ul>
+            <p>Faça o programa imprimir na subida a versão e o nome do ambiente, e no desligamento, uma linha de começo e outra de fim. Quando algo estranho acontecer durante a troca, essas três linhas dizem se ele saiu com calma ou foi cortado. Se falta a última, foi cortado.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -10207,6 +10358,8 @@ management.endpoint.health.probes.enabled=true</code></pre>
   preStop:
     exec:
       command: ["sleep", "10"]</code></pre>
+            <p>Vale somar os tempos, porque eles saem todos do mesmo prazo. O Kubernetes dá 30 segundos no total. O <code>preStop</code> gasta 10, e o Spring pede até 20. A conta fecha sem um segundo de folga. Se fechar o banco levar mais um pouco, vem o SIGKILL. Aumente o <code>terminationGracePeriodSeconds</code> para 45 e o aperto acaba.</p>
+            <p>O mesmo cuidado revela outra coisa: por alguns minutos, a versão antiga e a nova atendem juntas. Se a nova grava algo que a antiga não entende, o erro aparece justamente na troca, e desligar com calma não ajuda.</p>
           </div>
           </div>
         </div>
@@ -10378,6 +10531,7 @@ management.endpoint.health.probes.enabled=true</code></pre>
               <li>Chame.</li>
             </ol>
             <p>A <code>Arena</code> controla por quanto tempo a memória existe. Com <a href="#e2"><code>try</code></a>, ela é devolvida no fim do bloco, sem esperar o <a href="#j2">GC</a>.</p>
+            <p>Antes de chamar código em C, procure se alguém já fez a ponte. Muitas bibliotecas famosas têm uma versão para Java pronta e testada. Se for escrever a sua, use o <code>jextract</code>, que lê o cabeçalho da biblioteca e gera as descrições, porque é ao descrever na mão que os tipos saem errados.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -10389,6 +10543,8 @@ management.endpoint.health.probes.enabled=true</code></pre>
               <li>O Java percebe e lança uma exceção.</li>
             </ol>
             <p>Em C, o passo 4 seria ler lixo ou encerrar o programa. Ler além dos 100 bytes também é recusado.</p>
+            <p>E se a biblioteca em C puder derrubar o programa, como proteger a loja? Do mesmo jeito que se protege de qualquer peça em que não se confia: longe. O cálculo de rotas pode rodar em um serviço separado, pequeno, chamado pela rede. Se ele cair, a compra continua, e as rotas atrasam. A chamada direta é mais rápida, e o risco é dividir o mesmo destino.</p>
+            <p>Para rotas de entrega, que não precisam sair no instante da compra, o serviço separado costuma vencer.</p>
           </div>
           </div>
         </div>
@@ -10568,6 +10724,7 @@ public class ChamaC {
               <li>Logs, sinais de saúde e um contêiner.</li>
             </ol>
             <p>O <a href="../lab/plano-de-pratica.html">plano de prática</a> divide esse caminho em doze marcos e diz quando cada um está pronto.</p>
+            <p>No README do projeto, escreva três decisões com o motivo e o que você recusou: "usei <code>UPDATE</code> com condição, e não uma trava, porque a regra cabe em uma linha". É isso que uma entrevista pergunta. O código mostra o que você fez, e o texto mostra que você escolheu.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -10582,6 +10739,8 @@ public class ChamaC {
               <li>Depois, outra tarefa lê o aviso e envia o e-mail.</li>
             </ol>
             <p>Guardar o aviso junto com o pedido, para enviar depois, se chama <b>outbox</b>. Se o e-mail falhar, o pedido está salvo, e o aviso continua lá.</p>
+            <p>Agora percorra os passos ao contrário, perguntando o que faltaria se cada peça sumisse. Sem o <code>record</code> que recusa zero, uma compra vazia chega ao banco. Sem a transação, o estoque baixa e o pedido não existe. Sem o <code>UPDATE</code> com condição, a última caneca é vendida duas vezes. Sem o aviso gravado junto, o cliente paga e não recebe notícia. Cada peça está ali por causa de um problema que você já viu nesta trilha.</p>
+            <p>Se não souber dizer o problema que uma peça resolve, ela talvez esteja sobrando.</p>
           </div>
           </div>
         </div>
@@ -10774,6 +10933,7 @@ public void fechar(Long id) {
               <li>Escreva três frases sobre o que aprendeu.</li>
             </ol>
             <p>Se não conseguir escrever as três frases, volte ao passo 2.</p>
+            <p>Se tiver só 15 minutos, faça os passos 1, 4 e 5. Tentar responder, prever e escrever três frases é o que mais fixa. Reler inteiro pode ficar para outro dia.</p>
           </div>
             <div class="pilar-card p-funciona">
               <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -10860,6 +11020,7 @@ void oQueAconteceComALista() {
               <li><b>dev.java:</b> guias curtos, mantidos pela equipe do Java.</li>
               <li><b>openjdk.org/jeps:</b> o motivo de cada novidade da linguagem.</li>
             </ul>
+            <p>Quando duas fontes discordarem, veja a versão de cada uma antes de escolher. Muitas vezes as duas estão certas, cada uma no seu ano. O desempate é um teste de dez linhas no seu computador.</p>
           </div>
             <div class="pilar-card p-funciona">
               <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
@@ -10934,6 +11095,7 @@ Non-Goals    o que ela NÃO promete</code></pre>
               <li>Boa: <code>HikariPool Connection is not available request timed out Spring Boot 3</code></li>
             </ul>
             <p>Tire da busca o que só existe no seu projeto, como nomes de classes e números de pedido.</p>
+            <p>Guarde em um arquivo os erros que você resolveu: a mensagem, a causa e a correção, em três linhas. Em poucos meses, a sua primeira busca passa a ser nele, e metade das respostas já está lá.</p>
           </div>
             <div class="pilar-card p-funciona">
               <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>

@@ -2373,78 +2373,71 @@ assertTrue(cupom.venceu(Instant.parse("2025-12-31T23:59:59Z")));</code></pre>
         <div class="th"><h3>Encapsulamento: o objeto que não aceita estado inválido</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">design</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma entidade de domínio <code>ContaBancaria</code> com getters e setters públicos anêmicos permitiu que um desenvolvedor alterasse o saldo diretamente via <code>conta.setSaldo(novoValor)</code> em um endpoint promocional, contornando a validação de limite de crédito e o registro no livro-razão. A falha gerou um rombo de R$ 85.000 antes de ser detectada na conciliação noturna. O encapsulamento foi corrigido tornando os campos privados e expondo apenas métodos de negócio protegidos (<code>debitar()</code>, <code>creditar()</code>).</p>
-        </div>
+            <p>Um pedido do OrderFlow foi enviado sem ter sido pago. No código, alguém tinha escrito <code>pedido.setStatus("ENVIADO")</code> em uma tela de atendimento. A regra "só envia depois de pagar" existia, mas estava em outra tela. Como fazer o próprio pedido recusar uma mudança errada?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p><b>Encapsulamento</b> não é colocar <code>private</code> nos atributos e gerar <code>getters</code> e <code>setters</code> para todos eles. Encapsulamento é a garantia arquitetural de que um objeto é o <b>único guardião dos seus invariantes de domínio</b>. Um objeto verdadeiramente encapsulado nasce válido no construtor e <i>torna estruturalmente impossível</i> que código externo o coloque em um estado inválido ou corrompido.</p>
-        </div>
+            <p>Guardando os dados dentro do objeto e deixando passar só ações que respeitam as regras. Isso é <b>encapsulamento</b>.</p>
+            <p>Em vez de <code>setStatus</code>, o pedido oferece <code>pagar()</code> e <code>enviar()</code>. Quem está fora pede a ação, e o pedido decide se ela pode acontecer.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Como uma cápsula de submarino com escotilha pressurizada.</b> O submarino não permite que os passageiros abram a escotilha no meio do oceano profundo apenas "chamando um método". Para alterar a profundidade ou abrir compartimentos, você aciona comandos de alto nível no painel de controle (métodos de negócio com significado) que conferem a pressão interna e externa antes de autorizar o movimento. Um modelo anêmico com getters/setters abertos é um submarino com portas de vidro que qualquer um abre a qualquer hora.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como o caixa de um banco. Você não entra no cofre e muda o saldo. Você pede um saque, e o caixa confere se há dinheiro. O cofre só muda por meio de quem conhece as regras.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Um objeto que se protege garante que:</p>
             <ul>
-              <li><b>Proteção de Regras de Domínio (Domain-Driven Design):</b> Um pedido não pode ter total negativo, uma conta bancária não pode sacar mais do que o saldo permitido, e um CPF deve ser validado no momento em que é instanciado.</li>
-              <li><b>Eliminação do Modelo Anêmico (Anti-Pattern):</b> O código deixa de ser um monte de "classes saco de dados" manipuladas por Services gigantes de 2.000 linhas e passa a ter lógica distribuída nos próprios objetos de domínio.</li>
-              <li><b>Cópia Defensiva real:</b> Impede que quem passou uma lista ou data para o construtor consiga alterá-la por fora depois que o objeto foi criado.</li>
+              <li><b>Ele já nasce válido.</b> O construtor recusa um pedido sem cliente.</li>
+              <li><b>As regras ficam em um lugar só,</b> e não espalhadas pelas telas.</li>
+              <li><b>Quem usa não precisa conferir de novo.</b> Se o pedido existe, está certo.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Redução de if/else defensivo no código:</b> Se uma instância de <code>Dinheiro</code> ou <code>Usuario</code> existe na memória, você tem 100% de certeza de que ela é válida. Você não precisa checar <code>if (usuario.getId() != null)</code> em 50 lugares diferentes.</li>
-              <li><b>Manutenibilidade e Refatoração sem Medo:</b> A representação interna dos dados (ex: trocar de <code>BigDecimal</code> para centavos em <code>long</code>) pode mudar sem quebrar nenhum chamador externo.</li>
-            </ul>
+            <p>Porque sistemas crescem. Hoje há duas telas que mudam o status. Daqui a um ano, haverá dez, mais uma tarefa noturna. Se a regra depende de cada uma se lembrar dela, uma hora alguém esquece. Com a regra dentro do pedido, não há como esquecer.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Passo a passo para proteger uma entidade de domínio:</p>
-          <ol>
-            <li>Torne todos os campos <code>private final</code> (ou use <code>record</code> para DTOs/Value Objects).</li>
-            <li>Exija todas as informações obrigatórias no construtor e valide invariantes com <code>Objects.requireNonNull</code> e exceções de domínio.</li>
-            <li>Elimine <code>setters</code> genéricos. Substitua por métodos de negócio que expressam intenção (ex: <code>pedido.cancelar(motivo)</code> em vez de <code>pedido.setStatus("CANCELADO")</code>).</li>
-            <li>Aplique cópia defensiva em coleções usando <code>List.copyOf()</code> ou <code>Collections.unmodifiableList()</code>.</li>
-          </ol>
-          <pre><code>public class ContaBancaria {
-    private final String numero;
-    private BigDecimal saldo; // mutável apenas através de operações seguras
+            <p>Três passos resolvem a maior parte dos casos:</p>
+            <ol>
+              <li>Deixe os campos <code>private</code>.</li>
+              <li>Confira os dados obrigatórios no construtor.</li>
+              <li>Troque cada <code>set</code> por um método com o nome da ação.</li>
+            </ol>
+            <pre><code class="language-java">public class Pedido {
+    private final String cliente;
+    private Status status = Status.NOVO;
 
-    public ContaBancaria(String numero, BigDecimal saldoInicial) {
-        this.numero = Objects.requireNonNull(numero, "Número obrigatório");
-        this.saldo = Objects.requireNonNull(saldoInicial, "Saldo inicial obrigatório");
-        if (saldoInicial.signum() < 0) {
-            throw new IllegalArgumentException("Saldo inicial não pode ser negativo");
-        }
+    public Pedido(String cliente) {
+        this.cliente = Objects.requireNonNull(cliente, "cliente é obrigatório");
     }
 
-    // Operação com semântica de negócio rica e validação atômica
-    public void sacar(BigDecimal valor) {
-        Objects.requireNonNull(valor, "Valor de saque obrigatório");
-        if (valor.signum() <= 0) {
-            throw new IllegalArgumentException("Valor de saque deve ser positivo");
+    public void pagar() {
+        if (status != Status.NOVO) {
+            throw new IllegalStateException("Só um pedido novo pode ser pago");
         }
-        if (this.saldo.compareTo(valor) < 0) {
-            throw new SaldoInsuficienteException("Saldo insuficiente para saque de " + valor);
-        }
-        this.saldo = this.saldo.subtract(valor);
+        status = Status.PAGO;
     }
-
-    public BigDecimal getSaldo() { return saldo; }
 }</code></pre>
-        </div>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>No nível do bytecode e da JVM, modificadores de acesso (<code>private</code>, <code>public</code>) são checados pelo <code>javac</code> na compilação e pela JVM quando ela resolve a referência ao campo ou método:</p>
-          <p>Instruções como <code>putfield</code> e <code>getfield</code> falham com <code>IllegalAccessError</code> se uma classe externa tentar acessar diretamente um campo <code>private</code> sem passar pelos métodos autorizados. Em tempo de execução, campos marcados como <code>final</code> recebem proteções especiais do <b>Java Memory Model (JMM)</b>: a JVM garante que o valor do campo <code>final</code> estará completamente visível para todas as outras threads sem necessidade de sincronização após o término do construtor (<i>Freeze Action</i>).</p>
-        </div>
+            <p>Alguém tenta enviar um pedido que não foi pago:</p>
+            <ol>
+              <li>A tela chama <code>pedido.enviar()</code>.</li>
+              <li>O pedido confere o próprio status: <code>NOVO</code>.</li>
+              <li>Ele lança uma exceção com o motivo.</li>
+              <li>O status continua <code>NOVO</code>, e nada foi enviado.</li>
+            </ol>
+            <p>Escrever <code>pedido.status = ...</code> de fora nem compila, porque o campo é <code>private</code>.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -2454,40 +2447,40 @@ assertTrue(cupom.venceu(Instant.parse("2025-12-31T23:59:59Z")));</code></pre>
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Anti-Pattern: Modelo Anêmico Frágil</div>
-              <pre><code>public class Pedido {
+            <p>O mesmo pedido, antes e depois:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Aceita qualquer coisa</div><pre><code class="language-java">class Pedido {
     private String status;
-    // Setters abertos para o mundo todo:
-    public void setStatus(String s) { this.status = s; }
-}
-// Em qualquer lugar da aplicação:
-pedido.setStatus("BATATA"); // Aceita lixo!
-pedido.setStatus(null);     // Estado corrompido!</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Padrão Correto: Objeto rico</div>
-              <pre><code>public class Pedido {
-    private StatusPedido status = StatusPedido.NOVO;
 
-    public void pagar(Comprovante c) {
-        if (this.status != StatusPedido.NOVO) {
-            throw new EstadoInvalidoException("Apenas pedidos novos podem ser pagos");
-        }
-        this.status = StatusPedido.PAGO;
+    public void setStatus(String s) {
+        this.status = s;
     }
-}</code></pre>
+}
+
+pedido.setStatus("ENVIADO");
+pedido.setStatus("batata");</code></pre></div>
+              <div class="depois"><div class="lab">Protege a regra</div><pre><code class="language-java">class Pedido {
+    private Status status = Status.NOVO;
+
+    public void enviar() {
+        if (status != Status.PAGO) {
+            throw new IllegalStateException(
+                    "Falta pagar");
+        }
+        status = Status.ENVIADO;
+    }
+}</code></pre></div>
             </div>
+            <p>No segundo, o status é um <code>enum</code>, uma lista fechada de valores. "batata" não existe.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>O Vazamento de Referência de Coleções Mutáveis:</b> Você declara <code>private final List&lt;Item&gt; itens;</code>. No construtor você faz <code>this.itens = itens;</code>. O chamador passa uma lista que ele ainda tem a referência no controller. Cinco minutos depois, outra thread faz <code>itens.add(novoItemIlegal)</code>. O seu objeto teve seu estado alterado sem passar pelo construtor ou por nenhum método de validação. <i>Solução:</i> Sempre faça <code>this.itens = List.copyOf(itens);</code>.</li>
-            <li><b>Uso cego de frameworks de mapeamento (ModelMapper / MapStruct sem validação):</b> Copiar DTOs diretamente para Entidades via reflexão burla construtores que validam, instanciando entidades com campos nulos e quebrando as invariantes de negócio silenciosamente.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Entregar a lista de dentro.</b> Um <code>getItens()</code> que devolve a própria lista deixa qualquer um mexer nela, porque vai o <a href="#b1">endereço</a> da lista. Devolva <code>List.copyOf(itens)</code>.</li>
+              <li><b>Guardar a lista que recebeu.</b> Quem a criou ainda pode alterá-la. Copie também no construtor.</li>
+              <li><b>Criar <code>get</code> e <code>set</code> para tudo por hábito.</b> Isso é o mesmo que deixar os campos abertos, só que com mais linhas.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -2495,46 +2488,29 @@ pedido.setStatus(null);     // Estado corrompido!</code></pre>
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Encapsulamento, Invariantes e Cópias Defensivas</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Construtor como Guardião da Invariante</b>
-                    <p>Um objeto nunca deve nascer em estado inválido. Toda validação de limites (valores negativos, strings vazias, dependências nulas) deve ser checada no construtor com Fail-Fast.</p>
+                    <b>Nasce válido</b>
+                    <p>O construtor confere tudo o que é obrigatório.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Princípio 'Tell, Don't Ask'</b>
-                    <p>Em vez de extrair dados com getters para fazer cálculos fora da classe, instrua o objeto a realizar a ação: conta.sacar(valor) em vez de if(conta.getSaldo() >= valor) conta.setSaldo(...).</p>
+                    <b>Ações, e não <code>set</code></b>
+                    <p><code>pagar()</code> e <code>enviar()</code> carregam a regra junto.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Cópias Defensivas em Coleções</b>
-                    <p>Nunca retorne a lista interna original em um getter. Quem recebe pode chamar .clear() ou .add(), corrompendo o estado interno. Retorne sempre List.copyOf() ou Collections.unmodifiableList().</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Vazamento Grave de Encapsulamento em Produção:</b>
-                    <p>Retornar uma referência direta de <code>List&lt;Item&gt;</code> através de um getter comum permite que qualquer consumidor externo adicione ou remova itens da lista por fora do objeto de domínio, violando todas as regras fiscais e de cálculo de estoque da aplicação.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Classes com setters para tudo não são Orientação a Objetos: são estruturas C com sintaxe Java (Anemic Domain Model). Remova setters e exponha apenas operações com significado de negócio real.</p>
+                    <b>Listas</b>
+                    <p>Copie ao receber e ao devolver.</p>
                   </div>
                 </div>
               </div>
@@ -2554,29 +2530,32 @@ pedido.setStatus(null);     // Estado corrompido!</code></pre>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um desenvolvedor implementou a seguinte classe de domínio para gerenciar um Pedido de compra:</p>
-                <pre class="te-code"><code>public class Pedido {
-    private final List&lt;Item> itens = new ArrayList<>();
-    
-    public void adicionarItem(Item item) {
-        if (itens.size() >= 10) throw new IllegalStateException("Limite de 10 itens");
-        this.itens.add(item);
+                <p class="te-pergunta">No sistema de estoque, uma caixa aceita no máximo 10 itens. Mesmo assim, apareceu uma com 15:</p>
+                <pre class="te-code"><code class="language-java">class Caixa {
+    private final List&lt;Item&gt; itens = new ArrayList&lt;&gt;();
+
+    public void adicionar(Item item) {
+        if (itens.size() &gt;= 10) {
+            throw new IllegalStateException("Caixa cheia");
+        }
+        itens.add(item);
     }
-    public List&lt;Item> getItens() {
-        return this.itens; // Retorno direto da lista interna!
+
+    public List&lt;Item&gt; getItens() {
+        return itens;
     }
 }</code></pre>
-                <p class="te-instrucao">Um serviço de checkout chamou <code>pedido.getItens().add(itemExtra)</code> diretamente e conseguiu inserir 15 itens no pedido, contornando a validação de limite. Como proteger essa classe?</p>
+                <p class="te-instrucao">Como isso aconteceu, e o que corrige?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A sincronização de thread não impede que quem receba a referência mutável da lista adicione itens diretamente.">
-                    <span class="te-letter">A</span> Declarar o método getItens() com a palavra-chave synchronized para sincronizar o acesso entre threads concorrentes.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Seria pior: qualquer código mexeria na lista direto. O limite é conferido pelo método `adicionar`.">
+                    <span class="te-letter">A</span> O campo <code>itens</code> precisava ser <code>public</code>, para o Java conferir o limite.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Encapsular o estado interno de agregados exige proteger referências mutáveis. Retornar Collections.unmodifiableList(itens) lança UnsupportedOperationException se tentarem contornar as validações da entidade.">
-                    <span class="te-letter">B</span> Retornar uma visão imutável via Collections.unmodifiableList(itens) ou List.copyOf(itens), fazendo qualquer tentativa de mutação externa disparar UnsupportedOperationException.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Ele entregava a lista de verdade, e quem recebia pulava a regra. Com `List.copyOf`, a tentativa gera erro.">
+                    <span class="te-letter">B</span> Alguém usou <code>getItens().add(...)</code>. O <code>getItens</code> deve devolver uma cópia.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Arrays Java são mutáveis e expor o array interno permite sobrescrever posições existentes externamente.">
-                    <span class="te-letter">C</span> Substituir a lista interna por um array unidimensional Item[] para travar o número de posições alocadas na memória.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O `final` impede trocar a lista por outra, mas não impede mexer no conteúdo dela.">
+                    <span class="te-letter">C</span> O <code>final</code> do campo falhou. Ele deveria impedir novos itens na lista.
                   </button>
                 </div>
 
@@ -2589,12 +2568,12 @@ pedido.setStatus(null);     // Estado corrompido!</code></pre>
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que é o princípio 'Tell, Don't Ask' (Diga, Não Pergunte) na modelagem orientada a objetos?</p>
-                  <span class="tf-hint">Dica: Pense na diferença entre chamar um método de ação vs pegar dados com getters para calcular fora →</span>
+                  <p class="tf-pergunta">O que significa encapsular um objeto?</p>
+                  <span class="tf-hint">Dica: pense no caixa do banco →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">O princípio afirma que você deve <strong>dizer ao objeto o que fazer</strong> (<code>pedido.cancelar()</code>) em vez de pedir seus dados via getters (<code>pedido.getStatus()</code>), tomar a decisão fora da classe e depois atualizar seu estado com setters (<code>pedido.setStatus(CANCELADO)</code>). Isso preserva a lógica de negócio concentrada junto dos dados que ela manipula.</p>
+                  <p class="tf-resposta">Guardar os dados dentro dele e oferecer <b>ações que conferem as regras</b>, em vez de um <code>set</code> para cada campo.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -2610,75 +2589,71 @@ pedido.setStatus(null);     // Estado corrompido!</code></pre>
         <div class="th"><h3>Interfaces, composição e polimorfismo</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">design</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um motor de regras tributárias desenhado com uma hierarquia rígida de herança com 5 níveis de classes abstratas tornou-se impossível de estender quando uma nova legislação exigiu regras combinadas de dois estados simultâneos. A refatoração para interfaces enxutas e composição com o padrão Strategy desacoplou o cálculo em componentes plugáveis, reduzindo a complexidade ciclomática de 42 para 4.</p>
-        </div>
+            <p>O OrderFlow avisa o cliente por e-mail. Agora também precisa avisar por SMS, e em breve por WhatsApp. O código tem um <code>if</code> para cada tipo, repetido em cinco lugares. Cada canal novo exige mexer nos cinco. Dá para acrescentar um canal sem tocar no que já funciona?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>Uma <b>Interface</b> em Java é um contrato formal que define <i>o que</i> um componente faz, sem ditar <i>como</i> ele faz. <b>Polimorfismo</b> é a capacidade de tratar diferentes implementações concretas sob o mesmo tipo de interface comum. E o princípio de <b>Composição sobre Herança</b> preconiza montar comportamentos complexos combinando referências a outros objetos em vez de estender classes base (extends).</p>
-        </div>
+            <p>Dá, se o pedido não souber <b>como</b> o aviso é enviado, só que alguém envia. Em Java, isso se escreve com uma <b>interface</b>: uma lista de métodos, sem dizer como são feitos.</p>
+            <p>Cada canal vira uma classe que cumpre a interface. O pedido fala com a interface e funciona com qualquer uma. Isso se chama <b>polimorfismo</b>.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Como o cabo HDMI e os aparelhos de vídeo.</b> O padrão HDMI define a interface (quantos pinos, quais sinais elétricos transmitem áudio e vídeo). A sua televisão só possui uma entrada HDMI; ela não se importa se o aparelho conectado na outra ponta é um PlayStation, um notebook da Apple ou uma câmera de segurança. Desde que o aparelho implemente a interface HDMI (polimorfismo), a imagem aparece na tela. Se você quiser que o videogame grave a partida, você conecta um gravador externo ao lado dele (composição), em vez de soldar os dois aparelhos na mesma carcaça (herança).</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como uma tomada. Ela define o formato, e não o aparelho. Você liga um abajur hoje e um ventilador amanhã, sem trocar a fiação. A tomada é a interface.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Com uma interface no meio, você pode:</p>
             <ul>
-              <li><b>Desacoplamento e Testabilidade com Mocks:</b> Seu serviço depende de <code>GatewaysDePagamento</code> (interface). No ambiente de produção você injeta <code>CieloGateway</code>; nos testes unitários você injeta um <code>FakeGateway</code> em memória sem bater na rede real.</li>
-              <li><b>Substituição de Algoritmos (Strategy Pattern):</b> Adicionar uma nova forma de envio de frete (ex: Drone) requer apenas criar uma nova classe que implementa <code>CalculadoraFrete</code>, sem encostar em nenhum código existente (Open/Closed Principle).</li>
-              <li><b>Evita o acoplamento frágil da Herança:</b> Mudar a classe pai não corre o risco de quebrar comportamentos sutis de 10 classes filhas espalhadas pelo projeto.</li>
+              <li><b>Acrescentar um canal</b> criando só uma classe.</li>
+              <li><b>Trocar de fornecedor</b> sem mexer em quem usa.</li>
+              <li><b>Testar sem enviar nada,</b> passando uma classe de mentira que só anota o que recebeu.</li>
             </ul>
-            <p class="repl"><b>Veio substituir:</b> Herança múltipla de C++ (com o problema do diamante) e acoplamento rígido entre classes concretas.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Arquitetura Hexagonal e Clean Architecture viáveis:</b> As regras de negócio do centro da aplicação dependem apenas de portas (interfaces), enquanto adaptadores externos (bancos, APIs, mensageria) implementam essas portas na borda.</li>
-              <li><b>Evolução sem quebra (Default Methods):</b> O Java 8 adicionou métodos <code>default</code> em interfaces para permitir adicionar métodos novos a contratos corporativos sem quebrar as implementações existentes.</li>
-            </ul>
+            <p>Porque o código que muda fica separado do que não muda. O pedido é o mesmo há anos, e os canais de aviso mudam sempre. Sem a separação, cada mudança em um arrisca quebrar o outro.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Prefira sempre compor objetos delegando chamadas do que herdar classes concretas:</p>
-          <pre><code>// 1. Definição do Contrato (Interface)
-public interface Notificador {
-    void enviar(String destinatario, String mensagem);
+            <p>Primeiro a interface, depois uma classe para cada canal:</p>
+            <pre><code class="language-java">public interface Aviso {
+    void enviar(String cliente, String texto);
 }
 
-// 2. Implementação Concreta Real
-public class EmailNotificador implements Notificador {
-    public void enviar(String d, String m) { /* dispara SMTP real */ }
-}
-
-// 3. Composição com Decorator: Adiciona Retry e Log SEM herança!
-public class NotificadorComLog implements Notificador {
-    private final Notificador delegate; // Composição: possui uma referência
-
-    public NotificadorComLog(Notificador delegate) {
-        this.delegate = Objects.requireNonNull(delegate);
-    }
-
+public class AvisoPorEmail implements Aviso {
     @Override
-    public void enviar(String d, String m) {
-        System.out.println("Disparando notificação para: " + d);
-        delegate.enviar(d, m); // Delegação de responsabilidade
-        System.out.println("Notificação concluída com sucesso.");
+    public void enviar(String cliente, String texto) { /* envia o e-mail */ }
+}
+
+public class AvisoPorSms implements Aviso {
+    @Override
+    public void enviar(String cliente, String texto) { /* envia o SMS */ }
+}</code></pre>
+            <p>Quem usa recebe a interface no construtor:</p>
+            <pre><code class="language-java">public class PedidoService {
+    private final Aviso aviso;
+
+    public PedidoService(Aviso aviso) {
+        this.aviso = aviso;
     }
 }</code></pre>
-        </div>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O dispatch de métodos na JVM acontece por duas instruções de bytecode fundamentais:</p>
-          <ul>
-            <li><code>invokevirtual</code>: Usado para chamadas em classes concretas. A JVM consulta uma tabela de ponteiros indexada chamada <b>vtable (Virtual Method Table)</b>, que é rápida e previsível (deslocamento fixo de memória).</li>
-            <li><code>invokeinterface</code>: Usado quando a referência é de uma Interface. Como uma classe pode implementar dezenas de interfaces diferentes em ordens arbitrárias, a JVM utiliza uma <b>itable (Interface Table)</b>, que exige uma busca um pouco mais custosa. No entanto, o JIT HotSpot aplica otimizações agressivas de <i>Inline Caching</i> monomórfico: se 99% das chamadas daquela interface caem na mesma implementação, a JVM reescreve a chamada em tempo de execução para um jump direto de código nativo.</li>
-          </ul>
-        </div>
+            <p>Quando o serviço chama <code>aviso.enviar(...)</code>:</p>
+            <ol>
+              <li>A variável é do tipo <code>Aviso</code>, mas aponta para um objeto de verdade, como <code>AvisoPorSms</code>.</li>
+              <li>A JVM olha a classe desse objeto <b>na hora da chamada</b>.</li>
+              <li>Ela executa o <code>enviar</code> daquela classe.</li>
+            </ol>
+            <p>Por isso a mesma linha de código envia e-mail em um dia e SMS em outro.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -2688,41 +2663,31 @@ public class NotificadorComLog implements Notificador {
        <div class="cs-title"><b>Exemplos práticos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Herança (Acoplamento Frágil)</div>
-              <pre><code>public class ServicoLegado extends ServicoBase {
+            <p>Você também pode combinar classes. Esta anota no log e passa o trabalho para outra, que ela recebe pronta:</p>
+            <pre><code class="language-java">public class AvisoComLog implements Aviso {
+    private final Aviso outro;
+
+    public AvisoComLog(Aviso outro) {
+        this.outro = outro;
+    }
+
     @Override
-    public void executar() {
-        // Se a classe base alterar o método pai,
-        // ou mudar a ordem de inicialização interna,
-        // esta classe quebra silenciosamente!
-        super.executar();
+    public void enviar(String cliente, String texto) {
+        System.out.println("Avisando " + cliente);
+        outro.enviar(cliente, texto);
     }
 }</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Composição Limpa (Segura e Testável)</div>
-              <pre><code>public class ServicoModerno {
-    private final ServicoBase base; // Injetado
-    
-    public ServicoModerno(ServicoBase base) {
-        this.base = base;
-    }
-    public void executar() {
-        base.executar(); // Delegação explícita
-    }
-}</code></pre>
-            </div>
+            <pre><code class="language-java">Aviso aviso = new AvisoComLog(new AvisoPorSms());</code></pre>
+            <p>Um objeto que usa outro é <b>composição</b>. O log funciona com qualquer canal, sem copiar código.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>A armadilha do Default Method que gera Estado Oculto:</b> Interfaces devem definir contratos de comportamento, não carregar lógica complexa com estado mutável. Tentar usar interfaces como "traits" cheios de lógica acoplada dificulta rastrear de onde veio um bug.</li>
-            <li><b>Violação do Princípio de Substituição de Liskov (LSP):</b> Criar uma subclasse que sobrescreve um método da interface lançando <code>UnsupportedOperationException</code> (ex: uma lista somente leitura que lança erro no <code>add()</code>). Qualquer código polimórfico que receba essa lista quebrará em produção ao tentar utilizá-la normalmente.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Usar herança só para aproveitar código.</b> Com <code>extends</code>, a classe recebe tudo da outra, inclusive o que não quer, e quebra quando a de cima muda. Prefira receber o objeto pronto.</li>
+              <li><b>Prometer e não cumprir.</b> Uma classe que implementa a interface e lança "não suportado" em um método engana quem a usa.</li>
+              <li><b>Criar interface para tudo.</b> Se só existe um jeito de fazer e nada indica que haverá outro, a classe sozinha basta.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -2730,46 +2695,29 @@ public class NotificadorComLog implements Notificador {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Composição sobre Herança e Interfaces</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Composição sobre Herança</b>
-                    <p>Herança quebra o encapsulamento porque a classe filha depende dos detalhes internos de implementação da superclasse. Prefira compor objetos injetando interfaces como dependências.</p>
+                    <b>Interface</b>
+                    <p>Diz o que pode ser feito, sem dizer como.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Interfaces como Contratos Limpos</b>
-                    <p>Interfaces declaram o 'o que', enquanto as classes concretas cuidam do 'como'. Isso viabiliza arquiteturas desacopladas, facilidade de substituição e testes com mocks.</p>
+                    <b>Polimorfismo</b>
+                    <p>A mesma chamada funciona com qualquer classe que cumpra a interface.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Default Methods em Interfaces (Java 8+)</b>
-                    <p>Permite adicionar novas funcionalidades a interfaces sem quebrar o código de quem já as implementava, mantendo compatibilidade binária no ecossistema.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>A armadilha do 'Gorila Segurando a Banana':</b>
-                    <p>Você queria apenas uma banana (uma função simples de cálculo), mas estendeu uma classe base abstrata e herdou a selva inteira (o gorila e 50 métodos desnecessários com conexões de banco e estado compartilhado). Herança profunda é o maior gerador de débito técnico em Java.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Use herança apenas quando houver relação legítima de 'É UM' estrita (Princípio de Substituição de Liskov). Se a relação for 'TEM UM' ou 'COMPORTA-SE COMO', use sempre Composição + Interface.</p>
+                    <b>Composição</b>
+                    <p>Um objeto recebe outro pronto e o usa, em vez de herdar dele.</p>
                   </div>
                 </div>
               </div>
@@ -2789,25 +2737,18 @@ public class NotificadorComLog implements Notificador {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um arquiteto precisa projetar o envio de notificações em um e-commerce (Email, SMS, WhatsApp e futuramente Push Notification). Ele deve decidir entre criar uma classe base abstrata herdada ou uma interface com composição:</p>
-                <pre class="te-code"><code>// Opção 1: Herança
-public abstract class NotificadorBase { /* 200 linhas de template method */ }
-public class EmailNotificador extends NotificadorBase { ... }
-
-// Opção 2: Interface + Composição
-public interface Notificador { void enviar(Mensagem msg); }
-public class EmailNotificador implements Notificador { ... }</code></pre>
-                <p class="te-instrucao">Qual das abordagens é recomendada pelas melhores práticas de engenharia de software e por quê?</p>
+                <p class="te-pergunta">O sistema de entregas calcula o frete de três transportadoras. Todo mês entra uma nova. Hoje, todas herdam de uma classe com 400 linhas, e qualquer mudança nela afeta as três.</p>
+                <p class="te-instrucao">O que facilita acrescentar transportadoras?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A sobrecarga de memória de composição é desprezível e o compilador JIT desvirtualiza chamadas com igual eficiência.">
-                    <span class="te-letter">A</span> A herança clássica é superior por economizar alocações de memória Heap e otimizar compilação no compilador C2.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Cada transportadora nova mexeria nessa classe, e um erro afetaria todas as outras.">
+                    <span class="te-letter">A</span> Juntar as três em uma classe só, com um <code>if</code> para cada transportadora.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Métodos sobrescritos utilizam despacho dinâmico (invokevirtual/invokeinterface) e não vinculação estática.">
-                    <span class="te-letter">B</span> Classes abstratas filhas são obrigatórias quando se deseja que o compilador realize vinculação estática de métodos de entrega de mensagens.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Separa, mas repete o código. Uma correção teria que ser feita em todas as cópias.">
+                    <span class="te-letter">B</span> Copiar as 400 linhas para cada transportadora, para separar uma da outra.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Favorecer composição e interfaces permite estender comportamentos adicionando novas implementações sem quebrar código em produção (Princípio Aberto/Fechado) e simplifica testes unitários.">
-                    <span class="te-letter">C</span> A interface com composição isola o contrato, viabilizando novos canais sem alterar código existente (OCP) e facilitando testes com mocks.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="A nova entra como mais uma classe. O código que pede o frete e as outras continuam iguais.">
+                    <span class="te-letter">C</span> Criar uma interface de frete e uma classe pequena para cada transportadora.
                   </button>
                 </div>
 
@@ -2820,12 +2761,12 @@ public class EmailNotificador implements Notificador { ... }</code></pre>
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que é o Princípio de Substituição de Liskov (LSP) e como a herança indevida pode violá-lo?</p>
-                  <span class="tf-hint">Dica: Pense no exemplo clássico do Quadrado que estende Retângulo →</span>
+                  <p class="tf-pergunta">O que uma interface permite trocar sem mexer em quem a usa?</p>
+                  <span class="tf-hint">Dica: pense na tomada e nos aparelhos →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">O LSP afirma que <strong>subclasses devem poder substituir suas superclasses sem quebrar a corretude do programa</strong>. Se você tem uma classe <code>Quadrado extends Retangulo</code> e alterar a largura altera automaticamente a altura, o comportamento esperado de um Retângulo é violado, quebrando clientes que confiavam no contrato da classe pai.</p>
+                  <p class="tf-resposta"><b>A classe que faz o trabalho.</b> Quem usa conhece só a interface e funciona com qualquer uma que a cumpra.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -2841,70 +2782,69 @@ public class EmailNotificador implements Notificador { ... }</code></pre>
         <div class="th"><h3>Imutabilidade, records e sealed: modelagem sem boilerplate</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Java 17 · 21</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um objeto DTO mutável contendo dados de pagamento compartilhado entre threads assíncronas teve seu campo de chave PIX alterado concorrentemente por uma rotina de enriquecimento de dados, transferindo R$ 12.000 para o favorecido errado. A substituição de classes convencionais com setters por <code>record</code> imutável no Java 21 eliminou mutações concorrentes em tempo de compilação.</p>
-        </div>
+            <p>O OrderFlow aceita Pix, cartão e boleto. Quando o boleto foi criado, alguém esqueceu de tratá-lo no cálculo da taxa. O erro só apareceu quando um cliente pagou assim. Dava para o Java avisar sobre o esquecimento antes de o código ir ao ar?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>A tríade moderna de modelagem do Java é formada por: <b>Imutabilidade</b> (garantia de que o estado do objeto não muda após a criação), <b>Records (Java 16+)</b> (classes de dados transparentes e imutáveis onde o compilador gera construtor canônico, acessores, <code>equals</code>, <code>hashCode</code> e <code>toString</code> sem boilerplate) e <b>Sealed Classes/Interfaces (Java 17+)</b> (mecanismo que restringe estritamente quais outras classes podem estendê-las via cláusula <code>permits</code>).</p>
-        </div>
+            <p>Dava, com dois recursos que combinam:</p>
+            <ul>
+              <li><b><code>record</code>:</b> uma classe só para guardar dados, que não mudam depois de criados. O Java escreve o construtor e o resto por você.</li>
+              <li><b><code>sealed</code>:</b> uma interface com lista fechada. Só as classes que você listar podem cumpri-la.</li>
+            </ul>
+            <p>Como a lista é fechada, o Java sabe quando falta tratar uma opção e <b>não compila</b>.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Como a certidão de nascimento autenticada e o cardápio fechado.</b> Um <code>record</code> é como uma certidão de nascimento carimbada no cartório: os dados (nome, data, filiação) são gravados de uma vez só e ninguém pode rasurar ou alterar depois. E as <code>sealed classes</code> são como um cardápio executivo com opções fechadas: o garçom sabe que as únicas sobremesas existentes no restaurante são Pudim, Sorvete ou Fruta. Se você pedir a conta no switch, o sistema não precisa de "opção padrão" porque o compilador conhece 100% dos casos possíveis com exaustividade.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> O <code>record</code> é uma nota fiscal impressa: os dados estão ali, e ninguém os altera. A <code>sealed</code> é um cardápio fechado. Se a casa inclui um prato e esquece de pôr o preço, percebe antes de abrir.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>No dia a dia, eles servem para:</p>
             <ul>
-              <li><b>DTOs e Eventos limpos:</b> Payloads de APIs REST, mensagens de tópicos Kafka e retornos de queries SQL são modelados em uma única linha como <code>record</code>, eliminando a dependência do Lombok.</li>
-              <li><b>Hierarquias de Domínio Exaustivas (Algebraic Data Types):</b> Permite modelar tipos soma (Sum Types) onde o compilador obriga você a tratar todos os cenários possíveis no <code>switch</code> sem precisar de um <code>default: throw...</code> descartável.</li>
-              <li><b>Pattern Matching e Desconstrução:</b> No Java 21, você desconstrói os campos de um record diretamente no case do switch: <code>case Pedido(var id, var total) -> ...</code>.</li>
+              <li><b>Dados que entram e saem:</b> o corpo de uma requisição, uma mensagem, o resultado de uma consulta.</li>
+              <li><b>Valores com regra:</b> um CEP, um valor em dinheiro.</li>
+              <li><b>Opções conhecidas:</b> formas de pagamento, resultados de uma operação.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Segurança em Concorrência Gratuita:</b> Objetos imutáveis não sofrem de corrupção de estado por múltiplas threads simultâneas. Zero sincronização, zero locks.</li>
-              <li><b>Refatoração com Compilador como Guardião:</b> Se você adicionar uma nova subclasse permitida (ex: <code>Pix</code>) na sua sealed interface <code>Pagamento</code>, todos os switches do sistema param de compilar na hora, apontando onde falta implementar a nova regra.</li>
-            </ul>
+            <p>Porque um dado que não muda não dá surpresa. Se você entregou um <code>record</code> a outra parte do sistema, ele continua igual, mesmo com várias threads usando. E um erro que aparece ao compilar custa minutos. O mesmo erro, com o cliente na frente, custa bem mais.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Exemplo de modelagem rica com Sealed Types e Records no Java 21:</p>
-          <pre><code>// 1. Hierarquia Selada: Apenas estas 3 formas de pagamento existem
-public sealed interface Pagamento 
-    permits PagamentoPix, PagamentoCartao, PagamentoBoleto {}
+            <p>As três formas de pagamento:</p>
+            <pre><code class="language-java">public sealed interface Pagamento permits Pix, Cartao, Boleto {}
 
-// 2. Records imutáveis com construtor compacto para validação defensiva
-public record PagamentoPix(String chavePix, BigDecimal valor) implements Pagamento {
-    public PagamentoPix {
-        Objects.requireNonNull(chavePix, "Chave PIX obrigatória");
-        if (valor.signum() <= 0) throw new IllegalArgumentException("Valor inválido");
-    }
-}
-
-public record PagamentoCartao(String tokenCartao, int parcelas, BigDecimal valor) implements Pagamento {}
-public record PagamentoBoleto(String codigoBarras, LocalDate vencimento, BigDecimal valor) implements Pagamento {}
-
-// 3. Switch Exaustivo com Pattern Matching (SEM necessidade de default!)
-public String processar(Pagamento p) {
+public record Pix(String chave) implements Pagamento {}
+public record Cartao(String numero, int parcelas) implements Pagamento {}
+public record Boleto(LocalDate vencimento) implements Pagamento {}</code></pre>
+            <p>E a taxa, com um <code>switch</code> que reconhece o tipo:</p>
+            <pre><code class="language-java">BigDecimal taxa(Pagamento p) {
     return switch (p) {
-        case PagamentoPix(var chave, var v) -> "PIX instantâneo para " + chave;
-        case PagamentoCartao(var token, var parc, var v) when parc > 1 -> "Cartão parcelado em " + parc + "x";
-        case PagamentoCartao(var token, var parc, var v) -> "Cartão à vista";
-        case PagamentoBoleto(var cod, var venc, var v) -> "Boleto vencendo em " + venc;
+        case Pix pix -&gt; new BigDecimal("0.00");
+        case Cartao c when c.parcelas() &gt; 1 -&gt; new BigDecimal("4.50");
+        case Cartao c -&gt; new BigDecimal("2.50");
+        case Boleto b -&gt; new BigDecimal("1.90");
     };
 }</code></pre>
-        </div>
+            <p>O <code>switch</code> com tipos existe desde o Java 21.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O <code>record</code> em Java não é apenas "açúcar sintático":</p>
-          <p>Ele herda explicitamente da classe abstrata <code>java.lang.Record</code>, o que faz a JVM marcar o cabeçalho da classe com a flag de atributo <code>Record</code> no bytecode. Todos os campos gerados são declarados obrigatoriamente como <code>private final</code>. Além disso, a JVM possui otimizações especiais de serialização nativa para records: ela não usa reflexão para burlar construtores; a desserialização obriga a passagem pelo construtor canônico, garantindo que mesmo dados maliciosos vindos da rede sejam validados pelas regras de negócio.</p>
-        </div>
+            <p>Alguém acrescenta <code>Cripto</code> à lista do <code>permits</code>:</p>
+            <ol>
+              <li>O compilador passa por todos os <code>switch</code> que recebem um <code>Pagamento</code>.</li>
+              <li>No método <code>taxa</code>, não encontra um caso para <code>Cripto</code>.</li>
+              <li>Ele para e mostra a linha onde falta.</li>
+            </ol>
+            <p>Isso só funciona porque o <code>switch</code> não tem <code>default</code>. Com ele, o Java entenderia que "qualquer outro" já está tratado, e o esquecimento passaria.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -2914,40 +2854,27 @@ public String processar(Pagamento p) {
        <div class="cs-title"><b>Exemplos práticos da modelagem moderna</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Boilerplate Legado (50 Linhas Frágeis)</div>
-              <pre><code>public final class Coordenada {
-    private final double lat;
-    private final double lon;
-    public Coordenada(double lat, double lon) {
-        this.lat = lat; this.lon = lon;
-    }
-    public double getLat() { return lat; }
-    public double getLon() { return lon; }
-    // + equals(), hashCode() e toString() gigantescos
-}</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Record Java 21 (1 Linha Robusta)</div>
-              <pre><code>// O compilador gera construtor, getters com o
-// nome do campo (p.lat()), equals, hashCode e toString
-public record Coordenada(double lat, double lon) {
-    // Adiciona métodos utilitários livremente
-    public double distanciaOrigem() {
-        return Math.hypot(lat, lon);
+            <p>Um <code>record</code> também pode conferir os dados. Neste formato curto, sem repetir os parâmetros, você escreve só a regra:</p>
+            <pre><code class="language-java">public record Item(String nome, int quantidade) {
+    public Item {
+        Objects.requireNonNull(nome, "nome é obrigatório");
+        if (quantidade &lt;= 0) {
+            throw new IllegalArgumentException("A quantidade precisa ser maior que zero");
+        }
     }
 }</code></pre>
-            </div>
+            <pre><code class="language-java">Item caneca = new Item("caneca", 2);
+caneca.nome();        // "caneca"
+new Item("caneca", 0); // lança a exceção</code></pre>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>A Ilusão da "Imutabilidade Superficial" (Shallow Immutability):</b> Um <code>record Pedido(Long id, List&lt;Item&gt; itens)</code> tem o campo <code>itens</code> final. A <i>referência</i> não muda, mas a lista interna continua sendo mutável. Se quem instanciou passar um <code>new ArrayList&lt;&gt;()</code>, qualquer um pode adicionar itens após a criação. <i>Solução:</i> Use o construtor compacto para forçar cópia defensiva: <code>public Pedido { itens = List.copyOf(itens); }</code>.</li>
-            <li><b>Uso de Records como Entidades JPA/Hibernate:</b> Entidades JPA exigem construtor sem argumentos (no-arg constructor) para carregar dados do banco e dependem de proxies de subclasses para lazy loading. Como records são <code>final</code> e exigem inicialização de todos os campos no construtor canônico, <b>records não devem ser usados como entidades do Hibernate</b>; use records para DTOs, projections e value objects.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Lista dentro do <code>record</code>.</b> O <code>record</code> não deixa trocar a lista, mas ela ainda pode ganhar itens. Escreva <code>itens = List.copyOf(itens);</code> no construtor.</li>
+              <li><b><code>record</code> como entidade do JPA.</b> Não funciona: o JPA precisa criar o objeto vazio e preencher depois. Use classe comum para a tabela e <code>record</code> para os dados que entram e saem.</li>
+              <li><b><code>default</code> por costume.</b> Em uma interface <code>sealed</code>, ele desliga o aviso do compilador.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -2955,46 +2882,29 @@ public record Coordenada(double lat, double lon) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Records, Sealed Classes e Pattern Matching</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Record: Dados Imutáveis Nativos</b>
-                    <p>Tuplas nominais transparentes (Java 16+). Geram automaticamente construtor canônico, getters (sem prefixo 'get'), equals, hashCode e toString baseados em todos os componentes.</p>
+                    <b>record</b>
+                    <p>Uma classe de dados que não mudam, escrita em uma linha.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Sealed Classes e Hierarquias Fechadas</b>
-                    <p>Define formalmente quem pode herdar uma classe/interface usando a cláusula 'permits'. As subclasses devem ser final, sealed ou non-sealed.</p>
+                    <b>sealed</b>
+                    <p>Uma lista fechada de classes que podem cumprir a interface.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Pattern Matching Exaustivo (Java 21)</b>
-                    <p>Ao combinar sealed interfaces com switch expressions, o compilador verifica se todos os casos foram cobertos. Não é necessário cláusula 'default: throw'.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Erro de Conceito com Records vs Entidades JPA:</b>
-                    <p>Nunca tente usar <code>record</code> como entidade anotada com <code>@Entity</code> do Hibernate/JPA. O JPA exige construtor sem argumentos protegido e proxies mutáveis com setters para dirty checking, violando a imutabilidade essencial dos records. Use records para DTOs, mensagens e Projections.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Para regras de negócio com estados finitos (ex: StatusTransacao: Aprovada, Recusada, Pendente), use <code>sealed interface</code> em vez de polimorfismo aberto. Se um novo status for criado no futuro, o compilador apontará todos os switches do sistema que precisam ser atualizados.</p>
+                    <b>switch sem default</b>
+                    <p>O Java não compila se faltar uma opção.</p>
                   </div>
                 </div>
               </div>
@@ -3014,33 +2924,18 @@ public record Coordenada(double lat, double lon) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Considere a seguinte modelagem de pagamentos em Java 21 usando Sealed Interfaces e Pattern Matching:</p>
-                <pre class="te-code"><code>public sealed interface Pagamento permits Pix, Cartao, Boleto {}
-
-public record Pix(String chave, BigDecimal valor) implements Pagamento {}
-public record Cartao(String numero, int parcelas, BigDecimal valor) implements Pagamento {}
-public record Boleto(String codigoBarras, BigDecimal valor) implements Pagamento {}
-
-// Método processador
-public String autorizar(Pagamento p) {
-    return switch (p) {
-        case Pix pix -> "Autorizado instantaneamente via PIX";
-        case Cartao c -> "Validando limite para " + c.parcelas() + "x";
-        case Boleto b -> "Emitindo código para compensação bancária";
-        // Sem bloco default!
-    };
-}</code></pre>
-                <p class="te-instrucao">Se um desenvolvedor adicionar uma nova classe <code>public record Cripto(...) implements Pagamento</code> no permits da interface, o que acontecerá com o método autorizar() durante o build?</p>
+                <p class="te-pergunta">No sistema de entregas, o resultado de uma entrega é uma interface <code>sealed</code> com três <code>record</code>: <code>Entregue</code>, <code>Ausente</code> e <code>Recusada</code>. O texto para o cliente vem de um <code>switch</code> sem <code>default</code>. Alguém criou <code>Extraviada</code> e a incluiu no <code>permits</code>.</p>
+                <p class="te-instrucao">O que acontece ao compilar?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Em switches com tipos selados (sealed types), o compilador garante exaustividade estática. Ao adicionar uma nova classe permitida, o build quebra até que todos os switches que consomem a hierarquia sejam devidamente atualizados.">
-                    <span class="te-letter">A</span> O compilador emitirá erro no switch indicando falta de cobertura para o tipo Cripto ('does not cover all possible input values'), exigindo seu tratamento.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="A lista é fechada, então o Java sabe o que falta e mostra onde.">
+                    <span class="te-letter">A</span> Dá erro no <code>switch</code>, porque ele não trata o caso <code>Extraviada</code>.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Expressões switch sobre sealed hierarchies não compilam quando há casos não mapeados, dispensando blocos default artificiais.">
-                    <span class="te-letter">B</span> O código compilará com sucesso e retornará valor nulo em tempo de execução para instâncias de Cripto.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O `switch` que devolve um valor precisa tratar todos os casos. O Java não preenche com `null`.">
+                    <span class="te-letter">B</span> Compila, e o <code>switch</code> devolve <code>null</code> para uma entrega extraviada.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A validação de exaustividade de branches é estritamente estática, feita em tempo de compilação pelo javac.">
-                    <span class="te-letter">C</span> A JVM lançará NoSuchFieldError durante a carga da classe no Metaspace por incompatibilidade de bytecode.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Não existe essa escolha automática. Sem um caso que sirva, o código não compila.">
+                    <span class="te-letter">C</span> Compila, e o Java usa o texto do último <code>case</code> para os casos novos.
                   </button>
                 </div>
 
@@ -3053,12 +2948,12 @@ public String autorizar(Pagamento p) {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que é o 'Compact Constructor' (Construtor Compacto) de um Record no Java e para que ele serve?</p>
-                  <span class="tf-hint">Dica: Observe a sintaxe sem a lista de parâmetros: public MeuRecord { ... } →</span>
+                  <p class="tf-pergunta">Por que não colocar <code>default</code> no <code>switch</code> de uma interface <code>sealed</code>?</p>
+                  <span class="tf-hint">Dica: pense no prato novo sem preço →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">É uma sintaxe especial onde você <strong>não declara a lista de parâmetros</strong> (ex: <code>public Usuario { ... }</code>). Ele serve para realizar validações e normalizações defensivas dos campos (ex: checar nulos ou formatar strings) antes da atribuição final, sem precisar escrever as linhas repetitivas de <code>this.x = x</code>.</p>
+                  <p class="tf-resposta">Porque, sem ele, o Java <b>não compila</b> quando falta tratar uma opção nova. Com o <code>default</code>, o esquecimento passa despercebido.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -3074,84 +2969,69 @@ public String autorizar(Pagamento p) {
         <div class="th"><h3>equals, hashCode e Optional: identidade e ausência</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">contrato</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma classe de domínio <code>ItemEstoque</code> teve o método <code>equals</code> sobrescrito para comparar apenas o código SKU, mas o desenvolvedor esqueceu de sobrescrever o método <code>hashCode</code>. Ao armazenar 80.000 itens em um <code>HashSet</code>, o método <code>set.contains()</code> passou a retornar <code>false</code> para itens idênticos, gerando compras duplicadas de estoque no valor de R$ 340.000.</p>
-        </div>
+            <p>O OrderFlow guarda em um <code>HashSet</code> os cupons que cada cliente já usou, para ninguém usar duas vezes. Um cliente usou o mesmo cupom três vezes. Quem investigou comparou os dois cupons com <code>equals</code>, e o resultado foi <code>true</code>. Então, por que o <code>HashSet</code> achou que eram diferentes?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b>Contrato de <code>equals</code> e <code>hashCode</code></b> é a regra formal da linguagem Java que dita como objetos são comparados por equivalência lógica e como são indexados em estruturas de espalhamento (hash tables, como <code>HashMap</code> e <code>HashSet</code>). E o <b><code>Optional&lt;T&gt;</code></b> é um contêiner tipado monolugar introduzido para representar explicitamente o retorno de um método que pode ou não conter um valor presente, substituindo retornos silenciosos de <code>null</code>.</p>
-        </div>
+            <p>Porque o <code>HashSet</code> faz duas perguntas, e a classe só respondia a uma. Primeiro ele usa o <b><code>hashCode</code></b>, um número que diz <b>onde procurar</b>. Só depois usa o <b><code>equals</code></b>, que diz <b>se é igual</b>.</p>
+            <p>Se dois objetos iguais têm números diferentes, ele procura no lugar errado e não encontra. A regra é: quem escreve um, escreve o outro, com os mesmos campos.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O arquivo de pastas suspensas e a caixa de entrega.</b> O <code>hashCode()</code> é a gaveta do armário (gaveta 'C' para 'Clientes'). Quando você busca um documento, você não olha o armário todo: vai direto na gaveta calculada pelo hash. Dentro daquela gaveta pode haver 3 pastas; você usa o <code>equals()</code> para ler o CPF na capa e achar a pasta certa. Se você mudar a regra do hash e esquecer o equals, o documento vira um fantasma: está dentro da gaveta, mas a busca nunca o encontra. Já o <code>Optional</code> é como receber uma encomenda dos Correios: você abre a caixa e vê se o produto está lá dentro com segurança, em vez de enfiar a mão no escuro correndo o risco de tocar no vazio e quebrar o fluxo.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como um arquivo de pastas por letra. O <code>hashCode</code> é a letra da gaveta, e o <code>equals</code> é a conferência do nome na pasta. Se a mesma pessoa for arquivada em "S" e procurada em "C", ninguém acha, mesmo com o nome certo.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Os dois juntos fazem funcionar:</p>
             <ul>
-              <li><b>Busca O(1) em coleções Hash:</b> Fazer <code>set.contains(usuario)</code> ou <code>map.get(cpf)</code> localizar o elemento em tempo constante em vez de percorrer uma lista inteira O(N).</li>
-              <li><b>Eliminação de NullPointerExceptions em APIs:</b> Um método de repositório <code>Optional&lt;Usuario&gt; buscarPorEmail(String email)</code> obriga quem chama a pensar no caso em que o usuário não existe antes de tentar acessar dados.</li>
-              <li><b>Composição fluente de pipelines de ausência:</b> Encadeamento com <code>.map()</code>, <code>.filter()</code> e <code>.orElseThrow()</code>.</li>
+              <li><b><code>HashSet</code>:</b> não guardar repetidos.</li>
+              <li><b><code>HashMap</code>:</b> achar um valor pela chave.</li>
+              <li><b><code>contains</code>, <code>remove</code> e <code>distinct</code>:</b> reconhecer dois objetos como o mesmo.</li>
             </ul>
+            <p>Se você não escreve nenhum dos dois, o Java compara o <a href="#b1">endereço</a>. Dois objetos criados em separado são sempre diferentes.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Prevenção de Memory Leaks graves:</b> Quebrar o contrato de hash faz objetos inseridos em <code>HashSet</code> nunca mais serem encontrados para remoção, acumulando-se no Heap até estourar OOM.</li>
-              <li><b>Clareza de Contrato de Software:</b> Quem lê a assinatura do método sabe na hora se o dado é garantido ou opcional sem precisar ler o código-fonte interno.</li>
-            </ul>
+            <p>Porque a falha é silenciosa. Não aparece erro: o cupom só não é encontrado. Também existe o caso de um valor que pode faltar, em que devolver <code>null</code> esconde a informação. Para isso, há o <b><code>Optional</code></b>, uma caixa que diz na assinatura do método: "pode não ter nada aqui".</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>O Contrato Fundamental de <code>equals</code> e <code>hashCode</code> possui 3 cláusulas obrigatórias:</p>
-          <ol>
-            <li>Se <code>a.equals(b) == true</code>, então obrigatoriamente <b><code>a.hashCode() == b.hashCode()</code></b>.</li>
-            <li>Se dois objetos têm o mesmo <code>hashCode</code>, eles <i>não precisam</i> ser iguais (colisão de hash).</li>
-            <li>Se você sobrescrever <code>equals</code>, é <b>obrigatório</b> sobrescrever <code>hashCode</code> usando os mesmos campos de identidade.</li>
-          </ol>
-          <pre><code>public class Usuario {
-    private final Long id; // Identificador único de negócio
-    private String nome;
+            <p>O jeito mais simples de acertar é usar um <a href="#c3"><code>record</code></a>, que escreve os dois. Em uma classe comum, use os mesmos campos nos dois métodos:</p>
+            <pre><code class="language-java">public class Cupom {
+    private final String codigo;
 
-    public Usuario(Long id, String nome) {
-        this.id = Objects.requireNonNull(id);
-        this.nome = Objects.requireNonNull(nome);
+    public Cupom(String codigo) {
+        this.codigo = Objects.requireNonNull(codigo);
     }
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Usuario outro)) return false;
-        return Objects.equals(this.id, outro.id);
+        return o instanceof Cupom outro &amp;&amp; codigo.equals(outro.codigo);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.id);
+        return codigo.hashCode();
     }
-}
-
-// Boas práticas com Optional:
-public Optional&lt;Usuario&gt; buscar(Long id) {
-    Usuario u = banco.find(id);
-    return Optional.ofNullable(u);
-}
-
-// Consumo idiomático (sem chamar .get() cru!):
-String nome = buscar(10L)
-    .map(Usuario::getNome)
-    .orElse("Convidado");</code></pre>
-        </div>
+}</code></pre>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>Quando você adiciona um objeto em um <code>HashSet</code> ou <code>HashMap</code>, o Java faz o seguinte cálculo interno:</p>
-          <p><code>int hash = objeto.hashCode(); int indice = (tamanhoTabela - 1) & (hash ^ (hash >>> 16));</code></p>
-          <p>O objeto é colocado no bucket daquele índice. Quando você chama <code>map.get(chave)</code>, o Java calcula o mesmo índice. Se o <code>hashCode</code> tiver sido alterado porque você mutou um atributo da chave após a inserção, a JVM vai procurar no bucket errado e retornará <code>null</code>, mesmo o objeto estando fisicamente dentro da tabela.</p>
-        </div>
+            <p>O cliente tenta usar o cupom <code>NATAL10</code> pela segunda vez:</p>
+            <ol>
+              <li>O <code>HashSet</code> pede o <code>hashCode</code> do cupom recebido.</li>
+              <li>Com esse número, escolhe a gaveta onde procurar.</li>
+              <li>Compara o cupom com os que estão <b>só naquela gaveta</b>, usando <code>equals</code>.</li>
+              <li>Se achar um igual, responde que já existe.</li>
+            </ol>
+            <p>Sem o <code>hashCode</code> escrito, o passo 1 dá um número que muda de objeto para objeto, e o passo 2 leva à gaveta errada.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -3161,31 +3041,26 @@ String nome = buscar(10L)
        <div class="cs-title"><b>Exemplos práticos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">O Erro Clássico do Optional.get()</div>
-              <pre><code>Optional&lt;Usuario&gt; opt = repo.buscar(1L);
-// ❌ Se estiver vazio, lança NoSuchElementException!
-// É apenas um NullPointerException fantasiado!
-Usuario u = opt.get();</code></pre>
+            <p>Com o <code>Optional</code>, quem chama é lembrado de que o valor pode faltar:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Esquece a possibilidade</div><pre><code class="language-java">Cupom c = cupons.buscar(codigo);
+c.validar();
+// se vier null, quebra aqui</code></pre></div>
+              <div class="depois"><div class="lab">Decide o que fazer</div><pre><code class="language-java">Cupom c = cupons.buscar(codigo)
+        .orElseThrow(() -&gt;
+                new CupomInvalido(codigo));
+c.validar();</code></pre></div>
             </div>
-            <div class="depois">
-              <div class="lab">Consumo Funcional Seguro</div>
-              <pre><code>Usuario u = repo.buscar(1L)
-    .orElseThrow(() -> new NotFoundException("Usuário não encontrado"));
-
-// Ou disparando ação apenas se presente:
-repo.buscar(1L).ifPresent(this::enviarEmailBoasVindas);</code></pre>
-            </div>
+            <p>Aqui o <code>buscar</code> devolve <code>Optional&lt;Cupom&gt;</code>. Há outras saídas: <code>orElse(valor)</code> usa um valor padrão, e <code>ifPresent(...)</code> só age se houver algo.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>O Objeto Fantasma: Mutar a chave de um HashMap:</b> Inserir um objeto como chave em um <code>HashMap</code> ou em um <code>HashSet</code> e depois alterar um atributo que faz parte do cálculo do <code>hashCode()</code> (ex: <code>usuario.setId(99L)</code>). O hash mudou, mas o objeto continua no bucket antigo. O método <code>contains()</code> retorna <code>false</code>, <code>remove()</code> não consegue deletá-lo e o objeto vaza na memória Heap para sempre. <i>Regra:</i> Chaves de Mapas e elementos de Sets devem ser rigorosamente <b>imutáveis</b>.</li>
-            <li><b>Optional como Atributo de Classe ou Parâmetro de Método:</b> Declarar <code>private Optional&lt;String&gt; email;</code> dentro de uma Entidade ou DTO. O <code>Optional</code> não é serializável (não implementa <code>Serializable</code>), quebrando sessões HTTP e caches do Redis. Além disso, causa desperdício de memória no Heap criando um wrapper de objeto extra. <i>Regra:</i> Use <code>Optional</code> exclusivamente como tipo de retorno de métodos.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Mudar a chave depois de guardar.</b> Se um campo usado no <code>hashCode</code> muda, o objeto fica na gaveta antiga e ninguém o encontra. Use chaves que não mudam.</li>
+              <li><b>Chamar <code>get()</code> no <code>Optional</code> sem conferir.</b> Se estiver vazio, lança exceção. É o mesmo problema do <code>null</code>, com outro nome.</li>
+              <li><b>Usar <code>Optional</code> em campo ou parâmetro.</b> Ele foi feito para o retorno de métodos.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -3193,46 +3068,29 @@ repo.buscar(1L).ifPresent(this::enviarEmailBoasVindas);</code></pre>
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Contrato equals(), hashCode() e Uso do Optional</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
-                  <span class="tr-dot rose"></span>
+                  <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>O contrato de equals e hashCode</b>
-                    <p>Se a.equals(b) é true, obrigatoriamente a.hashCode() deve ser igual a b.hashCode(). Se você violar essa regra, seu objeto será 'invisível' para HashSets e HashMaps.</p>
+                    <b>hashCode</b>
+                    <p>Diz em que gaveta procurar.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Campos Usados no Hash</b>
-                    <p>Sempre utilize exatamente os mesmos atributos de identidade no equals() e no hashCode(). Nunca use campos mutáveis que possam ser alterados após o objeto ser inserido em um Map.</p>
+                    <b>equals</b>
+                    <p>Diz se os dois são o mesmo. Os dois métodos usam os mesmos campos.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot teal"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Optional: Apenas para Retorno</b>
-                    <p>Optional foi desenhado exclusivamente para indicar ausência de retorno em métodos de busca (ex: buscarPorId()). Nunca o use como tipo de atributo de classe, parâmetro ou em coleções.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>O Objeto Fantasma que Desaparece do HashSet:</b>
-                    <p>Você implementa <code>equals()</code> mas esquece de sobrescrever <code>hashCode()</code>. Em seguida, adiciona o objeto no <code>HashSet</code>. Ao chamar <code>set.contains(novoObjetoEquivalente)</code>, o Java busca no bucket do hashCode default de memória e não encontra nada, retornando <code>false</code> mesmo com objetos perfeitamente idênticos.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Nunca chame <code>optional.get()</code> sem antes checar <code>isPresent()</code>; isso é apenas um <code>NullPointerException</code> com nome diferente (<code>NoSuchElementException</code>). Use as operações fluídas: <code>.orElse()</code>, <code>.orElseGet()</code> ou <code>.map()</code>.</p>
+                    <b>Optional</b>
+                    <p>Um retorno que avisa que o valor pode faltar.</p>
                   </div>
                 </div>
               </div>
@@ -3252,26 +3110,26 @@ repo.buscar(1L).ifPresent(this::enviarEmailBoasVindas);</code></pre>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um desenvolvedor criou a classe <code>Cliente</code> sobrescrevendo apenas o método <code>equals()</code> por CPF, mas deixou o método <code>hashCode()</code> padrão herdado de <code>Object</code>:</p>
-                <pre class="te-code"><code>Cliente c1 = new Cliente("123.456.789-00", "Carlos");
-Cliente c2 = new Cliente("123.456.789-00", "Carlos");
+                <p class="te-pergunta">No sistema de pagamentos, a classe <code>Cartao</code> tem um <code>equals</code> que compara o número, mas ninguém escreveu o <code>hashCode</code>:</p>
+                <pre class="te-code"><code class="language-java">var usado = new Cartao("4111");
+var recebido = new Cartao("4111");
 
-Set&lt;Cliente> clientesAtivos = new HashSet<>();
-clientesAtivos.add(c1);
+Set&lt;Cartao&gt; bloqueados = new HashSet&lt;&gt;();
+bloqueados.add(usado);
 
-System.out.println("equals: " + c1.equals(c2));
-System.out.println("Set contém c2? " + clientesAtivos.contains(c2));</code></pre>
-                <p class="te-instrucao">Qual será o resultado das impressões no console e o motivo?</p>
+System.out.println(usado.equals(recebido));
+System.out.println(bloqueados.contains(recebido));</code></pre>
+                <p class="te-instrucao">O que aparece na tela?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Estruturas hash usam hashCode() para encontrar o bucket direto; sem bater o hash, equals() sequer é invocado.">
-                    <span class="te-letter">A</span> equals: true / contains: true, pois o HashSet percorre a lista de nós comparando por equals() quando o hash não é fornecido.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ele não compara todos. Só olha a gaveta indicada pelo `hashCode`.">
+                    <span class="te-letter">A</span> <code>true</code> e <code>true</code>, porque o <code>HashSet</code> compara todos os cartões com <code>equals</code>.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Se equals() for sobrescrito mas hashCode() não, objetos equivalentes herdam o hash baseado na identidade de memória do Object. O HashSet busca o item no bucket errado e retorna false sem chamar equals().">
-                    <span class="te-letter">B</span> equals: true / contains: false, pois instâncias sem hashCode sobrescrito caem em buckets distintos na tabela hash.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Sem o `hashCode`, cada objeto recebe um número próprio. Na prática, o cartão não é encontrado.">
+                    <span class="te-letter">B</span> <code>true</code> e <code>false</code>, porque o <code>HashSet</code> procura o cartão na gaveta errada.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Quem exige Comparable ou Comparator é o TreeSet; o HashSet depende exclusivamente do contrato equals() e hashCode().">
-                    <span class="te-letter">C</span> A inserção falha com IllegalArgumentException porque o HashSet exige que toda classe contenha a interface Comparable implementada.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O `equals` foi escrito e compara o número. Por isso, a primeira linha é `true`.">
+                    <span class="te-letter">C</span> <code>false</code> e <code>false</code>, porque são dois objetos em lugares diferentes da memória.
                   </button>
                 </div>
 
@@ -3284,12 +3142,12 @@ System.out.println("Set contém c2? " + clientesAtivos.contains(c2));</code></pr
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Por que você nunca deve declarar atributos de classe do tipo 'Optional&lt;String>' ou passar Optional como parâmetro de método?</p>
-                  <span class="tf-hint">Dica: Pense em serialização, alocação de objetos e legibilidade da API →</span>
+                  <p class="tf-pergunta">Por que quem escreve <code>equals</code> precisa escrever <code>hashCode</code>?</p>
+                  <span class="tf-hint">Dica: pense na gaveta e no nome da pasta →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">1. <code>Optional</code> <strong>não implementa Serializable</strong>, quebrando frameworks e mensageria.<br>2. Adiciona overhead inútil de memória na Heap (um ponteiro para o wrapper + um ponteiro para o valor).<br>3. Em parâmetros, obriga o chamador a empacotar dados com <code>Optional.ofNullable()</code>, complicando a API sem benefício. <strong>Regra:</strong> Optional é somente para retorno de métodos.</p>
+                  <p class="tf-resposta">Porque o <code>HashSet</code> e o <code>HashMap</code> usam o <b><code>hashCode</code> para achar a gaveta</b> e só depois o <code>equals</code>. Com números diferentes, dois objetos iguais <b>não se encontram</b>.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -3311,66 +3169,58 @@ System.out.println("Set contém c2? " + clientesAtivos.contains(c2));</code></pr
         <div class="th"><h3>Generics: erasure, invariância e a regra PECS</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Java 5+</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um framework interno de mensageria utilizou raw types (<code>List lista = new ArrayList()</code>) para contornar avisos de compilação. Meses depois, uma nova rotina inseriu um objeto <code>String</code> onde a aplicação esperava <code>MensagemPayload</code>, disparando <code>ClassCastException</code> em tempo de execução no meio da liquidação de ordens da bolsa de valores.</p>
-        </div>
+            <p>Em um código antigo do OrderFlow, uma lista guarda produtos. Um dia, alguém colocou um texto nela por engano. Compilou. Três telas depois, o sistema quebrou com <code>ClassCastException</code>, longe de onde estava o erro. Como fazer o Java recusar o texto na hora?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p><b>Generics</b> são parâmetros de tipo formal (como <code>&lt;T&gt;</code>, <code>&lt;E&gt;</code>, <code>&lt;K, V&gt;</code>) que permitem que classes, interfaces e métodos operem sobre tipos arbitrários com <b>segurança de tipos em tempo de compilação</b>. Por razões de compatibilidade histórica (com o código escrito antes do Java 5), os tipos genéricos sofrem <b>Type Erasure (Apagamento de Tipo)</b>: a informação do tipo genérico é usada pelo compilador para checagens e casts automáticos, mas é <i>completamente apagada</i> do bytecode em tempo de execução (virando <code>Object</code> ou o bound superior).</p>
-        </div>
+            <p>Dizendo o que a lista aceita: <code>List&lt;Produto&gt;</code>. O que vai entre <code>&lt;</code> e <code>&gt;</code> é o tipo do conteúdo. Esse recurso se chama <b>generics</b>.</p>
+            <p>Com ele, colocar um texto na lista não compila. E, ao tirar um item, você já recebe um <code>Produto</code>, sem conversão.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O segurança na porta da balada com carimbo invisível.</b> O compilador Java é o segurança na entrada da festa. Se a lista é <code>List&lt;Engenheiro&gt;</code>, ele confere o crachá de todo mundo na fila: quem não for engenheiro é barrado na compilação. Mas uma vez lá dentro da festa (em tempo de execução na JVM), a balada é uma pista de dança homogênea onde todo mundo vira apenas "ser humano" (<code>Object</code>). As etiquetas foram apagadas. É por isso que dentro do método você não consegue fazer <code>new T()</code> nem <code>if (x instanceof T)</code>: em runtime, ninguém sabe mais o que é T.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como uma etiqueta em uma caixa de mudança. Em "livros", ninguém coloca pratos, e quem abre sabe o que vai encontrar. Sem etiqueta, cabe tudo, e a surpresa fica para quem abrir.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Generics servem para:</p>
             <ul>
-              <li><b>Menos ClassCastException:</b> Antes do Java 5, listas guardavam <code>Object</code> e exigiam casts manuais <code>(Cliente) lista.get(0)</code> que podiam falhar em runtime. Generics garantem erro imediato no editor se você tentar passar o tipo errado.</li>
-              <li><b>Algoritmos e Estruturas Reutilizáveis:</b> Criar repositórios base, filas, árvores e caches genéricos que funcionam com qualquer classe de domínio sem duplicação de código.</li>
-              <li><b>Flexibilização Segura com Wildcards (PECS):</b> Permitir que métodos aceitem famílias de tipos sem quebrar a tipagem.</li>
+              <li><b>Listas e mapas</b> que aceitam um tipo só.</li>
+              <li><b>Métodos que funcionam com vários tipos,</b> sem escrever um para cada.</li>
+              <li><b>Classes de uso geral,</b> como <code>Optional&lt;Cupom&gt;</code> e um repositório que serve para qualquer entidade.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Entender a Invariância do Java:</b> Em Java, <code>Integer</code> é um <code>Number</code>, mas <code>List&lt;Integer&gt;</code> <b>não é</b> uma <code>List&lt;Number&gt;</code>. Se fosse permitido, você poderia passar sua lista de inteiros para um método que insere um <code>Double</code> nela, corrompendo a lista.</li>
-              <li><b>A Regra de Ouro PECS (Producer Extends, Consumer Super):</b> O mnemônico criado por Joshua Bloch no Effective Java para saber qual wildcard usar.</li>
-            </ul>
+            <p>Porque o erro aparece onde ele é cometido. Há, porém, uma regra que surpreende: uma <code>List&lt;Livro&gt;</code> <b>não</b> é uma <code>List&lt;Produto&gt;</code>, mesmo que todo livro seja um produto. Se fosse, alguém poderia receber a sua lista de livros e colocar nela uma caneca.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar (A Regra PECS)</b></div>
-          <p><b>P.E.C.S. = Producer Extends, Consumer Super:</b></p>
-          <ul>
-            <li><b>PRODUCER usa <code>? extends T</code>:</b> Se a coleção vai <i>produzir</i> dados para você ler (você chama <code>.get()</code> para ler elementos do tipo T), use <code>? extends T</code> (Covariância). Ela é <b>somente leitura</b>; você não pode adicionar nada nela (exceto null).</li>
-            <li><b>CONSUMER usa <code>? super T</code>:</b> Se a coleção vai <i>consumir</i> dados que você fornece (você chama <code>.add()</code> para gravar elementos do tipo T), use <code>? super T</code> (Contravariância). Você pode gravar T com segurança.</li>
-          </ul>
-          <pre><code>// Método clássico de cópia demonstrando PECS na prática:
-public static &lt;T&gt; void copiar(List&lt;? extends T&gt; origem, List&lt;? super T&gt; destino) {
-    for (T elemento : origem) { // origem é PRODUCER: produz elementos T para leitura
-        destino.add(elemento);  // destino é CONSUMER: consome elementos T para escrita
-    }
-}
+            <p>Escreva o tipo entre <code>&lt;</code> e <code>&gt;</code>. Um método de uso geral recebe uma letra no lugar do tipo:</p>
+            <pre><code class="language-java">List&lt;Produto&gt; produtos = new ArrayList&lt;&gt;();
+produtos.add(new Livro("Java"));   // um livro é um produto: pode
+// produtos.add("caneca");         // não compila
 
-// Exemplo de uso real:
-List&lt;Integer&gt; inteiros = List.of(1, 2, 3);
-List&lt;Number&gt; numeros = new ArrayList&lt;&gt;();
-copiar(inteiros, numeros); // Compila com perfeição graças ao PECS!</code></pre>
-        </div>
+public static &lt;T&gt; T primeiro(List&lt;T&gt; lista) {
+    return lista.get(0);
+}</code></pre>
+            <p>Chamado com uma <code>List&lt;Produto&gt;</code>, o método <code>primeiro</code> devolve um <code>Produto</code>.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O <b>Type Erasure</b> funciona assim na prática da compilação:</p>
-          <ol>
-            <li>Se o tipo genérico é ilimitado (<code>&lt;T&gt;</code>), o compilador substitui todas as ocorrências de <code>T</code> por <code>Object</code> no bytecode.</li>
-            <li>Se o tipo tem limite (<code>&lt;T extends Number&gt;</code>), ele substitui por <code>Number</code>.</li>
-            <li>Nos pontos onde o código lê o valor, o compilador insere a instrução de bytecode <code>checkcast</code> automaticamente.</li>
-            <li><b>Bridge Methods (Métodos Ponte):</b> Para preservar o polimorfismo quando uma classe genérica é estendida, o compilador gera métodos sintéticos invisíveis no <code>.class</code> com assinatura de <code>Object</code> que delegam para o método tipado.</li>
-          </ol>
-        </div>
+            <p>O tipo entre <code>&lt;</code> e <code>&gt;</code> existe <b>só para o compilador</b>:</p>
+            <ol>
+              <li>Ele confere tudo o que entra e sai da lista.</li>
+              <li>Coloca as conversões necessárias no seu lugar.</li>
+              <li>Apaga o tipo. No programa pronto, sobra apenas uma <code>List</code>.</li>
+            </ol>
+            <p>Isso manteve funcionando o código escrito antes de o recurso existir. E explica por que você não consegue perguntar <code>lista instanceof List&lt;Produto&gt;</code> quando só conhece a lista como <code>Object</code>: a JVM já não sabe qual era o tipo.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -3380,22 +3230,32 @@ copiar(inteiros, numeros); // Compila com perfeição graças ao PECS!</code></p
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <p>O truque do <b>TypeToken / TypeReference</b> para contornar o apagamento em frameworks como Jackson e Spring:</p>
-          <pre><code>// Por causa do Type Erasure, List&lt;Usuario&gt;.class NÃO COMPILA!
-// Como o Jackson descobre o tipo genérico do JSON?
-// Truque: Criar uma subclasse anônima (com chaves {})!
-// A subclasse grava os metadados genéricos do pai na tabela Signature do bytecode!
+            <p>Um método só lê os preços e deve aceitar listas de produtos, de livros ou de canecas. O <code>? extends</code> diz "esse tipo ou qualquer um abaixo dele":</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Só aceita List&lt;Produto&gt;</div><pre><code class="language-java">BigDecimal soma(List&lt;Produto&gt; lista) {
+    // ...
+}
 
-TypeReference&lt;List&lt;Usuario&gt;&gt; tipo = new TypeReference&lt;&gt;() {};
-List&lt;Usuario&gt; usuarios = objectMapper.readValue(json, tipo);</code></pre>
-        </div>
+List&lt;Livro&gt; livros = ...;
+soma(livros); // não compila</code></pre></div>
+              <div class="depois"><div class="lab">Aceita qualquer lista de produtos</div><pre><code class="language-java">BigDecimal soma(
+        List&lt;? extends Produto&gt; lista) {
+    // ...
+}
+
+List&lt;Livro&gt; livros = ...;
+soma(livros); // funciona</code></pre></div>
+            </div>
+            <p>Para <b>ler</b>, use <code>? extends Produto</code>. Para <b>colocar</b> produtos em uma lista, use <code>? super Produto</code>, que aceita também uma <code>List&lt;Object&gt;</code>. Se o método faz as duas coisas, use <code>List&lt;Produto&gt;</code>.</p>
+          </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>A tentação de usar Raw Types (Tipos Crus):</b> Usar <code>List</code> solta em vez de <code>List&lt;String&gt;</code>. Isso desativa completamente todas as checagens do compilador e permite que uma thread adicione um <code>Date</code> dentro de uma lista que outra parte do sistema espera que seja de <code>String</code>, lançando <code>ClassCastException</code> horas depois longe da causa-raiz.</li>
-            <li><b>Arrays Genéricos são Proibidos:</b> Fazer <code>new T[10]</code> ou <code>new List&lt;String&gt;[10]</code> não compila. Arrays em Java são <i>reificados</i> (sabem seu tipo em runtime e checam em cada atribuição) e são <i>covariantes</i> (<code>String[]</code> é um <code>Object[]</code>). Misturar arrays com o apagamento de tipos dos Generics criaria falhas de segurança de memória (Heap Pollution). <i>Solução:</i> Use sempre <code>List&lt;T&gt;</code> em vez de arrays genéricos.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Escrever <code>List</code> sem o tipo.</b> Compila, com um aviso, e desliga a proteção. É o erro do caso.</li>
+              <li><b>Ignorar o aviso "unchecked".</b> Ele diz que o Java não consegue garantir o tipo naquele ponto.</li>
+              <li><b>Tentar adicionar em uma <code>List&lt;? extends Produto&gt;</code>.</b> Não compila. Ela pode ser uma lista de livros, e o Java não sabe o que caberia ali.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -3403,46 +3263,29 @@ List&lt;Usuario&gt; usuarios = objectMapper.readValue(json, tipo);</code></pre>
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Generics, Invariância e Regra PECS</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Invariância de Tipos Genéricos</b>
-                    <p>Mesmo que Cachorro herde de Animal, List&lt;Cachorro> não herda de List&lt;Animal>. Isso impede que alguém insira um Gato em uma lista que o chamador supõe conter apenas Cachorros.</p>
+                    <b>Generics</b>
+                    <p>O tipo entre <code>&lt;</code> e <code>&gt;</code> diz o que a lista aceita.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Regra PECS (Producer Extends, Consumer Super)</b>
-                    <p>Use &lt;? extends T> quando a coleção for apenas lida (produz elementos). Use &lt;? super T> quando a coleção for receber novos elementos gravados (consome elementos).</p>
+                    <b>List&lt;Livro&gt;</b>
+                    <p>Não é uma <code>List&lt;Produto&gt;</code>, para ninguém colocar uma caneca nela.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Type Erasure (Apagamento de Tipos)</b>
-                    <p>Generics existem apenas para checagem estática no compilador. No bytecode em runtime, os tipos viram Object (ou o bound). Não é possível fazer 'new T()' nem 'instanceof List&lt;T>'.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Erro Clássico de Assinatura de Método de Biblioteca:</b>
-                    <p>Declarar um método utilitário como <code>void copiar(List&lt;Animal&gt; destino, List&lt;Animal&gt; origem)</code> impede que você passe uma <code>List&lt;Cachorro&gt;</code> na origem. A assinatura correta aplicando PECS é: <code>void copiar(List&lt;? super Animal&gt; dest, List&lt;? extends Animal&gt; orig)</code>.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Lembre-se: 'Extends' para Leitura (Get), 'Super' para Escrita (Put). Se você precisa tanto ler quanto escrever na mesma coleção, não use wildcards (use o tipo exato <code>List&lt;T&gt;</code>).</p>
+                    <b>Ler e colocar</b>
+                    <p><code>? extends</code> para ler, <code>? super</code> para colocar.</p>
                   </div>
                 </div>
               </div>
@@ -3462,24 +3305,24 @@ List&lt;Usuario&gt; usuarios = objectMapper.readValue(json, tipo);</code></pre>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um desenvolvedor sênior projetou um método genérico para filtrar e transferir transações financeiras de uma lista de origem para uma lista de auditoria:</p>
-                <pre class="te-code"><code>// Assinatura do método
-public static &lt;T> void transferir(List&lt;? extends T> origem, List&lt;? super T> destino) {
-    for (T item : origem) {
-        destino.add(item); // Operação de cópia
+                <p class="te-pergunta">No sistema de estoque, alguém tentou acrescentar um item na lista que o método recebe. A linha marcada não compila:</p>
+                <pre class="te-code"><code class="language-java">void conferir(List&lt;? extends Produto&gt; recebidos) {
+    for (Produto p : recebidos) {
+        registrar(p);
     }
+    recebidos.add(new Caneca()); // erro aqui
 }</code></pre>
-                <p class="te-instrucao">Um desenvolvedor tentou alterar a primeira linha do loop para 'origem.add(item)'. O que aconteceu e qual princípio atuou?</p>
+                <p class="te-instrucao">Por que o Java recusa?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O sistema de tipos estático do compilador Java barra essa operação antes da geração do bytecode.">
-                    <span class="te-letter">A</span> O código compila normalmente mas dispara ClassCastException em tempo de execução ao tentar inserir elementos na lista de auditoria.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O `add` está depois do `for`. Além disso, esse problema só apareceria ao rodar, e não ao compilar.">
+                    <span class="te-letter">A</span> A lista está sendo percorrida, e não pode mudar durante o <code>for</code>.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Coleções declaradas com wildcard covariante (? extends) não aceitam inserção de elementos pelo compilador.">
-                    <span class="te-letter">B</span> A adição funciona perfeitamente, inserindo o registro no topo da coleção de origem antes da rotina de auditoria.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Uma caneca já é um produto, e nenhuma conversão é necessária. O problema é a lista.">
+                    <span class="te-letter">B</span> A classe <code>Caneca</code> precisa de uma conversão para virar um <code>Produto</code>.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Pelo princípio PECS (Producer Extends, Consumer Super), coleções declaradas com '? extends' só permitem leitura segura como T. Para inserir elementos na lista, o tipo genérico deveria ser '? super T'.">
-                    <span class="te-letter">C</span> Erro de compilação. Coleções com '? extends T' são produtoras (somente-leitura), pois o subtipo exato em runtime é desconhecido.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O `? extends Produto` esconde o tipo exato. Dá para ler com segurança, mas não para acrescentar.">
+                    <span class="te-letter">C</span> A lista pode ser de livros, e uma caneca não caberia nela.
                   </button>
                 </div>
 
@@ -3492,12 +3335,12 @@ public static &lt;T> void transferir(List&lt;? extends T> origem, List&lt;? supe
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que é Type Erasure (Apagamento de Tipos) no Java e qual sua principal consequência no runtime da JVM?</p>
-                  <span class="tf-hint">Dica: Pense na compatibilidade reversa com o Java 1.4 e na perda de tipos em tempo de execução →</span>
+                  <p class="tf-pergunta">Por que <code>List&lt;Livro&gt;</code> não pode ser usada como <code>List&lt;Produto&gt;</code>?</p>
+                  <span class="tf-hint">Dica: pense na etiqueta da caixa →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Type Erasure é o mecanismo pelo qual o compilador javac <strong>remove todas as informações de tipos genéricos durante a compilação</strong>, substituindo-os pelo tipo bound (ou <code>Object</code>) e inserindo casts automáticos. Consequência: em tempo de execução a JVM não sabe que um <code>List&lt;String&gt;</code> é de Strings; para ela, é simplesmente uma <code>List</code> crua.</p>
+                  <p class="tf-resposta">Porque quem recebesse a lista poderia colocar nela <b>outro produto</b>, como uma caneca, e ela deixaria de ser só de livros.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -3513,55 +3356,63 @@ public static &lt;T> void transferir(List&lt;? extends T> origem, List&lt;? supe
         <div class="th"><h3>List, Set, Map e Queue: escolher pela operação dominante</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p><strong>Cenário hipotético, com números apenas para o exercício:</strong> um endpoint verifica permissões repetidamente usando <code>ArrayList.contains</code>, que percorre a lista em O(n). Substituir a estrutura de consulta por <code>HashSet</code> pode reduzir o custo médio das buscas para O(1), mas o ganho medido depende do volume, da distribuição dos hashes, da alocação e do restante do endpoint. Faça benchmark representativo e preserve a semântica de igualdade/ordem exigida pelo caso.</p>
-        </div>
+            <p>Antes de enviar uma promoção, o OrderFlow confere se cada um dos 50 mil clientes está na lista de quem não quer receber, que tem 20 mil nomes. A tarefa leva minutos. Alguém trocou <code>ArrayList</code> por <code>HashSet</code>, sem mudar mais nada, e passou a levar menos de um segundo. O que mudou?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b>Java Collections Framework (JCF)</b> é a hierarquia de interfaces e implementações de estruturas de dados fundamentais do JDK. Cada interface modela um comportamento matemático: <b><code>List</code></b> (sequência ordenada indexada, permite duplicatas), <b><code>Set</code></b> (conjunto matemático de elementos únicos), <b><code>Map</code></b> (associação chave-valor onde cada chave é única) e <b><code>Queue/Deque</code></b> (filas FIFO, pilhas LIFO e processamento de prioridade).</p>
-        </div>
+            <p>Mudou o jeito de procurar. O <code>ArrayList</code> olha <b>um por um</b> até achar. O <code>HashSet</code> calcula <a href="#c4">onde o nome estaria</a> e vai direto.</p>
+            <p>O Java tem várias coleções porque cada uma é boa em uma operação. Escolha pela que você <b>mais vai fazer</b>.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>As ferramentas da oficina mecânica.</b> Você não aperta um parafuso com um martelo só porque ambos são feitos de aço. Se você precisa saber se um cliente já comprou na loja, usar uma <code>List</code> é como procurar uma folha específica dentro de uma pilha desordenada de 100.000 papéis folha por folha (O(N)). Usar um <code>HashSet</code> é como ter um fichário com divisórias alfabéticas onde você vai direto na letra correspondente em um segundo (O(1)).</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Procurar um nome em uma pilha de fichas soltas obriga a olhar uma por uma. Em um fichário com divisórias, você vai direto à letra. As fichas são as mesmas. O que muda é a arrumação.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>As quatro famílias:</p>
             <ul>
-              <li><b>ArrayList:</b> opção comum para listas com leitura por índice e iteração. Acesso por índice é O(1) na estrutura; inserir/remover no meio desloca elementos e o custo real depende do volume, padrão de uso e alocações.</li>
-              <li><b>HashSet:</b> Deduplicação instantânea e verificação de existência (<code>contains</code>) em tempo constante O(1).</li>
-              <li><b>TreeSet / TreeMap:</b> Coleções mantidas ordenadas por árvore Rubro-Negra (Red-Black Tree), permitindo buscas por intervalo (Range Queries: <code>subMap()</code>, <code>headMap()</code>) em O(log N).</li>
-              <li><b>ArrayDeque:</b> A melhor escolha para filas (FIFO) e pilhas (LIFO), superior tanto ao arcaico <code>Stack</code> quanto ao ineficiente <code>LinkedList</code>.</li>
+              <li><b><code>List</code>:</b> uma sequência, com ordem e repetição. Os itens de um pedido.</li>
+              <li><b><code>Set</code>:</b> um conjunto sem repetidos. Quem não quer receber.</li>
+              <li><b><code>Map</code>:</b> um valor para cada chave. O preço de cada produto.</li>
+              <li><b><code>Queue</code>:</b> uma fila, em que o primeiro a entrar é o primeiro a sair. Tarefas à espera.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Diferença entre milissegundos e minutos em produção:</b> Fazer um loop de <code>lista.contains(id)</code> dentro de outro loop de 10.000 itens gera 100.000.000 de iterações (complexidade quadrática O(N²)), travando a CPU da máquina. Trocar a lista por um <code>HashSet</code> reduz o tempo para 10.000 buscas instantâneas O(1).</li>
-              <li><b>Consumo de Memória e Cache Misses:</b> <code>LinkedList</code> aloca um objeto <code>Node</code> no Heap para cada elemento, espalhando ponteiros pela RAM e destruindo a eficiência do cache L1/L2 da CPU. <code>ArrayList</code> usa um array contíguo nativo que a CPU carrega em bloco.</li>
-            </ul>
+            <p>Porque a diferença só aparece com volume. Com cem nomes, qualquer uma serve. No caso, eram até 50 mil vezes 20 mil comparações, um bilhão. Com o <code>HashSet</code>, são 50 mil buscas diretas. O código que funcionou no teste para de responder em produção.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar (Guia de Decisão Rápida)</b></div>
-          <p>Tabela de decisão baseada na operação dominante:</p>
-          <ul>
-            <li>Precisa de <b>ordem de inserção com acesso por índice</b>? → <b><code>ArrayList</code></b></li>
-            <li>Precisa de <b>elementos únicos sem duplicatas</b>? → <b><code>HashSet</code></b> (ou <code>LinkedHashSet</code> se quiser manter a ordem de inserção)</li>
-            <li>Precisa de <b>elementos mantidos em ordem alfabética/natural</b>? → <b><code>TreeSet</code> / <code>TreeMap</code></b></li>
-            <li>Precisa de <b>fila de tarefas ou pilha de execução</b>? → <b><code>ArrayDeque</code></b></li>
-            <li>Precisa de <b>chave enum</b>? → <b><code>EnumMap</code> / <code>EnumSet</code></b> (muito compactos, usam bitmask)</li>
-            <li>Criar <b>coleções imutáveis pequenas</b>? → <code>List.of()</code>, <code>Set.of()</code>, <code>Map.of()</code> (Java 9+)</li>
-          </ul>
-        </div>
+            <p>Comece por estas e só troque se tiver motivo:</p>
+            <pre><code class="language-java">List&lt;Item&gt; itens = new ArrayList&lt;&gt;();            // sequência
+Set&lt;String&gt; bloqueados = new HashSet&lt;&gt;();        // procurar rápido, sem repetir
+Map&lt;String, BigDecimal&gt; precos = new HashMap&lt;&gt;(); // achar pela chave
+Queue&lt;Tarefa&gt; fila = new ArrayDeque&lt;&gt;();         // fila</code></pre>
+            <p>Se precisar de ordem:</p>
+            <ul>
+              <li><b><code>LinkedHashSet</code> e <code>LinkedHashMap</code></b> guardam a ordem de chegada.</li>
+              <li><b><code>TreeSet</code> e <code>TreeMap</code></b> mantêm tudo em ordem crescente.</li>
+            </ul>
+            <p>Para uma lista pequena que não muda, use <code>List.of("a", "b")</code>.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>Como o <b><code>ArrayList</code></b> gerencia sua capacidade:</p>
-          <p>O <code>ArrayList</code> é internamente envolto em um array plano <code>Object[] elementData;</code>. Criado sem argumento, ele reserva espaço para 10 elementos na primeira inserção. Quando você adiciona o 11º elemento, ele atinge o limite e dispara a rotina <code>grow()</code>: aloca um <b>novo array 50% maior</b> (<code>novaCapacidade = capacidadeAntiga + (capacidadeAntiga >> 1)</code>) e copia todos os ponteiros do array antigo para o novo via a chamada nativa <code>System.arraycopy()</code>. O array antigo é descartado para o GC. Se você já sabe que vai carregar 100.000 itens, inicialize sempre com <code>new ArrayList&lt;&gt;(100_000)</code> para evitar dezenas de realocações e cópias desnecessárias.</p>
-        </div>
+            <p>O <code>ArrayList</code> guarda os itens em uma fileira de espaços:</p>
+            <ol>
+              <li>No começo, há lugar para 10.</li>
+              <li>Quando enche, ele cria uma fileira 50% maior e copia tudo.</li>
+              <li>Pegar o item 7 é imediato, porque a posição é conhecida.</li>
+              <li>Procurar um nome exige olhar cada espaço.</li>
+              <li>Remover do meio empurra todos os seguintes uma posição.</li>
+            </ol>
+            <p>Se você já sabe que serão 100 mil itens, <code>new ArrayList&lt;&gt;(100_000)</code> evita as cópias do passo 2.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -3571,32 +3422,34 @@ public static &lt;T> void transferir(List&lt;? extends T> origem, List&lt;? supe
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">LinkedList como Fila (Lento e Fragmentado)</div>
-              <pre><code>// ❌ Cada nó aloca um Node { item, next, prev }
-// Desperdiça 24 bytes de overhead por elemento!
-Queue&lt;Task&gt; fila = new LinkedList&lt;&gt;();
-fila.offer(new Task());
-Task t = fila.poll();</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">ArrayDeque (buffer circular)</div>
-              <pre><code>// ✅ Usa array circular contíguo sem nós soltos
-// Zero alocação de objetos de controle!
-Deque&lt;Task&gt; fila = new ArrayDeque&lt;&gt;();
-fila.offerLast(new Task());
-Task t = fila.pollFirst();</code></pre>
+            <p>A verificação do caso, nas duas versões:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Olha um por um</div><pre><code class="language-java">List&lt;String&gt; bloqueados =
+        repo.bloqueados();
+
+for (Cliente c : clientes) {
+    if (!bloqueados.contains(c.email())) {
+        enviar(c);
+    }
+}</code></pre></div>
+              <div class="depois"><div class="lab">Vai direto</div><pre><code class="language-java">Set&lt;String&gt; bloqueados =
+        new HashSet&lt;&gt;(repo.bloqueados());
+
+for (Cliente c : clientes) {
+    if (!bloqueados.contains(c.email())) {
+        enviar(c);
+    }
+}</code></pre></div>
             </div>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>ConcurrentModificationException ao iterar e remover:</b> Fazer <code>for (Item i : lista) { if (i.expirado()) lista.remove(i); }</code>. O iterador interno do for-each mantém um contador <code>expectedModCount</code>. Ao chamar <code>lista.remove()</code> diretamente na lista, o <code>modCount</code> diverge e o iterador lança <code>ConcurrentModificationException</code> na próxima iteração. <i>Solução:</i> Use <code>lista.removeIf(Item::expirado);</code> (Java 8+) ou use <code>iterator.remove()</code> explicitamente.</li>
-            <li><b>Achar que List.of() aceita null ou mutação:</b> Fazer <code>List&lt;String&gt; l = List.of("A", null);</code> lança <code>NullPointerException</code> imediatamente no build da lista. E chamar <code>l.add("B")</code> lança <code>UnsupportedOperationException</code>. Coleções de conveniência do Java 9+ são imutáveis e rejeitam nulos por design.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Remover dentro do <code>for</code>.</b> Chamar <code>lista.remove(x)</code> enquanto percorre a lista costuma lançar <code>ConcurrentModificationException</code>. Use <code>lista.removeIf(...)</code>.</li>
+              <li><b>Tentar mudar uma <code>List.of</code>.</b> Ela não aceita mudança nem <code>null</code>, e lança exceção.</li>
+              <li><b>Contar com a ordem do <code>HashSet</code> ou do <code>HashMap</code>.</b> Ela não é garantida. Se a ordem importa, use as versões <code>Linked</code> ou <code>Tree</code>.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -3604,46 +3457,29 @@ Task t = fila.pollFirst();</code></pre>
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Framework de Coleções e Escolha de Estrutura</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>ArrayList Vence LinkedList em Quase Tudo</b>
-                    <p>ArrayList armazena dados em memória contígua na RAM, aproveitando o Cache L1/L2 da CPU. LinkedList espalha nós pelo Heap e gasta 24 bytes adicionais por elemento apenas para ponteiros.</p>
+                    <b>Escolha pelo uso</b>
+                    <p>Sequência, sem repetidos, chave e valor ou fila.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Set: Escolha pela Ordem Necessária</b>
-                    <p>HashSet (mais rápido, O(1), sem ordem garantida), LinkedHashSet (O(1), preserva ordem de inserção), TreeSet (O(log N), mantém elementos ordenados via Comparable/Comparator).</p>
+                    <b>Procurar muito</b>
+                    <p><code>HashSet</code> e <code>HashMap</code> vão direto ao lugar.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>ArrayDeque como Fila e Pilha</b>
-                    <p>Nunca use a classe legada Stack ou LinkedList para filas/pilhas. ArrayDeque é circular, não aloca nós intermediários e tem performance superior.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Mito de Performance dos Livros Teóricos:</b>
-                    <p>Muitos livros ensinam que LinkedList é melhor para 'inserções no meio' porque não precisa redimensionar array. Na prática do hardware moderno, LinkedList é <strong>dezenas de vezes mais lenta</strong> porque você precisa percorrer O(N) nós sofrendo CPU Cache Miss em cada salto de ponteiro na RAM.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Se você sabe o tamanho aproximado da lista de antemão, inicialize com capacidade definida: <code>new ArrayList&lt;&gt;(10_000)</code>. Isso evita múltiplos redimensionamentos custosos e cópias internas de arrays.</p>
+                    <b>Precisa de ordem</b>
+                    <p><code>Linked</code> guarda a de chegada, e <code>Tree</code> põe em ordem crescente.</p>
                   </div>
                 </div>
               </div>
@@ -3663,20 +3499,18 @@ Task t = fila.pollFirst();</code></pre>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um sistema de processamento de pedidos de e-commerce precisa remover elementos duplicados de uma lista de IDs mantendo rigorosamente a <strong>mesma ordem cronológica</strong> em que os IDs chegaram na requisição:</p>
-                <pre class="te-code"><code>List&lt;String> idsBrutos = List.of("A", "B", "A", "C", "B");
-// Qual coleção usar para desduplicar preservando a ordem A -> B -> C?</code></pre>
-                <p class="te-instrucao">Qual estrutura do framework de coleções Java atende esse requisito com tempo O(1) de acesso?</p>
+                <p class="te-pergunta">O sistema de entregas recebe códigos de pacotes, e alguns se repetem: A, B, A, C, B. Ele precisa tirar os repetidos e manter a ordem de chegada: A, B, C.</p>
+                <p class="te-instrucao">Qual coleção faz isso?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O LinkedHashSet combina o acesso O(1) do HashSet com ponteiros de lista encadeada interna que mantêm a iteração na exata sequência cronológica em que os itens foram inseridos.">
-                    <span class="te-letter">A</span> LinkedHashSet, pois une tabela hash para busca e remoção de duplicados em O(1) a uma lista duplamente encadeada que preserva a ordem de inserção.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="É um `HashSet` que também anota a sequência em que cada item entrou.">
+                    <span class="te-letter">A</span> <code>LinkedHashSet</code>, que recusa repetidos e guarda a ordem de chegada.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O TreeSet organiza elementos pela ordem natural (Comparable) ou por Comparator customizado, não pela ordem de chegada.">
-                    <span class="te-letter">B</span> TreeSet, pois implementa uma árvore rubro-negra balanceada que organiza internamente os registros conforme a ordem cronológica estrita de inserção recebida no sistema.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Aqui o resultado pareceria certo, porque A, B e C já chegaram em ordem. Com C, A, B, ele mudaria.">
+                    <span class="te-letter">B</span> <code>TreeSet</code>, que recusa repetidos e guarda os itens em ordem crescente.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O HashSet distribui elementos de acordo com o hash da chave nos buckets, sem nenhuma garantia de ordem temporal.">
-                    <span class="te-letter">C</span> HashSet padrão, pois a tabela hash interna sempre mantém os elementos organizados na ordem exata de chegada para otimizar paginação de consultas.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ele guarda a ordem, mas aceita repetidos. Você teria que conferir cada um.">
+                    <span class="te-letter">C</span> <code>ArrayList</code>, que guarda a ordem de chegada e descarta os repetidos.
                   </button>
                 </div>
 
@@ -3689,12 +3523,12 @@ Task t = fila.pollFirst();</code></pre>
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Por que a classe 'java.util.Vector' e a classe 'java.util.Stack' são consideradas obsoletas no Java moderno?</p>
-                  <span class="tf-hint">Dica: Pense na sincronização desnecessária método a método →</span>
+                  <p class="tf-pergunta">Por que <code>contains</code> é tão mais rápido em um <code>HashSet</code> do que em um <code>ArrayList</code>?</p>
+                  <span class="tf-hint">Dica: pense no fichário com divisórias →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Porque ambas sincronizam <strong>todos os seus métodos individualmente com synchronized</strong> (legado do Java 1.0). Essa trava gera custo de concorrência mesmo quando usadas em ambientes single-thread. Para listas use <code>ArrayList</code>; para pilhas e filas use <code>ArrayDeque</code>.</p>
+                  <p class="tf-resposta">O <code>ArrayList</code> olha <b>um por um</b>. O <code>HashSet</code> calcula onde o item estaria e <b>vai direto</b>.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -3710,60 +3544,58 @@ Task t = fila.pollFirst();</code></pre>
         <div class="th"><h3>HashMap por dentro: hash, colisão, árvore e resize</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">entrevista</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um coletor de telemetria inseriu 1.500.000 métricas em um <code>HashMap</code> instanciado com o construtor padrão (capacidade inicial 16 e load factor 0.75). O mapa dobrou de tamanho 17 vezes durante a carga, copiando todos os nós a cada vez, e a thread principal parou por alguns segundos. Criar o mapa já com a capacidade calculada eliminou os redimensionamentos.</p>
-        </div>
+            <p>O OrderFlow guarda os preços em um <code>HashMap</code> com um milhão de produtos. Achar o preço de um leva quase o mesmo tempo que levava quando eram cem. Como ele encontra uma chave entre um milhão sem procurar?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b><code>HashMap</code></b> é a estrutura de dados associativa chave-valor mais importante da plataforma Java. Ele implementa uma <b>Hash Table com encadeamento separado</b> (separate chaining) baseada em um array interno de buckets, onde o índice de armazenamento é computado matematicamente a partir do <code>hashCode()</code> da chave, oferecendo tempo constante médio <b>O(1)</b> para operações de inserção (<code>put</code>) e busca (<code>get</code>).</p>
-        </div>
+            <p>Ele não procura, ele <b>calcula</b>. O <code>HashMap</code> tem uma fileira de gavetas numeradas. Com o <a href="#c4"><code>hashCode</code></a> da chave, faz uma conta e descobre o número da gaveta. Depois, abre só aquela.</p>
+            <p>Às vezes duas chaves caem na mesma gaveta. Isso se chama <b>colisão</b>, e é normal.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O estacionamento com manobrista automatizado.</b> Quando um carro chega com uma placa (a chave), um algoritmo lê os dígitos da placa e diz: "estacione na vaga nº 7". Quando o dono volta com a mesma placa, o manobrista vai direto na vaga nº 7 sem precisar olhar as outras 1.000 vagas do estacionamento. Se dois carros caírem na mesma vaga por azar (colisão), o manobrista coloca um atrás do outro em fila indiana. Mas se chegarem 8 carros na mesma vaga, o manobrista monta uma prateleira vertical giratória computadorizada (uma árvore Rubro-Negra) para continuar achando qualquer carro em nanossegundos.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como um guarda-volumes em que o número do armário sai do seu nome, por uma conta fixa. Para guardar, você faz a conta. Para buscar, faz a mesma conta e chega ao mesmo armário. Ninguém precisa anotar nada.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Use um <code>HashMap</code> sempre que houver uma chave e um valor:</p>
             <ul>
-              <li><b>Caches de consulta em memória:</b> Guardar dados frequentes (ex: configurações, permissões de usuários) com recuperação instantânea O(1).</li>
-              <li><b>Indexação e joins de coleções em memória:</b> Transformar uma lista de 50.000 pedidos em um <code>Map&lt;IdCliente, List&lt;Pedido&gt;&gt;</code> para cruzar dados sem queries repetidas no banco.</li>
-              <li><b>Buscar e gravar num passo só:</b> <code>computeIfAbsent()</code>, <code>merge()</code> e <code>putIfAbsent()</code> dispensam o par "contém? então põe". No <code>HashMap</code> eles não são atômicos entre threads; essa garantia só existe no <code>ConcurrentHashMap</code>.</li>
+              <li><b>Preço por produto,</b> para não consultar o banco a cada item.</li>
+              <li><b>Pedidos por cliente,</b> para juntar o que veio separado.</li>
+              <li><b>Contagens,</b> como quantas vezes cada produto foi vendido.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Pergunta frequente em entrevistas:</b> costumam cobrar o limite para virar árvore, a função de espalhamento e o resize.</li>
-              <li><b>Proteção contra ataques de negação de serviço (Hash DoS):</b> No Java 7, muitas colisões degradavam a busca para lista encadeada O(N), permitindo que requisições HTTP forjadas travassem a CPU a 100%. No Java 8+, a transição para árvore Red-Black garante no máximo O(log N) mesmo sob ataque malicioso.</li>
-            </ul>
+            <p>Porque é uma das estruturas mais usadas do Java, e quase todo problema com ela vem de não saber como a gaveta é escolhida: a chave que some, a lentidão com chaves ruins e a perda de dados com várias threads. Também é uma pergunta frequente em entrevistas.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Use os métodos do Java 8 que buscam e gravam num passo só:</p>
-          <pre><code>Map&lt;String, List&lt;Pedido&gt;&gt; pedidosPorCliente = new HashMap&lt;&gt;();
+            <p>Além de <code>put</code> e <code>get</code>, dois métodos economizam muito código:</p>
+            <pre><code class="language-java">// junta os pedidos de cada cliente; cria a lista na primeira vez
+Map&lt;String, List&lt;Pedido&gt;&gt; porCliente = new HashMap&lt;&gt;();
+porCliente.computeIfAbsent(pedido.cliente(), c -&gt; new ArrayList&lt;&gt;()).add(pedido);
 
-// computeIfAbsent: inicializa a lista sob demanda apenas se a chave não existir
-pedidosPorCliente.computeIfAbsent(clienteId, k -> new ArrayList&lt;&gt;()).add(novoPedido);
-
-// merge: contador de frequência elegante e idiomático
-Map&lt;String, Integer&gt; contagemPalavras = new HashMap&lt;&gt;();
-contagemPalavras.merge(palavra, 1, Integer::sum);</code></pre>
-        </div>
+// conta as vendas de cada produto
+Map&lt;String, Integer&gt; vendas = new HashMap&lt;&gt;();
+vendas.merge(produto, 1, Integer::sum);</code></pre>
+          </div>
             <div class="pilar-card p-funciona">
-          <div class="pilar-header"><b>Como funciona por baixo dos panos (A Mecânica Interna Completa)</b></div>
-          <p>O funcionamento interno do <code>HashMap</code> segue 5 regras:</p>
-          <ol>
-            <li><b>Capacidade sempre Potência de 2:</b> O tamanho da tabela interna (<code>Node&lt;K,V&gt;[] table</code>) começa em 16 e sempre dobra (16, 32, 64, 128...). Por que? Porque para calcular o índice, em vez do operador de módulo lento da CPU (<code>hash % tamanho</code>), a JVM usa uma operação de bits: <b><code>indice = (tamanho - 1) & hash</code></b>. Isso só funciona porque o tamanho é potência de 2.</li>
-            <li><b>Função de Perturbação de Hash (Bit Shifting):</b> Se o <code>hashCode()</code> de dois objetos só diferir nos bits superiores, a máscara <code>(16 - 1)</code> só olharia os últimos 4 bits, gerando muitas colisões. O Java resolve aplicando XOR com deslocamento: <code>static final int hash(Object key) { int h; return (key == null) ? 0 : (h = key.hashCode()) ^ (h >>> 16); }</code>. Isso espalha os bits altos sobre os baixos.</li>
-            <li><b>Load Factor (Fator de Carga = 0.75):</b> Quando a tabela atinge 75% da capacidade ocupada (16 × 0.75 = 12 elementos), ela dispara o <b>resize()</b>: dobra para 32 buckets e re-distribui os elementos.</li>
-            <li><b>Treeify Threshold (8):</b> Se ocorrerem 8 ou mais colisões no <i>mesmo bucket</i> E a tabela tiver pelo menos 64 buckets (<code>MIN_TREEIFY_CAPACITY</code>), a lista encadeada daquele bucket é convertida em uma <b>Árvore Rubro-Negra (Red-Black Tree)</b> (nós do tipo <code>TreeNode</code>), reduzindo a busca de O(N) para <b>O(log N)</b>.</li>
-            <li><b>Untreeify Threshold (6):</b> Se elementos forem removidos e o bucket cair para 6 nós, a árvore é desfeita de volta para uma lista encadeada simples mais leve.</li>
-          </ol>
-          <figure class="dg"><svg viewBox="0 0 340 120" xmlns="http://www.w3.org/2000/svg">
+          <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
+            <p>O que acontece em <code>precos.put("caneca", 30)</code>:</p>
+            <ol>
+              <li>O mapa pede o <code>hashCode</code> de "caneca".</li>
+              <li>Faz uma conta e chega a um número entre 0 e 15, porque começa com <b>16 gavetas</b>.</li>
+              <li>Se a gaveta está vazia, guarda ali. Se há algo, compara as chaves com <code>equals</code>.</li>
+              <li>Se for a mesma chave, troca o valor. Se não for, guarda ao lado.</li>
+              <li>Quando o mapa passa de <b>75%</b> de ocupação, dobra o número de gavetas e redistribui tudo.</li>
+            </ol>
+            <figure class="dg"><svg viewBox="0 0 340 120" xmlns="http://www.w3.org/2000/svg">
             <rect x="8" y="46" width="86" height="30" rx="7" class="sf"/><text x="51" y="60" class="bt">hashCode()</text><text x="51" y="71" class="bs">+ espalha</text>
             <path d="M94,61 L112,61" class="ln"/><path d="M112,61 L106,58 L106,64 Z" class="hd"/>
             <rect x="114" y="22" width="44" height="18" rx="4" class="bx"/><text x="136" y="35" class="bs">[0]</text>
@@ -3774,9 +3606,10 @@ contagemPalavras.merge(palavra, 1, Integer::sum);</code></pre>
             <rect x="178" y="40" width="52" height="26" rx="6" class="sf"/><text x="204" y="57" class="bs">par A</text>
             <path d="M230,53 L246,53" class="ln"/><path d="M246,53 L240,50 L240,56 Z" class="hd"/>
             <rect x="248" y="40" width="52" height="26" rx="6" class="sf"/><text x="274" y="57" class="bs">par B</text>
-            <text x="236" y="82" class="bs">colisão = lista → vira árvore se ≥8</text>
-          </svg><figcaption>espalhamento por buckets, lista encadeada e árvore Rubro-Negra em colisões</figcaption></figure>
-        </div>
+            <text x="236" y="82" class="bs">mesma gaveta: ficam lado a lado</text>
+          </svg><figcaption>a conta escolhe a gaveta; quando duas chaves caem na mesma, elas ficam lado a lado</figcaption></figure>
+            <p>Se muitas chaves caem na mesma gaveta, o Java troca a fila dentro dela por uma árvore, que é mais rápida de percorrer.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -3786,23 +3619,23 @@ contagemPalavras.merge(palavra, 1, Integer::sum);</code></pre>
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <p>Como dimensionar o HashMap para evitar resizes quando você conhece o volume de dados:</p>
-          <pre><code>// Se você vai carregar 10.000 clientes:
-// Fórmula: capacidadeEsperada / 0.75 + 1
-// 10.000 / 0.75 = 13.334 -> próximo potência de 2 = 16.384
+            <p>Dobrar as gavetas várias vezes durante uma carga grande dá trabalho à toa. Se você sabe quantos itens virão, avise:</p>
+            <pre><code class="language-java">// Java 19 ou mais novo: você diz quantos itens, e ele calcula as gavetas
+Map&lt;String, BigDecimal&gt; precos = HashMap.newHashMap(1_000_000);
 
-int totalEsperado = 10_000;
-int capacidadeInicial = (int) Math.ceil(totalEsperado / 0.75f);
-Map&lt;Long, Cliente&gt; clientes = new HashMap&lt;&gt;(capacidadeInicial);
-// ✅ ZERO resizes de tabela durante todo o carregamento!</code></pre>
-        </div>
+for (Produto p : produtos) {
+    precos.put(p.codigo(), p.preco());
+}</code></pre>
+            <p>Em <code>new HashMap&lt;&gt;(n)</code>, o número é o de gavetas, e não o de itens. Por isso, passar a quantidade exata ainda causa uma redistribuição.</p>
+          </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>HashMap Tradicional não é Thread-Safe (Loop Infinito / Corrupção de Dados):</b> Usar <code>HashMap</code> comum compartilhado entre múltiplas threads concorrentes sem sincronização. Durante um <code>resize()</code> simultâneo, ponteiros de nós são reescritos concorrentemente. No Java 7 isso gerava um ciclo circular na lista encadeada travando a CPU em 100% de loop infinito; no Java 8+ corrompe os buckets e faz chamadas de <code>get()</code> retornarem <code>null</code> para chaves existentes ou lançarem <code>ClassCastException</code>. <i>Solução:</i> Em ambiente multi-thread, use <b>obrigatoriamente <code>ConcurrentHashMap</code></b>.</li>
-            <li><b>Chaves com HashCode Constante:</b> Sobrescrever uma classe com <code>public int hashCode() { return 1; }</code>. Todos os milhões de objetos caem no mesmo bucket único. O HashMap perde toda a vantagem de O(1) e se degrada para O(log N) na árvore, aumentando o consumo de memória e a latência de busca.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Várias threads no mesmo <code>HashMap</code>.</b> Duas gravações juntas podem se perder, e uma redistribuição no meio estraga o mapa. Use <code>ConcurrentHashMap</code>.</li>
+              <li><b>Chave que muda.</b> Depois de guardada, a conta dá outra gaveta, e o <code>get</code> devolve <code>null</code>. Use textos, números ou <code>record</code>.</li>
+              <li><b><code>hashCode</code> sempre igual.</b> Todas as chaves caem na mesma gaveta, e o mapa perde a velocidade.</li>
+            </ul>
+          </div>
         <div class="estante"><b class="et">Na estante</b><p><i>Entendendo Algoritmos</i> (Bhargava) explica a tabela hash do zero, com desenho: por que a busca é O(1) no caso médio e o que acontece quando há colisão. É a base do HashMap que este tópico abre por dentro. <a href="../cadernos/biblioteca.html#e2">Biblioteca · as estruturas que você usa sem perceber →</a></p></div>
 
         <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
@@ -3812,46 +3645,29 @@ Map&lt;Long, Cliente&gt; clientes = new HashMap&lt;&gt;(capacidadeInicial);
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Funcionamento Interno do HashMap e Colisões</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Estrutura do Bucket e Operação Bitwise</b>
-                    <p>O HashMap usa um array interno Node&lt;K,V>[] table. O índice do bucket é calculado via operação bitwise (n - 1) &amp; hash, sendo n sempre potência de 2.</p>
+                    <b>A conta</b>
+                    <p>O <code>hashCode</code> da chave indica a gaveta. Não há procura.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Tratamento de Colisão (Lista → Árvore)</b>
-                    <p>Colisões começam como LinkedList. Se um bucket atingir 8 elementos (TREEIFY_THRESHOLD) e a tabela tiver ao menos 64 posições, o bucket vira uma Árvore Rubro-Negra (Red-Black Tree), baixando a busca de O(N) para O(log N).</p>
+                    <b>Colisão</b>
+                    <p>Duas chaves na mesma gaveta. O <code>equals</code> decide qual é a certa.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Concorrência: Use ConcurrentHashMap</b>
-                    <p>HashMap padrão não é thread-safe. Acessos simultâneos de escrita e redimensionamento (resize) corrompem links internos, podendo levar a perda de dados ou degradação.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Bug com Chaves Mutáveis em HashMaps:</b>
-                    <p>Nunca utilize um objeto com atributos mutáveis como chave de um <code>HashMap</code>. Se você inserir <code>map.put(cliente, pedido)</code> e depois alterar um campo do cliente que altera seu <code>hashCode()</code>, o objeto fica perdido para sempre: <code>map.get(cliente)</code> calculará outro bucket e retornará <code>null</code>.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Em ambientes com múltiplas threads, substitua imediatamente <code>HashMap</code> por <code>ConcurrentHashMap</code>. Ele usa segmentação fina com operações CAS (Compare-And-Swap) e travas a nível de nó, escalando leituras sem lock.</p>
+                    <b>Crescer</b>
+                    <p>Com 75% de ocupação, dobra as gavetas e redistribui.</p>
                   </div>
                 </div>
               </div>
@@ -3871,25 +3687,18 @@ Map&lt;Long, Cliente&gt; clientes = new HashMap&lt;&gt;(capacidadeInicial);
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Dois desenvolvedores implementaram um cache simples compartilhado entre várias threads HTTP usando um HashMap estático comum sem sincronização:</p>
-                <pre class="te-code"><code>public class SessaoCache {
-    private static final Map&lt;String, Usuario> sessoes = new HashMap<>();
-    
-    public static void registrar(String token, Usuario u) {
-        sessoes.put(token, u); // Chamado simultaneamente por centenas de threads
-    }
-}</code></pre>
-                <p class="te-instrucao">Sob carga massiva de 2.000 requisições simultâneas em produção, o que acontecerá com esse código?</p>
+                <p class="te-pergunta">O sistema de pagamentos guarda as sessões abertas em um <code>HashMap</code> comum. Centenas de clientes entram ao mesmo tempo, cada um em uma thread, e todas chamam <code>sessoes.put(...)</code>. Às vezes, uma sessão recém-criada não é encontrada.</p>
+                <p class="te-instrucao">Qual é a causa e a correção?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="ConcurrentModificationException ocorre apenas durante iterações ativas com iteradores fail-fast, não em chamadas put().">
-                    <span class="te-letter">A</span> A JVM lança ConcurrentModificationException imediatamente durante as chamadas ao método put() concorrente.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Se a chave fosse a mesma, uma substituiria a outra mesmo com um cliente só. O problema aparece com muitos juntos.">
+                    <span class="te-letter">A</span> Duas sessões têm a mesma chave. Basta acrescentar a hora no código delas.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O HashMap tradicional não é seguro para concorrência. Quando múltiplas threads realizam resize simultâneo, ponteiros de lista interna podem se corromper, criando ciclos infinitos de nós ou perda de chaves. A solução obrigatória é ConcurrentHashMap.">
-                    <span class="te-letter">B</span> Ocorre corrupção estrutural nos nós internos durante redimensionamentos concorrentes (resize), gerando perda silenciosa de dados ou loops infinitos; use ConcurrentHashMap.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="As gravações se atropelam, principalmente quando o mapa cresce. O `ConcurrentHashMap` foi feito para isso.">
+                    <span class="te-letter">B</span> O <code>HashMap</code> não aceita várias threads gravando. Use <code>ConcurrentHashMap</code>.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Anotações de concorrência são informativas e não bloqueiam compilação pelo compilador javac.">
-                    <span class="te-letter">C</span> O compilador bloqueia a compilação caso coleções compartilhadas entre threads não possuam a anotação @ThreadSafe.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O `HashMap` nunca descarta itens. Ele cresce. E as sessões perdidas eram as novas.">
+                    <span class="te-letter">C</span> O mapa encheu e descartou as mais antigas. Basta criá-lo com mais espaço.
                   </button>
                 </div>
 
@@ -3902,12 +3711,12 @@ Map&lt;Long, Cliente&gt; clientes = new HashMap&lt;&gt;(capacidadeInicial);
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que é o Load Factor (Fator de Carga) do HashMap e qual o valor padrão adotado pelo Java?</p>
-                  <span class="tf-hint">Dica: Pense na proporção entre número de elementos inseridos e capacidade total do array →</span>
+                  <p class="tf-pergunta">Como o <code>HashMap</code> encontra uma chave entre um milhão sem procurar?</p>
+                  <span class="tf-hint">Dica: pense no guarda-volumes →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">O load factor participa do cálculo do limiar de redimensionamento do <code>HashMap</code>. Na implementação usual do JDK, o padrão é <strong>0,75</strong>, uma escolha de compromisso entre colisões e espaço — não um ótimo matemático universal. Se você conhece o volume esperado, pode pré-dimensionar o mapa e evitar redimensionamentos durante a carga.</p>
+                  <p class="tf-resposta">Ele usa o <b><code>hashCode</code></b> da chave para <b>calcular a gaveta</b> e abre só aquela. Lá dentro, confere com o <b><code>equals</code></b>.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -3923,70 +3732,56 @@ Map&lt;Long, Cliente&gt; clientes = new HashMap&lt;&gt;(capacidadeInicial);
         <div class="th"><h3>Lambdas e interfaces funcionais</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Java 8</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma expressão lambda criada dentro de um listener HTTP capturou implicitamente a referência da classe externa (<code>this</code>), que mantinha uma cópia inteira do payload de 20MB da requisição. Como o listener tinha ciclo de vida longo, o Garbage Collector foi impedido de liberar os 20MB, acumulando 6GB de vazamento de memória após 300 requisições e derrubando o servidor.</p>
-        </div>
+            <p>O OrderFlow mostra os pedidos por data. Agora precisa também por valor e por cliente. Cada ordem exigiu uma classe nova de umas dez linhas, e só uma linha de cada importa: a que compara. Dá para escrever só essa linha?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>Uma <b>Expressão Lambda</b> é uma função anônima concisa (como <code>(a, b) -> a + b</code>) que pode ser passada como argumento de métodos ou armazenada em variáveis. Em Java, toda lambda possui como tipo estrito uma <b>Interface Funcional</b>: qualquer interface que declare <b>exatamente um único método abstrato</b> (Single Abstract Method - SAM), tipicamente anotada com <code>@FunctionalInterface</code>.</p>
-        </div>
+            <p>Dá, com uma <b>lambda</b>: um pedaço de código que você passa como se fosse um valor. Em <code>(a, b) -&gt; ...</code>, antes da seta está o que ela recebe. Depois, o que ela faz.</p>
+            <p>Ela funciona onde o Java espera uma interface com <b>um método só</b> a cumprir. Como há apenas um, o compilador sabe qual você está escrevendo.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O envelope lacrado com instruções de execução.</b> Antes das lambdas, para passar um comportamento para um método, você precisava construir um robô inteiro com carcaça, engrenagens e placas de identificação (uma classe anônima de 10 linhas como <code>new Comparator&lt;P&gt;() { public int compare... }</code>). Com lambdas, você simplesmente escreve a instrução em um post-it ("ordene por preço") e entrega diretamente na mão de quem vai executar.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Para pedir a um colega que arrume uma pilha de papéis, você não escreve um manual com capa e índice. Cola um bilhete: "por data". A lambda é o bilhete.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>As lambdas permitem:</p>
             <ul>
-              <li><b>Comportamento como Parâmetro (Behavior Parameterization):</b> Permite escrever métodos genéricos de processamento onde a regra de filtro, transformação ou validação é injetada por quem chama.</li>
-              <li><b>A Fundação da Stream API:</b> Permite encadear filtros e mapeamentos funcionais de forma fluente e declarativa.</li>
-              <li><b>Method References (<code>Classe::metodo</code>):</b> Sintaxe curta quando a lambda apenas redireciona para um método existente.</li>
+              <li><b>Dizer como ordenar, filtrar ou transformar</b> sem criar uma classe.</li>
+              <li><b>Deixar algo para depois,</b> como o que fazer ao clicar ou quando faltar um valor.</li>
+              <li><b>Usar os <a href="#d5">streams</a>,</b> que são feitos quase só delas.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Lambda não é Classe Anônima por baixo dos panos:</b> Classes anônimas geravam um arquivo <code>App$1.class</code> no disco para cada uso, consumindo memória Metaspace e forçando carregamento de classes. Lambdas usam <code>invokedynamic</code>, alocando quase zero metadados na JVM.</li>
-              <li><b>As 4 Interfaces Funcionais Centrais que dominam a API:</b>
-                <ul>
-                  <li><code>Predicate&lt;T&gt;</code>: <code>T -> boolean</code> (Testes e filtros)</li>
-                  <li><code>Function&lt;T, R&gt;</code>: <code>T -> R</code> (Transformações)</li>
-                  <li><code>Consumer&lt;T&gt;</code>: <code>T -> void</code> (Efeitos colaterais, processamento)</li>
-                  <li><code>Supplier&lt;T&gt;</code>: <code>() -> T</code> (Fábricas e carregamento tardio/lazy)</li>
-                </ul>
-              </li>
-            </ul>
+            <p>Porque quase todo código Java atual usa. Quem não as reconhece não consegue ler um projeto novo. E elas mudam o jeito de escrever: em vez de um método para cada filtro, um método recebe o filtro.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Exemplo prático das interfaces funcionais em ação e os 4 tipos de Method Reference:</p>
-          <pre><code>// 1. Predicate: Teste booleano
-Predicate&lt;Pedido&gt; isPago = p -> p.status() == StatusPedido.PAGO;
-
-// 2. Function: Transformação de tipo
-Function&lt;Pedido, BigDecimal&gt; extrairTotal = Pedido::total;
-
-// 3. Consumer: Consome sem retornar nada
-Consumer&lt;String&gt; impressora = System.out::println;
-
-// 4. Supplier: Fornece dado sob demanda (lazy)
-Supplier&lt;LocalDateTime&gt; agora = LocalDateTime::now;
-
-// Os 4 tipos de Method Reference:
-// Estático:           Math::max               (a, b) -> Math.max(a, b)
-// Instância de objeto: meuObjeto::processar    (x) -> meuObjeto.processar(x)
-// Instância arbitrária: String::toUpperCase    (s) -> s.toUpperCase()
-// Construtor:         ArrayList::new          () -> new ArrayList<>()</code></pre>
-        </div>
+            <p>O Java já traz quatro interfaces que cobrem quase tudo:</p>
+            <pre><code class="language-java">Predicate&lt;Pedido&gt; pago = p -&gt; p.status() == Status.PAGO;   // recebe e responde sim ou não
+Function&lt;Pedido, String&gt; cliente = p -&gt; p.cliente();       // recebe e devolve outra coisa
+Consumer&lt;Pedido&gt; imprimir = p -&gt; System.out.println(p);    // recebe e não devolve nada
+Supplier&lt;Pedido&gt; vazio = () -&gt; new Pedido();               // não recebe nada e devolve</code></pre>
+            <p>Quando a lambda só chama um método, há uma forma mais curta: <code>Pedido::cliente</code> é o mesmo que <code>p -&gt; p.cliente()</code>.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>Diferente de Kotlin ou Scala na época do Java 7, o time da JVM não quis criar uma classe para cada lambda:</p>
-          <p>O compilador Java empacota o corpo da lambda como um método privado sintético na própria classe chamadora. No ponto onde a lambda é criada, ele emite a instrução de bytecode <b><code>invokedynamic</code></b> apontando para o método bootstrap <code>LambdaMetafactory.metafactory()</code>. Na primeira execução daquele trecho de código, a JVM gera dinamicamente uma classe de função em memória nativa e amarra o call site. Invocação subsequente tem custo equivalente a uma chamada direta de método.</p>
-        </div>
+            <p>Em <code>pedidos.sort((a, b) -&gt; a.data().compareTo(b.data()))</code>:</p>
+            <ol>
+              <li>O <code>sort</code> espera um <code>Comparator</code>, uma interface com um método a cumprir, <code>compare</code>.</li>
+              <li>O compilador entende que a lambda é esse <code>compare</code>.</li>
+              <li>Ele descobre os tipos sozinho: <code>a</code> e <code>b</code> são <code>Pedido</code>.</li>
+              <li>O <code>sort</code> chama a lambda cada vez que precisa comparar dois pedidos.</li>
+            </ol>
+            <p>A lambda não roda quando você a escreve. Ela roda quando alguém a chama.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -3996,36 +3791,32 @@ Supplier&lt;LocalDateTime&gt; agora = LocalDateTime::now;
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Classe Anônima Legada (Pesada)</div>
-              <pre><code>pedidos.sort(new Comparator&lt;Pedido&gt;() {
+            <p>A ordenação por data, antes e depois:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Uma classe só para comparar</div><pre><code class="language-java">pedidos.sort(new Comparator&lt;Pedido&gt;() {
     @Override
-    public int compare(Pedido a, Pedido b) {
-        return a.getData().compareTo(b.getData());
+    public int compare(Pedido a,
+                       Pedido b) {
+        return a.data()
+                .compareTo(b.data());
     }
-});
-// Gera PedidoService$1.class no build!</code></pre>
+});</code></pre></div>
+              <div class="depois"><div class="lab">Só o que importa</div><pre><code class="language-java">pedidos.sort(
+        Comparator.comparing(
+                Pedido::data));</code></pre></div>
             </div>
-            <div class="depois">
-              <div class="lab">Lambda e Method Reference (Fluente)</div>
-              <pre><code>// Encadeamento limpo de comparadores
-pedidos.sort(
-    Comparator.comparing(Pedido::getData)
-              .thenComparing(Pedido::getTotal)
-              .reversed()
-);
-// Zero classes extras no disco!</code></pre>
-            </div>
+            <p>E fica fácil combinar: por cliente e, para o mesmo cliente, do maior valor para o menor.</p>
+            <pre><code class="language-java">pedidos.sort(Comparator.comparing(Pedido::cliente)
+        .thenComparing(Pedido::total, Comparator.reverseOrder()));</code></pre>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>A Pegadinha das Variáveis "Effectively Final":</b> Tentar alterar uma variável local externa de dentro de uma lambda: <code>int total = 0; lista.forEach(i -> total += i);</code> não compila. Como a lambda pode ser executada em outra thread após o método original ter retornado (e seu stack frame ter sido destruído), a JVM exige que variáveis locais capturadas sejam <b>efetivamente finais</b> (não reatribuídas).</li>
-            <li><b>Captura Oculta de Referência (Memory Leak):</b> Se uma lambda referencia um atributo de instância de uma classe (ex: <code>() -> this.limite</code>), a lambda captura silenciosamente uma referência forte ao <code>this</code>. Se essa lambda for passada para um listener ou executor estático assíncrono de longa vida, o objeto inteiro dono do método nunca poderá ser coletado pelo Garbage Collector.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Mudar uma variável de fora.</b> Não compila. A lambda pode rodar mais tarde ou em outra thread, então recebe só uma cópia do valor, e o Java exige que ele não mude.</li>
+              <li><b>Lambda com vinte linhas.</b> Fica difícil de ler e de testar. Passe para um método com nome e use <code>this::nome</code>.</li>
+              <li><b>Guardar a lambda por muito tempo.</b> Se ela usa um campo do objeto, segura o objeto inteiro na <a href="#j2">memória</a>.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -4033,46 +3824,29 @@ pedidos.sort(
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Lambdas e Interfaces Funcionais</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Interfaces SAM e @FunctionalInterface</b>
-                    <p>Uma interface funcional possui exatamente um método abstrato (Single Abstract Method). A anotação @FunctionalInterface garante pelo compilador que ninguém adicione acidentalmente outro método abstrato.</p>
+                    <b>Lambda</b>
+                    <p>Um pedaço de código passado como valor.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>As 4 Grandes Famílias Funcionais</b>
-                    <p>Predicate&lt;T> (retorna boolean), Function&lt;T, R> (transforma T em R), Consumer&lt;T> (consome T com efeito colateral, void), Supplier&lt;T> (não recebe nada, produz T sob demanda).</p>
+                    <b>Interface de um método</b>
+                    <p>É onde ela pode ser usada.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>invokedynamic por Baixo dos Panos</b>
-                    <p>Lambdas no Java moderno não criam classes anônimas .class na compilação. Elas usam a instrução bytecode invokedynamic com Metafactory, gerando classes leves em memória apenas se necessário.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>A Pegadinha das Variáveis 'Effectively Final':</b>
-                    <p>Dentro do corpo de uma expressão lambda, você só pode referenciar variáveis locais que sejam <strong>finais ou efetivamente finais</strong> (cujo valor nunca é alterado após a atribuição). Tentar incrementar um contador local primitivo <code>i++</code> dentro de uma lambda não compila.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Prefira Method References (<code>String::toUpperCase</code> ou <code>Usuario::getId</code>) em vez de lambdas explícitas (<code>s -> s.toUpperCase()</code>). Isso reduz o ruído visual e melhora a legibilidade do pipeline.</p>
+                    <b>Variáveis de fora</b>
+                    <p>Ela pode ler, mas não mudar.</p>
                   </div>
                 </div>
               </div>
@@ -4092,23 +3866,20 @@ pedidos.sort(
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um desenvolvedor tenta somar os valores de uma lista de transações utilizando um consumidor lambda e uma variável local inteira:</p>
-                <pre class="te-code"><code>int total = 0;
-List&lt;Integer> valores = List.of(10, 20, 30);
-valores.forEach(v -> {
-    total += v; // Erro de compilação!
-});</code></pre>
-                <p class="te-instrucao">Por que o compilador Java proíbe essa mutação e qual a solução idiomática com Streams?</p>
+                <p class="te-pergunta">Alguém do estoque tentou somar as quantidades assim, e o código não compila:</p>
+                <pre class="te-code"><code class="language-java">int total = 0;
+quantidades.forEach(q -&gt; total += q);</code></pre>
+                <p class="te-instrucao">Qual é o motivo e uma boa solução?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O método forEach da interface Iterable aceita perfeitamente instâncias de Consumer.">
-                    <span class="te-letter">A</span> O método forEach aceita somente funções puras do tipo Function e proíbe a passagem de consumidores Consumer na Stream.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Um `for` resolveria, mas o motivo está errado. O `forEach` aceita contas, desde que não mudem variáveis de fora.">
+                    <span class="te-letter">A</span> O <code>forEach</code> não aceita lambdas que fazem contas. É preciso usar um <code>for</code>.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Variáveis locais de método residem na stack frame e não aceitam modificadores static nem volatile.">
-                    <span class="te-letter">B</span> O compilador exige que qualquer variável primitiva local compartilhada em métodos assíncronos seja anotada como static na classe.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Com `Integer`, o erro seria o mesmo. O problema não é o tipo, é a tentativa de mudar a variável.">
+                    <span class="te-letter">B</span> A variável <code>total</code> precisa ser <code>Integer</code>, porque a lambda só usa objetos.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Variáveis locais capturadas por lambdas devem ser final ou efetivamente finais para evitar problemas de sincronização de memória entre stacks. A abordagem funcional correta usa redução ou somas nativas de Streams.">
-                    <span class="te-letter">C</span> Variáveis capturadas por lambdas devem ser efetivamente finais; a abordagem idiomática utiliza Streams com redução ou mapToInt.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="`quantidades.stream().mapToInt(q -&gt; q).sum()` devolve o total sem mudar nada de fora.">
+                    <span class="te-letter">C</span> A lambda não pode mudar <code>total</code>. Some com <code>mapToInt</code> e <code>sum</code> em um stream.
                   </button>
                 </div>
 
@@ -4121,12 +3892,12 @@ valores.forEach(v -> {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Qual a diferença entre a interface funcional 'Predicate&lt;T>' e a interface 'Function&lt;T, Boolean>'?</p>
-                  <span class="tf-hint">Dica: Pense no tipo de retorno primitivo boolean vs o wrapper Boolean →</span>
+                  <p class="tf-pergunta">Onde uma lambda pode ser usada?</p>
+                  <span class="tf-hint">Dica: conte os métodos da interface →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta"><code>Predicate&lt;T&gt;</code> possui o método <code>test(T)</code> que retorna o tipo primitivo <strong>boolean</strong>, evitando alocação na Heap. <code>Function&lt;T, Boolean&gt;</code> possui <code>apply(T)</code> que retorna o wrapper de objeto <strong>Boolean</strong>, gerando custo de boxing/unboxing e risco de NullPointerException se o retorno for null.</p>
+                  <p class="tf-resposta">Onde o Java espera uma interface com <b>um único método a cumprir</b>, como <code>Comparator</code>, <code>Predicate</code> e <code>Runnable</code>.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -4142,76 +3913,69 @@ valores.forEach(v -> {
         <div class="th"><h3>Streams: pipeline, laziness e Collectors</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Java 8</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um desenvolvedor adicionou <code>.parallelStream()</code> em uma rotina que consultava uma API externa com latência de 200ms. Como streams paralelos utilizam por padrão o pool comum da JVM (<code>ForkJoinPool.commonPool()</code>), todas as threads do processador ficaram presas em I/O bloqueante, paralisando todas as outras operações da aplicação que dependiam do pool compartilhado.</p>
-        </div>
+            <p>O relatório do OrderFlow pede: os nomes dos clientes com pedido pago acima de R$ 500, sem repetir, em ordem alfabética. Com <code>for</code> e <code>if</code>, deu 25 linhas e três listas temporárias. Quem lê precisa seguir linha por linha para entender o que sai no fim. Dá para o código parecer com o pedido?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>A <b>Stream API</b> é um mecanismo declarativo para processamento de fluxos de dados em pipeline. Um <code>Stream</code> <b>não é uma estrutura de dados</b> (ele não armazena elementos); ele é uma descrição de operações computacionais que transporta elementos de uma fonte (coleção, array, I/O) através de um canal de <b>operações intermediárias preguiçosas (lazy)</b> até desembocar em uma <b>operação terminal</b> consumidora.</p>
-        </div>
+            <p>Dá, com um <b>stream</b>. Você descreve os passos, na ordem em que os diria: filtre os pagos, filtre os acima de 500, pegue o cliente, tire os repetidos, ordene.</p>
+            <p>O stream não guarda nada. Ele leva os itens de uma coleção por esses passos até um <b>resultado</b>.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A esteira de montagem com sensor de parada.</b> Em um loop tradicional com listas intermediárias, você pegaria 1.000 peças, aplicaria a primeira ferramenta em todas e empilharia em uma caixa. Depois pegaria a caixa e aplicaria a segunda ferramenta em todas. No Stream, é uma esteira rolante contínua: a peça nº 1 passa pelo filtro e pelo polimento e vai para a caixa final. E mais importante: se a caixa final só precisa de 3 peças (<code>limit(3)</code>), no momento em que a terceira peça chega ao fim, a esteira <i>para imediatamente</i>. As outras 997 peças sequer são tocadas.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É uma esteira de fábrica. As peças passam por estações, e cada estação faz uma coisa. Nenhuma peça anda enquanto ninguém liga a esteira. E, se o pedido é de três peças, ela para na terceira.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Os passos mais usados:</p>
             <ul>
-              <li><b>Código Declarativo de Alto Nível:</b> Diga <i>o que</i> quer dos dados (filtrar, mapear, agrupar, somar), em vez de poluir o código com detalhes de baixo nível (índices, mutação de acumuladores, variáveis de controle de loop).</li>
-              <li><b>Curto-Circuito (Short-Circuiting):</b> Operações como <code>findFirst()</code>, <code>anyMatch()</code> e <code>limit()</code> encerram a computação assim que a condição é atendida sem iterar o resto da coleção.</li>
-              <li><b>Agregações Complexas com Collectors:</b> Agrupar dados em tabelas dinâmicas (<code>groupingBy</code>), particionar por booleanos (<code>partitioningBy</code>) e compor contagens e médias em uma única passada.</li>
+              <li><b><code>filter</code>:</b> deixa passar só alguns.</li>
+              <li><b><code>map</code>:</b> troca cada item por outra coisa.</li>
+              <li><b><code>sorted</code> e <code>distinct</code>:</b> ordenam e tiram repetidos.</li>
+              <li><b><code>limit</code>:</b> para depois de alguns.</li>
             </ul>
+            <p>E os finais, que dão o resultado: <code>toList</code>, <code>count</code>, <code>sum</code>, <code>findFirst</code>, <code>anyMatch</code> e <code>collect</code>.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Avaliação Preguiçosa (Laziness):</b> Nenhuma linha de código de filtro ou mapeamento é executada até que a operação terminal seja acionada. Se a operação terminal for descartada, zero processador é gasto.</li>
-              <li><b>Fusão de Loops (Loop Fusion):</b> O Stream funde múltiplos passos intermediários em uma única passagem pela memória, eliminando a criação de coleções temporárias no Heap.</li>
-            </ul>
+            <p>Porque o código passa a dizer <b>o que</b> você quer, e não como percorrer. Fica mais fácil de conferir e de mudar: um filtro novo é uma linha. Mas nem tudo melhora com stream. Se o passo a passo tem muitas exceções e mudanças de estado, um <code>for</code> é mais claro.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>O poder dos Collectors modernos no Java 21:</p>
-          <pre><code>List&lt;Pedido&gt; pedidos = obterPedidos();
-
-// 1. Agrupamento por Categoria com Soma de Valores (Downstream Collector)
-Map&lt;StatusPedido, BigDecimal&gt; totalPorStatus = pedidos.stream()
-    .collect(Collectors.groupingBy(
-        Pedido::getStatus,
-        Collectors.reducing(BigDecimal.ZERO, Pedido::getTotal, BigDecimal::add)
-    ));
-
-// 2. Particionamento Booleano (Divide a lista em 2 grupos: Aprovados vs Reprovados)
-Map&lt;Boolean, List&lt;Pedido&gt;&gt; aprovadosVsReprovados = pedidos.stream()
-    .collect(Collectors.partitioningBy(Pedido::isAprovado));
-
-// 3. Collector Teeing (Java 12+): Calcula Média e Total na mesma passada!
-var resumo = pedidos.stream()
-    .collect(Collectors.teeing(
-        Collectors.counting(),
-        Collectors.reducing(BigDecimal.ZERO, Pedido::getTotal, BigDecimal::add),
-        (qtd, soma) -> new ResumoVendas(qtd, soma)
-    ));</code></pre>
-        </div>
+            <p>O relatório do caso:</p>
+            <pre><code class="language-java">List&lt;String&gt; nomes = pedidos.stream()
+        .filter(p -&gt; p.status() == Status.PAGO)
+        .filter(p -&gt; p.total().compareTo(new BigDecimal("500")) &gt; 0)
+        .map(Pedido::cliente)
+        .distinct()
+        .sorted()
+        .toList();</code></pre>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>Internamente, cada operação intermediária (<code>filter</code>, <code>map</code>) cria uma instância de <code>ReferencePipeline</code> encadeada como nós de uma lista ligada:</p>
-          <p>Quando a operação terminal (ex: <code>collect()</code>) é invocada, a JVM constrói uma cadeia reversa de objetos <code>Sink</code>. O <code>Spliterator</code> da coleção de origem começa a empurrar elemento por elemento através dessa cascata de Sinks. O elemento 1 atravessa o <code>Sink.filter</code>; se passar, entra no <code>Sink.map</code> e cai no <code>Sink.collector</code>. Apenas após o elemento 1 completar todo o circuito, o elemento 2 é solicitado ao Spliterator. Por isso não há coleção intermediária entre os estágios. As exceções são <code>sorted()</code> e <code>distinct()</code>, que precisam guardar elementos para trabalhar.</p>
-          <figure class="dg"><svg viewBox="0 0 340 96" xmlns="http://www.w3.org/2000/svg">
+            <figure class="dg"><svg viewBox="0 0 340 96" xmlns="http://www.w3.org/2000/svg">
             <rect x="6" y="34" width="52" height="30" rx="7" class="sf"/><text x="32" y="53" class="bt">fonte</text>
             <path d="M58,49 L76,49" class="ln"/><path d="M76,49 L70,46 L70,52 Z" class="hd"/>
             <rect x="78" y="34" width="60" height="30" rx="7" class="bx"/><text x="108" y="53" class="bt">filter</text>
             <path d="M138,49 L156,49" class="ln"/><path d="M156,49 L150,46 L150,52 Z" class="hd"/>
             <rect x="158" y="34" width="58" height="30" rx="7" class="bx"/><text x="187" y="53" class="bt">map</text>
             <path d="M216,49 L234,49" class="ln"/><path d="M234,49 L228,46 L228,52 Z" class="hd"/>
-            <rect x="236" y="28" width="98" height="42" rx="8" class="sf"/><text x="285" y="46" class="bt">collect()</text><text x="285" y="60" class="bs">TERMINAL: dispara</text>
-            <text x="170" y="86" class="bs">preguiçoso: nada roda antes do terminal</text>
-          </svg><figcaption>pipeline lazy: o elemento percorre todos os estágios antes do próximo entrar</figcaption></figure>
-        </div>
+            <rect x="236" y="28" width="98" height="42" rx="8" class="sf"/><text x="285" y="46" class="bt">collect()</text><text x="285" y="60" class="bs">liga a esteira</text>
+            <text x="170" y="86" class="bs">nada anda antes do passo final</text>
+          </svg><figcaption>nada anda até o passo final; depois, cada item percorre o caminho todo antes do próximo</figcaption></figure>
+            <ol>
+              <li>O <code>stream()</code> só prepara. Nenhum pedido é lido.</li>
+              <li><code>filter</code> e <code>map</code> também não fazem nada: anotam o que deve ser feito.</li>
+              <li>O <code>toList()</code> liga a esteira.</li>
+              <li>O primeiro pedido passa por todos os passos. Depois, o segundo.</li>
+            </ol>
+            <p>Por isso, com <code>limit(3)</code>, os pedidos seguintes nem são lidos. O <code>sorted</code> é uma exceção: precisa receber todos antes de entregar o primeiro.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -4221,37 +3985,23 @@ var resumo = pedidos.stream()
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Imperativo Poluído (Listas Temporárias)</div>
-              <pre><code>List&lt;String&gt; nomes = new ArrayList&lt;&gt;();
-for (Cliente c : clientes) {
-    if (c.isAtivo() && c.getIdade() >= 18) {
-        nomes.add(c.getNome().toUpperCase());
-        if (nomes.size() == 5) break;
-    }
-}
-// Cheio de flags e ifs manuais misturados</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Stream Funcional e Declarativo</div>
-              <pre><code>List&lt;String&gt; nomes = clientes.stream()
-    .filter(Cliente::isAtivo)
-    .filter(c -> c.getIdade() >= 18)
-    .map(Cliente::getNome)
-    .map(String::toUpperCase)
-    .limit(5) // Curto-circuito automático!
-    .toList(); // Java 16+ unmodifiable list</code></pre>
-            </div>
+            <p>O <code>collect</code> monta resultados mais ricos. Aqui, o total vendido por cliente:</p>
+            <pre><code class="language-java">Map&lt;String, BigDecimal&gt; porCliente = pedidos.stream()
+        .collect(Collectors.groupingBy(
+                Pedido::cliente,
+                Collectors.reducing(BigDecimal.ZERO, Pedido::total, BigDecimal::add)));</code></pre>
+            <p>E um mapa para achar cada pedido pelo número:</p>
+            <pre><code class="language-java">Map&lt;Long, Pedido&gt; porNumero = pedidos.stream()
+        .collect(Collectors.toMap(Pedido::id, p -&gt; p));</code></pre>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>A armadilha do <code>parallelStream()</code>:</b> Chamar <code>lista.parallelStream()</code> achando que tudo vai ficar mais rápido. Todas as chamadas de <code>parallelStream()</code> do seu servidor compartilham um <b>único pool global estático</b> da JVM: o <code>ForkJoinPool.commonPool()</code>. Se uma thread do parallelStream fizer uma chamada bloqueante lenta (como I/O de disco ou HTTP), ela sequestra as threads do pool comum e <b>paralisa todos os outros parallelStreams da aplicação inteira</b>. <i>Regra:</i> <code>parallelStream()</code> é exclusivamente para processamento matemático puro de CPU em listas gigantes, nunca para I/O.</li>
-            <li><b>Tentar reutilizar um Stream consumido:</b> Fazer <code>Stream&lt;T&gt; s = lista.stream(); s.count(); s.collect(...);</code>. Um Stream só pode ser consumido uma única vez. Na segunda chamada terminal ele lança imediatamente <code>IllegalStateException: stream has already been operated upon or closed</code>.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Chave repetida no <code>toMap</code>.</b> Ele lança <code>IllegalStateException</code>. Se pode repetir, diga qual fica: <code>toMap(chave, valor, (a, b) -&gt; a)</code>.</li>
+              <li><b>Usar o mesmo stream duas vezes.</b> Depois do resultado, ele acabou. Crie outro.</li>
+              <li><b><code>parallelStream</code> para chamar um serviço externo.</b> Por padrão, todos dividem o mesmo grupo de threads. Se elas ficam esperando a rede, o resto da aplicação que depende do grupo espera junto.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -4259,46 +4009,29 @@ for (Cliente c : clientes) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Streams, Laziness e Collectors</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Avaliação Preguiçosa (Lazy Evaluation)</b>
-                    <p>Operações intermediárias (filter, map, sorted) não fazem nenhum processamento imediato. O pipeline só é percorrido quando uma operação terminal (collect, findFirst, reduce) é executada.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>Streams são Consumíveis Apenas Uma Vez</b>
-                    <p>Um Stream aberto não pode ser reutilizado. Após chamar uma operação terminal, qualquer invocação adicional lançará IllegalStateException: stream has already been operated upon.</p>
+                    <b>Stream</b>
+                    <p>Uma sequência de passos que os itens percorrem.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Collectors e Fusões de Chaves</b>
-                    <p>Ao usar Collectors.toMap(), sempre forneça a função de merge: (v1, v2) -> v1. Do contrário, qualquer chave duplicada causará um estouro de IllegalStateException em produção.</p>
+                    <b>Só anda no fim</b>
+                    <p>Nada acontece até pedir o resultado.</p>
                   </div>
                 </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Erro Frequente com Side-Effects em Streams:</b>
-                    <p>Nunca use o método <code>.peek()</code> para alterar o estado do sistema ou disparar gravações no banco de dados. O <code>peek()</code> foi criado apenas para depuração; em certas otimizações do compilador (ex: com <code>count()</code>), a JVM pode nem sequer executar as instruções de dentro do <code>peek()</code>.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Não substitua loops <code>for</code> simples por Streams se a lógica envolver checagens de exceções checadas ou mutações complexas. Streams foram feitos para transformações puras de dados em pipelines declarativos.</p>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Quando evitar</b>
+                    <p>Se o passo a passo tem muitas exceções, o <code>for</code> é mais claro.</p>
                   </div>
                 </div>
               </div>
@@ -4318,21 +4051,20 @@ for (Cliente c : clientes) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um serviço de contabilidade agrupa clientes por CPF usando a Stream API para converter uma lista em um Map:</p>
-                <pre class="te-code"><code>List&lt;Cliente> clientes = obterClientesDaBase(); // Contém 2 registros com o mesmo CPF
-Map&lt;String, Cliente> mapa = clientes.stream()
-    .collect(Collectors.toMap(Cliente::getCpf, c -> c));</code></pre>
-                <p class="te-instrucao">O que acontece em produção ao processar essa lista com CPFs repetidos?</p>
+                <p class="te-pergunta">O sistema de entregas monta um mapa de clientes pelo CPF. No teste, funcionou. Em produção, dois cadastros têm o mesmo CPF:</p>
+                <pre class="te-code"><code class="language-java">Map&lt;String, Cliente&gt; porCpf = clientes.stream()
+        .collect(Collectors.toMap(Cliente::cpf, c -&gt; c));</code></pre>
+                <p class="te-instrucao">O que acontece?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Collectors.toMap com dois argumentos assume unicidade estrita de chaves. Ao encontrar colisão, lança IllegalStateException. Para lidar com duplicatas com segurança, deve-se passar a merge function: (c1, c2) -> c1.">
-                    <span class="te-letter">A</span> Lança IllegalStateException por colisão de chaves; deve-se fornecer uma função de merge como terceiro argumento no coletor.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O `toMap` não escolhe sozinho. Diga o que fazer com um terceiro parâmetro, como `(a, b) -&gt; a`.">
+                    <span class="te-letter">A</span> Ele lança <code>IllegalStateException</code>, porque a chave se repete.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Essa é a semântica do map.put() comum, mas Collectors.toMap padrão recusa duplicatas com IllegalStateException.">
-                    <span class="te-letter">B</span> O segundo cliente sobrescreve silenciosamente o registro do primeiro na tabela de nós sem gerar nenhum aviso de erro em tempo de execução.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O `put` substitui, mas o `toMap` prefere avisar. Sem uma regra, ele falha.">
+                    <span class="te-letter">B</span> Ele fica com o último cliente, como faz o <code>put</code> de um mapa.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Para criar um mapa de listas deve-se invocar explicitamente o coletor Collectors.groupingBy().">
-                    <span class="te-letter">C</span> A JVM converte automaticamente o retorno para Map&lt;String, List&lt;Cliente>>, agrupando todas as colisões em listas encadeadas de valores.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Quem junta em listas é o `groupingBy`. O `toMap` guarda um valor para cada chave.">
+                    <span class="te-letter">C</span> Ele guarda os dois clientes em uma lista, na mesma chave.
                   </button>
                 </div>
 
@@ -4345,12 +4077,12 @@ Map&lt;String, Cliente> mapa = clientes.stream()
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Qual a diferença entre uma operação 'intermediária' e uma operação 'terminal' na Stream API do Java?</p>
-                  <span class="tf-hint">Dica: Pense em lazy vs eager e no que cada uma retorna →</span>
+                  <p class="tf-pergunta">O que acontece quando um stream tem <code>filter</code> e <code>map</code>, mas nenhum passo final?</p>
+                  <span class="tf-hint">Dica: pense na esteira desligada →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta"><strong>Intermediária:</strong> retorna um novo <code>Stream</code> e é executada de forma <em>lazy</em> (preguiçosa), apenas montando a receita do pipeline (ex: <code>filter()</code>, <code>map()</code>).<br><strong>Terminal:</strong> dispara a execução real do fluxo de dados e produz um resultado final não-stream (ex: <code>collect()</code>, <code>count()</code>, <code>forEach()</code>) ou um efeito colateral, fechando o Stream.</p>
+                  <p class="tf-resposta"><b>Nada.</b> Os passos só ficam anotados. Os itens começam a andar quando você pede o <b>resultado</b>, como <code>toList</code> ou <code>count</code>.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>

@@ -352,30 +352,51 @@ pre.arq{white-space:pre;overflow-x:auto;font:500 .82rem/1.55 "Cascadia Code",mon
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma grande operação de e-commerce possuía um monólito SPA em React com 80 desenvolvedores contribuindo no mesmo repositório. Qualquer alteração no botão de favoritar exigia rebuild de 45 minutos da aplicação inteira, bateria regressiva global e deploy bloqueante na sexta-feira à noite. A decomposição em 4 micro frontends verticais (Catálogo, Checkout, Conta e Shell) reduziu o tempo de CI/CD para 3 minutos por squad, permitindo deploys autônomos múltiplos por dia sem risco de quebra cruzada.</p>
+          <b>Um caso para começar</b>
+          <p>A loja do OrderFlow é um site só, em um projeto só. Hoje, cinco times mexem nele. O time do catálogo termina uma melhoria na segunda e só publica na <b>quinta</b>: precisa esperar os testes de todos e a vez na fila. No back-end, cada time já publica o seu serviço quando quer. E na tela?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> Micro Frontend (MFE) é um estilo arquitetural no qual uma aplicação web de frontend é decomposta em módulos verticais autônomos, entregues e operados de forma independente por equipes alinhadas a domínios de negócio. Em vez de manter um único monólito de interface, cada time desenvolve, testa e implanta sua fatia de experiência do usuário, integrando-a em tempo de execução no navegador sob uma casca hospedeira comum.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Também dá para dividir. <b>Micro front-end</b> é um site feito de partes, em que cada time desenvolve e <b>publica a sua sozinho</b>.</p>
+            <p>Há dois papéis:</p>
+            <ul>
+              <li><b>Shell:</b> a página de fora. Cuida do topo, do menu, do login e de decidir qual parte aparece.</li>
+              <li><b>Remote:</b> a parte de um time. O catálogo é um, o checkout é outro.</li>
+            </ul>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>As Lojas em um Shopping Center.</b> O shopping center (Shell/Host) fornece a infraestrutura compartilhada: corredores, iluminação, banheiros e segurança geral (layout base, autenticação, roteamento principal). Cada loja (MFE Remoto) organiza seu estoque, decora sua vitrine e atende seu cliente com total autonomia, sem precisar fechar o shopping para trocar uma arara de roupas.</p>
+          <p><b>Analogia do mundo real:</b> Um shopping. O prédio cuida dos corredores, da luz e da segurança. Cada loja arruma a própria vitrine e troca os produtos sem fechar o prédio.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>A consolidação dos microsserviços no backend revelou um novo gargalo organizacional: enquanto os serviços de APIs escalavam de forma ágil com deploys contínuos, todas as equipes colidiam no mesmo repositório monolítico de frontend (SPA), gerando conflitos de merge diários e bloqueios na esteira de homologação.</p>
-            <div class="repl"><b>Veio substituir:</b> monólitos gigantes de frontend em SPAs onde dezenas de equipes disputavam commits no mesmo bundle compilado.</div>
+            <h4>Para que serve?</h4>
+            <p>Para tirar a fila entre os times. O catálogo publica na segunda, e o checkout nem fica sabendo.</p>
+            <p>O corte é pelo <b>assunto</b>, e não pela camada. Um time de "botões" e outro de "formulários" continuariam esperando um pelo outro.</p>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>A aplicação é dividida em um Shell (ou Host), responsável pelo layout mestre, autenticação global e roteamento primário, e múltiplos Remotes (micro frontends de domínio). Em tempo de execução no navegador, o Shell faz a carga dinâmica (Dynamic Import) dos fragmentos remotos via HTTP, montando a interface unificada na tela do usuário.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque o preço é alto: mais projetos, mais publicações, mais coisas para dar errado entre as partes. Ele só compensa quando a espera entre times custa mais do que isso.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Arquitetura de Micro Frontends">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <p>Antes de dividir, responda:</p>
+            <ol>
+              <li>Quantos times mexem na mesma tela? Se é <b>um</b>, não divida.</li>
+              <li>O problema é a fila, ou é a demora do build? Para a demora, há saídas mais baratas.</li>
+              <li>Os assuntos são separados mesmo? Se toda mudança mexe em duas partes, o corte está errado.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>O navegador baixa o shell. O cliente clica em "catálogo". Só então o shell busca o código daquele remote, em outro endereço, e o põe na página.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Arquitetura de Micro Frontends">
           <rect x="20" y="24" width="200" height="170" rx="10" class="b2"/>
           <text x="120" y="50" class="bt">Shell / Host Application</text>
           <text x="120" y="78" class="bs">• Roteador Mestre (/loja/*)</text>
@@ -398,39 +419,40 @@ pre.arq{white-space:pre;overflow-x:auto;font:500 .82rem/1.55 "Cascadia Code",mon
           <rect x="294" y="142" width="406" height="42" rx="8" class="b1"/>
           <text x="497" y="162" class="bt">MFE Minha Conta (Squad Clientes)</text>
           <text x="497" y="176" class="bs">Deploy independente na CDN C • Porta 3003</text>
-        </svg><figcaption>Decomposição vertical: Shell gerenciando o esqueleto e módulos remotos integrados em tempo de execução via HTTP</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Desbloquear o trabalho paralelo de dezenas de desenvolvedores, reduzir o tempo de build e permitir que cada equipe implante melhorias no seu domínio de negócio sem sincronização nem aprovações cruzadas.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>A Lei de Conway dita que os sistemas refletem as estruturas de comunicação da empresa. Tentar operar equipes autônomas com um monólito de frontend gera atrito cultural, burocracia de releases e fragilidade operacional na produção.</p>
-          </div>
+        </svg><figcaption>O shell cuida do que é comum. Cada time publica a sua parte em separado.</figcaption></figure>
+            <p>O detalhe que dá a liberdade: o shell <b>não</b> tem o código do catálogo quando é montado. Ele só sabe o nome. Por isso, uma versão nova do catálogo entra no ar sem ninguém publicar o shell.</p>
+            <p>Há outros jeitos de juntar as partes, e eles são o <a href="#mfe-05">próximo assunto</a>.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>No shell, cada rota de domínio aponta para um remote, carregado só quando o usuário entra nela. O shell não importa código dos remotes no build: ele pede o módulo pelo nome.</p>
-          <pre style="margin-top:10px"><code>// shell: app.routes.ts (Angular + Native Federation)
-import { Routes } from '@angular/router';
-import { loadRemoteModule } from '@angular-architects/native-federation';
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>As rotas do shell, em Angular:</p>
+            <pre><code class="language-typescript">import { loadRemoteModule } from '@angular-architects/native-federation';
 
 export const routes: Routes = [
-  { path: '', component: HomeComponent },
+  { path: '', component: InicioComponent },          // do próprio shell
   {
-    path: 'catalogo',
+    path: 'catalogo',                                // do time do catálogo
     loadComponent: () =&gt;
       loadRemoteModule('catalogo', './Component').then(m =&gt; m.CatalogoComponent),
   },
   {
-    path: 'checkout',
+    path: 'checkout',                                // do time do checkout
     loadChildren: () =&gt;
       loadRemoteModule('checkout', './routes').then(m =&gt; m.CHECKOUT_ROUTES),
   },
 ];</code></pre>
+            <p>Veja que não há <code>import</code> do catálogo no topo. Só o nome dele, em texto.</p>
+            <p>É a mesma decisão dos microsserviços no back-end, com os <a href="../trilhas/arquitetura.html#a2">mesmos custos</a>.</p>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Dividir com um time só.</b> Você paga o preço e não ganha nada.</li>
+              <li><b>Cada parte em um framework diferente.</b> O cliente baixa todos eles.</li>
+              <li><b>Um remote importar código de outro.</b> Os dois voltam a precisar publicar juntos.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -441,66 +463,18 @@ export const routes: Routes = [
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> os princípios de divisão de domínios e a Lei de Conway estão em <a href="../trilhas/arquitetura.html#a2">Arquitetura de Software</a>; a comunicação resiliente de APIs com BFF está em <a href="../trilhas/arquitetura.html#f5">BFF Pattern</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Adotar Micro Frontends para equipes minúsculas:</b> com um time só, não existe o gargalo entre times que MFE resolve; sobra a complexidade de tooling, versionamento e deploy.</li>
-            <li><b>Poliglotismo inconsequente de frameworks:</b> misturar React, Angular e Vue na mesma página carrega vários runtimes, aumenta o peso da página e piora o tempo de carregamento.</li>
-            <li><b>CSS global vazando entre equipes:</b> estilos declarados em seletores genéricos quebram componentes de outros times em tempo de execução.</li>
-            <li><b>Dependência em tempo de compilação:</b> importar código TypeScript/JavaScript diretamente entre remotes via npm recria um monólito distribuído com acoplamento de versão.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Arquitetura de Micro Frontends</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>Decomposição por Domínio</b>
-                  <p>Micro frontends dividem a interface verticalmente por domínios de negócio, atribuindo responsabilidade ponta a ponta a squads autônomos.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>Shell e Remotes</b>
-                  <p>O Shell provê o esqueleto e a segurança; os Remotes são carregados sob demanda e renderizados dinamicamente no navegador.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Trade-offs de Engenharia</b>
-                  <p>Ganha-se independência de release e velocidade de CI; assume-se disciplina rigorosa de CSS, governança de payload e contratos de eventos.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Micro front-end</b><p>Um site em partes, cada uma publicada por um time.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Shell e remote</b><p>A página de fora, e a parte de cada time.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Quando</b><p>Só se a espera entre os times for o problema.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Micro Frontends significa que cada equipe pode escolher livremente qualquer biblioteca ou framework JavaScript? Não! Embora tecnicamente possível, permitir que cada squad use um framework distinto destrói a performance do usuário com múltiplos runtimes em memória. A governança corporativa deve padronizar o stack principal.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Adote Micro Frontends para escalar equipes, nunca para escalar tráfego ou por modismo tecnológico.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-01">
             <div class="te-header">
@@ -514,19 +488,13 @@ export const routes: Routes = [
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Uma diretoria técnica propôs adotar Micro Frontends em um produto que conta atualmente com um time de 5 desenvolvedores, argumentando que a arquitetura vai acelerar a entrega e permitir que cada dev use uma biblioteca diferente.</p>
-              <p class="te-instrucao">Com base nas boas práticas arquiteturais, qual é a análise técnica correta sobre essa decisão?</p>
+              <p class="te-pergunta">O sistema de estoque tem uma tela administrativa, feita por três pessoas do mesmo time. O build leva seis minutos.</p>
+            <p class="te-instrucao">Vale dividir em micro front-ends?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Para o usuário, MFE costuma custar mais (mais requisições e runtime duplicado); o ganho é organizacional, não de desempenho.">
-                  <span class="te-letter">A</span> Adotar, porque micro frontends sempre deixam a aplicação mais rápida para o usuário.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Vários frameworks na mesma página aumentam o peso e a complexidade; liberdade de framework não é o objetivo de MFE.">
-                  <span class="te-letter">B</span> Adotar, desde que cada dev possa escolher o próprio framework (React, Angular ou Vue) para o seu pedaço da tela, o que aumenta a autonomia individual e acelera a entrega.
-                </button>
-                <button class="te-opt" type="button" data-correct="true" data-rationale="MFE resolve o gargalo entre vários times que disputam o mesmo repositório e o mesmo deploy; com um time só, esse gargalo não existe.">
-                  <span class="te-letter">C</span> Não adotar agora: com um time só, o custo supera o ganho; um monólito modular resolve.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O build se resolve por outros caminhos, sem dividir o site."><span class="te-letter">A</span> Sim, porque cada parte teria um build menor e mais rápido.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O preço começa hoje. Dá para dividir quando o segundo time chegar."><span class="te-letter">B</span> Sim, porque a divisão prepara o sistema para crescer depois.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O ganho é tirar a fila entre times, e aqui ela não existe."><span class="te-letter">C</span> Não, porque há um time só, e ninguém espera por ninguém.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -535,12 +503,12 @@ export const routes: Routes = [
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Qual é o principal problema organizacional e técnico que a arquitetura de Micro Frontends resolve?</p>
-                <span class="tf-hint">Pense em filas de deploy, conflitos de merge e a Lei de Conway →</span>
+                <p class="tf-pergunta">Qual problema o micro front-end resolve?</p>
+                <span class="tf-hint">Dica: o shopping →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">Resolve o gargalo de escala entre múltiplas equipes trabalhando no mesmo monólito de frontend, permitindo que squads orientados a domínios de negócio façam build, teste e deploy de suas interfaces de forma autônoma sem sincronização nem bloqueios mútuos.</p>
+                <p class="tf-resposta">A <b>espera entre times</b>. Cada um publica a sua parte sozinho. Com um time só, não compensa.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -557,30 +525,56 @@ export const routes: Routes = [
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma loja juntou as telas de três times publicando cada parte como pacote npm, importado pelo app principal. Na prática, toda mudança do time de Recomendações exigia um novo release do app inteiro, e o time de Produto vivia esperando versões dos outros. O nome era micro frontend, mas o deploy continuava único. A página de produto, que precisava de bom SEO, passou a ser composta no servidor; a área logada passou a carregar os remotes em runtime. Cada time voltou a publicar sozinho.</p>
+          <b>Um caso para começar</b>
+          <p>O time divide o site da loja em pacotes npm: catálogo, carrinho, checkout. O projeto principal importa os três. Todos dizem que agora têm micro front-ends. O catálogo publica uma versão nova do pacote e… nada muda no site. <b>Por quê?</b></p>
         </div>
 
-        <p class="direto"><b>Direto:</b> Compor é decidir <b>quando</b> e <b>onde</b> as partes dos times viram uma página. Há cinco caminhos: no <b>build</b> (cada parte é um pacote que o app compila junto), no <b>servidor</b> (o servidor monta o HTML com fragmentos de cada time), na <b>borda</b> (a CDN faz essa montagem), por <b>iframe</b> (cada parte é uma página isolada dentro da outra) e em <b>runtime no navegador</b> (o shell baixa o JavaScript dos remotes e monta tudo no mesmo DOM). Só os quatro últimos permitem deploy independente de verdade.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Porque o projeto principal ainda tem a versão antiga dentro dele. Alguém precisa atualizar, montar e publicar tudo de novo. A fila continua.</p>
+            <p>O que importa é <b>quando</b> as partes se juntam. Se é na hora de montar o projeto, a publicação é uma só.</p>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Montar um jornal.</b> Composição no build é imprimir todos os cadernos juntos: se o caderno de esportes atrasa, o jornal inteiro atrasa. Composição no servidor é a gráfica que encaixa os cadernos prontos na hora de rodar. Iframe é entregar cada caderno num envelope separado dentro do jornal. Runtime é o leitor recebendo a capa e buscando cada caderno quando abre aquela seção.</p>
+          <p><b>Analogia do mundo real:</b> Um jornal. Se todos os cadernos são impressos juntos, o atraso do esporte atrasa o jornal. Se o leitor recebe a capa e busca cada caderno na hora, cada um sai quando fica pronto.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>Antes das SPAs, portais já montavam páginas no servidor com Server Side Includes (SSI) e, nas CDNs, com Edge Side Includes (ESI). Portais corporativos usavam iframes. Com as SPAs, a integração foi para o navegador: o single-spa organizou isso em 2018 e o Module Federation do Webpack 5, em 2020, tornou o carregamento em runtime o caminho mais citado.</p>
-            <div class="repl"><b>Veio substituir:</b> o pacote npm compartilhado como forma de integrar times, que obrigava todos a republicar juntos, e os portais feitos só de iframes.</div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Onde se juntam</td><td style="overflow-wrap:break-word">Cada time publica sozinho?</td><td style="overflow-wrap:break-word">Bom para</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Na montagem, com pacotes</td><td style="overflow-wrap:break-word"><b>não</b></td><td style="overflow-wrap:break-word">dividir código, com um time só</td></tr>
+                <tr><td style="overflow-wrap:break-word">No servidor</td><td style="overflow-wrap:break-word">sim</td><td style="overflow-wrap:break-word">páginas que o Google precisa ler</td></tr>
+                <tr><td style="overflow-wrap:break-word">Em um iframe</td><td style="overflow-wrap:break-word">sim</td><td style="overflow-wrap:break-word">pôr um sistema antigo dentro do novo</td></tr>
+                <tr><td style="overflow-wrap:break-word"><b>No navegador</b></td><td style="overflow-wrap:break-word">sim</td><td style="overflow-wrap:break-word">telas com muita interação, depois do login</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>No build, o host declara as partes como dependências e o empacotador gera um bundle só, com um deploy só. No servidor ou na borda, o HTML é montado antes de chegar ao navegador: cada fragmento vem de um serviço do time, com timeout próprio. No iframe, cada parte tem documento, JavaScript e CSS isolados, e a conversa entre elas passa por <code>postMessage</code>. Em runtime, o shell resolve a URL do remote, baixa o módulo e o renderiza no mesmo DOM, compartilhando o framework.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque escolher a primeira e chamar de micro front-end traz o trabalho da divisão sem o ganho.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="quando a página é montada">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <p>Escolha por <b>página</b>, e não para o site inteiro:</p>
+            <ol>
+              <li>Precisa aparecer no Google e abrir rápido? No servidor.</li>
+              <li>É área logada, com muita interação? No navegador.</li>
+              <li>É um sistema antigo que você não vai refazer? Iframe.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p><b>No servidor</b>, ele pede um pedaço de HTML a cada time e monta a página. O navegador recebe tudo pronto.</p>
+            <p><b>No iframe</b>, há uma página dentro da outra, bem separadas. O preço: links, altura e teclado dão trabalho.</p>
+            <p><b>No navegador</b>, o <a href="#mfe-01">shell</a> baixa o código de cada parte e põe na mesma página. É o que o resto deste caderno mostra.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="quando a página é montada">
           <text x="360" y="30" class="bt">quando a página é montada</text>
           <rect x="20" y="60" width="150" height="90" rx="10" class="b4"/><text x="95" y="96" class="bt">build</text><text x="95" y="122" class="bs">um deploy só</text>
           <path d="M172,105 L192.66666666666666,105" class="lt"/><path d="M192.66666666666666,105 L184.66666666666666,101 L184.66666666666666,109 Z" class="ht"/>
@@ -590,47 +584,42 @@ export const routes: Routes = [
           <path d="M525.3333333333333,105 L545.9999999999999,105" class="lt"/><path d="M545.9999999999999,105 L537.9999999999999,101 L537.9999999999999,109 Z" class="ht"/>
           <rect x="550" y="60" width="150" height="90" rx="10" class="b1"/><text x="625" y="96" class="bt">navegador</text><text x="625" y="122" class="bs">iframe ou runtime</text>
           <text x="360" y="190" class="bs">build não dá deploy independente; servidor e borda ajudam SEO; runtime dá interação rica</text>
-        </svg><figcaption>Quanto mais para a direita, mais tarde a integração acontece e mais independente é o deploy de cada time</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Escolher a forma de integração pelo que a tela precisa: SEO e primeira pintura rápida pedem servidor ou borda; isolamento forte de um sistema legado pede iframe; uma área logada muito interativa pede runtime no navegador.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>A estratégia define o que o time ganha. Escolher composição no build e chamar de micro frontend dá o custo da divisão sem o benefício do deploy independente. Uma mesma aplicação pode, e costuma, combinar estratégias diferentes por área.</p>
-          </div>
+        </svg><figcaption>Quanto mais tarde as partes se juntam, mais livre é cada time.</figcaption></figure>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>Composição no servidor com Spring: o controller busca o HTML de cada time e monta a página. O fragmento opcional tem tratamento de falha, para não derrubar a página inteira.</p>
-          <pre style="margin-top:10px"><code>@Controller
-class PaginaProdutoController {
-
-  private final RestClient rest = RestClient.create();
-
-  @GetMapping("/produto/{id}")
-  String pagina(@PathVariable String id, Model model) {
-    // fragmento obrigatório: sem ele a página não faz sentido
-    model.addAttribute("detalhe", rest.get()
-        .uri("http://catalogo/fragmentos/produto/{id}", id)
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>Juntar no servidor, com Spring. Repare no que acontece se as recomendações falharem:</p>
+            <pre><code class="language-java">@GetMapping("/produto/{id}")
+String pagina(@PathVariable long id, Model model) {
+    // sem o detalhe, a página não faz sentido: se falhar, é erro
+    model.addAttribute("detalhe", http.get()
+        .uri("http://catalogo/pedacos/produto/{id}", id)
         .retrieve().body(String.class));
-    // fragmento opcional: se falhar, a página sai sem ele
-    model.addAttribute("recomendacoes",
-        fragmentoOuVazio("http://recomendacao/fragmentos/produto/" + id));
-    return "produto";   // no template: &lt;div th:utext="${detalhe}"&gt;&lt;/div&gt;
-  }
 
-  private String fragmentoOuVazio(String url) {
+    // sem as recomendações, a página ainda serve
+    model.addAttribute("recomendacoes", pedacoOuVazio(id));
+    return "produto";
+}
+
+private String pedacoOuVazio(long id) {
     try {
-      return rest.get().uri(url).retrieve().body(String.class);
+        return http.get().uri("http://recomendacao/pedacos/produto/{id}", id)
+            .retrieve().body(String.class);
     } catch (RestClientException e) {
-      return "";
+        return "";
     }
-  }
 }</code></pre>
+            <p>O <code>http</code> é um <code>RestClient</code> com <a href="../trilhas/arquitetura.html">tempo limite</a> curto. Sem ele, um time lento atrasa a página de todos.</p>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Pacote npm chamado de micro front-end.</b> Pergunte: preciso publicar o projeto principal? Se sim, não é.</li>
+              <li><b>Iframe para tudo.</b> Bom para casos isolados, ruim para o site inteiro.</li>
+              <li><b>Pedaço no servidor sem tempo limite.</b> O mais lento decide a velocidade da página.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -641,66 +630,18 @@ class PaginaProdutoController {
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> o custo de dividir e quando vale a pena está em <a href="../trilhas/arquitetura.html#a2">Arquitetura de Software</a>; o BFF, que costuma fazer a composição no servidor, está em <a href="../trilhas/arquitetura.html#f5">BFF Pattern</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Chamar pacote npm de micro frontend:</b> se integrar exige rebuild e release do app principal, o deploy não é independente. É modularização, que tem valor, mas não é o que o nome promete.</li>
-            <li><b>Iframe como solução geral:</b> resolve isolamento, mas complica rotas e links diretos, altura da página, acessibilidade, foco do teclado e SEO.</li>
-            <li><b>Fragmento no servidor sem timeout:</b> um time lento atrasa a página de todos. Cada fragmento precisa de timeout curto e de uma resposta vazia como plano B.</li>
-            <li><b>Inserir HTML de origem não confiável:</b> <code>th:utext</code> não escapa o conteúdo. Use só com fragmentos de serviços internos que você controla.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Estratégias de Composição</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>Quando integrar</b>
-                  <p>Build, servidor, borda ou navegador: quanto mais tarde a integração, mais independente é o deploy.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>Pelo que a tela precisa</b>
-                  <p>SEO e primeira pintura pedem servidor ou borda; isolamento pede iframe; interação rica pede runtime.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Combinar é normal</b>
-                  <p>Uma loja pode compor a página de produto no servidor e a área logada em runtime.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A pergunta</b><p>Quando as partes se juntam?</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Na montagem</b><p>Uma publicação só. A fila continua.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Depois</b><p>No servidor, em iframe ou no navegador. Cada time publica sozinho.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Micro frontend obriga a carregar tudo no navegador com Module Federation? Não. Composição no servidor e na borda também são micro frontends, desde que cada time publique o seu fragmento sozinho.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Pergunte primeiro o que a tela precisa (SEO, isolamento, interação) e só depois escolha a ferramenta de integração.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-05">
             <div class="te-header">
@@ -714,19 +655,13 @@ class PaginaProdutoController {
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> A página de detalhe de produto de um e-commerce é montada por três times (detalhe, preço e recomendações). Ela precisa aparecer bem no Google e pintar rápido em celulares fracos. Cada time quer publicar sozinho.</p>
-              <p class="te-instrucao">Qual estratégia de composição atende melhor esses requisitos?</p>
+              <p class="te-pergunta">A página de cada produto das entregas precisa aparecer no Google. Dois times cuidam dela e querem publicar em separado.</p>
+            <p class="te-instrucao">Onde juntar as partes?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="true" data-rationale="O HTML chega pronto, o que ajuda SEO e primeira pintura, e cada time continua publicando o seu fragmento.">
-                  <span class="te-letter">A</span> Composição no servidor ou na borda, com timeout e plano B para o fragmento de recomendações.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Integrar no build obriga um release conjunto, e o requisito de publicar sozinho deixa de ser atendido.">
-                  <span class="te-letter">B</span> Cada time publica a sua parte como pacote npm versionado, e o app principal importa e compila tudo junto, gerando um bundle único otimizado.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Iframes isolam bem, mas atrapalham SEO, altura da página e desempenho em celulares fracos.">
-                  <span class="te-letter">C</span> Cada parte num iframe separado, carregado no navegador.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O Google recebe a página pronta, e cada time publica o seu pedaço."><span class="te-letter">A</span> No servidor, que monta o HTML com o pedaço de cada time.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O Google leria bem, e a publicação voltaria a ser uma só."><span class="te-letter">B</span> Na montagem do projeto, com um pacote npm para cada time.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Eles ficam livres, e o Google vê páginas separadas."><span class="te-letter">C</span> Em dois iframes, um para cada time, dentro da mesma página.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -735,12 +670,12 @@ class PaginaProdutoController {
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Qual estratégia de composição não permite deploy independente?</p>
-                <span class="tf-hint">Pense em quem precisa ser recompilado →</span>
+                <p class="tf-pergunta">Como saber se é micro front-end de verdade?</p>
+                <span class="tf-hint">Dica: o jornal →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">A composição no build (cada parte como pacote npm importado pelo app principal). Qualquer mudança exige rebuild e release do app inteiro, então o deploy continua único.</p>
+                <p class="tf-resposta">Um time consegue publicar a sua parte <b>sem publicar o projeto principal</b>? Com pacotes juntados na montagem, não.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -763,30 +698,56 @@ class PaginaProdutoController {
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Uma equipe migrou suas aplicações corporativas para o build system moderno do Angular baseado em esbuild e Vite, alcançando uma aceleração de 75% nos tempos de compilação. No entanto, o sistema legado de Micro Frontends utilizava o Module Federation Plugin proprietário do Webpack, que não funcionava com esbuild. A adoção de Native Federation desbloqueou o uso do novo compilador de alta performance preservando 100% da federação dinâmica em produção sem alterar os contratos dos micro frontends.</p>
+          <b>Um caso para começar</b>
+          <p>O shell da loja precisa buscar o catálogo em outro endereço, na hora. E os dois usam Angular. O navegador vai baixar o Angular <b>duas vezes</b>? Quem diz a ele onde está cada coisa?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> Native Federation é uma tecnologia criada por Manfred Steyer para implementar federação de módulos em micro frontends de forma completamente agnóstica de empacotador. Em vez de depender de patches internos proprietários do Webpack, o Native Federation utiliza padrões W3C oficiais: ECMAScript Modules (ESM) nativos do navegador e W3C Import Maps. Isso permite federar aplicações construídas com Vite, esbuild, Rollup ou Webpack sem prender o projeto a um empacotador.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Uma lista de endereços que o próprio navegador entende, o <b>import map</b>: "quando alguém pedir <code>@angular/core</code>, busque <b>aqui</b>".</p>
+            <p>O <b>Native Federation</b> é a ferramenta que monta essa lista. Shell e remotes pedem pelo mesmo nome e recebem o mesmo arquivo, baixado uma vez.</p>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>A Lista Telefônica do Prédio.</b> O Module Federation antigo do Webpack era como ter um mensageiro particular com código secreto que só entregava pacotes se você contratasse o serviço da mesma transportadora. O Native Federation com Import Maps é uma lista telefônica pública afixada no saguão: qualquer mensageiro moderno lê o endereço padronizado e entrega a encomenda na porta certa sem exigir intermediários exclusivos.</p>
+          <p><b>Analogia do mundo real:</b> O quadro na entrada de um prédio: "dentista, sala 302". Quem chega lê o quadro. Se o dentista muda de sala, troca-se o quadro, e não os cartões de visita.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>O Module Federation revolucionou a indústria com o Webpack 5 em 2020, mas acoplou fortemente os projetos à arquitetura interna do Webpack. Com a chegada de ferramentas mais rápidas, escritas em Go e Rust (como esbuild e Vite), a comunidade precisava de uma solução de federação baseada em padrões abertos da web.</p>
-            <div class="repl"><b>Veio substituir:</b> a dependência obrigatória do runtime proprietário do Webpack ContainerPlugin para carregar módulos remotos.</div>
+            <h4>Para que serve?</h4>
+            <p>Duas coisas ao mesmo tempo:</p>
+            <ul>
+              <li>achar o código dos outros times na hora em que ele é pedido;</li>
+              <li><b>não repetir</b> o que todos usam, como o framework.</li>
+            </ul>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>No build, o Native Federation analisa as dependências compartilhadas e os módulos expostos, gerando artefatos ESM nativos. No runtime, o navegador recebe um &lt;script type="importmap"&gt; que mapeia aliases de pacotes (como '@angular/core') para URLs absolutas em CDN. Ao chamar import(), o carregador de módulos do navegador resolve o nome pelo import map, baixa o módulo e reaproveita o que já foi carregado.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque antes isso só existia dentro do Webpack, com o Module Federation. Quem trocava de ferramenta de montagem perdia tudo. O import map é do <b>navegador</b>, e por isso funciona com qualquer uma.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Native Federation e W3C Import Maps">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Em cada projeto: <code>ng add @angular-architects/native-federation</code>.</li>
+              <li>Diga se ele é o shell ou um remote.</li>
+              <li>No shell, liste onde está cada remote.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>Ao montar, cada projeto gera um arquivo pequeno, o <code>remoteEntry.json</code>. Ele diz: "ofereço estas partes e uso estas bibliotecas, nestas versões".</p>
+            <p>Ao abrir o site:</p>
+            <ol>
+              <li>O shell lê a lista de remotes.</li>
+              <li>Lê o <code>remoteEntry.json</code> de cada um.</li>
+              <li>Junta tudo em um import map.</li>
+              <li>Só então inicia a aplicação.</li>
+            </ol>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Native Federation e W3C Import Maps">
           <rect x="20" y="24" width="200" height="170" rx="10" class="b3"/>
           <text x="120" y="50" class="bt">W3C Import Map no Browser</text>
           <text x="120" y="80" class="bs">{ "imports": {</text>
@@ -803,35 +764,37 @@ class PaginaProdutoController {
           <rect x="506" y="70" width="174" height="40" rx="6" class="b2"/><text x="593" y="94" class="bs">Zero Webpack Runtime</text>
           <text x="495" y="136" class="bt">import('mfe/Nav') carrega direto via HTTP</text>
           <text x="495" y="162" class="bs">Deduplicação de memória automática gerenciada pelo motor JS</text>
-        </svg><figcaption>Mecanismo do Native Federation: W3C Import Map instrui o browser a resolver ESM nativo sem código proprietário de empacotador</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Permitir o uso de empacotadores modernos ultrarrápidos (Vite, esbuild, Rspack) em arquiteturas de micro frontends, eliminando a dependência do Webpack e acelerando drasticamente o ciclo de desenvolvimento (HMR).</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>Adotar padrões oficiais do W3C garante longevidade arquitetural. As primitivas de ESM e Import Maps são suportadas nativamente por todos os navegadores modernos, reduzindo o volume de código de runtime enviado aos usuários.</p>
-          </div>
+        </svg><figcaption>O navegador consulta o mapa e busca cada parte no endereço certo.</figcaption></figure>
+            <p>O último passo explica um arquivo estranho que aparece no projeto, o <code>bootstrap.ts</code>. O código da aplicação fica nele porque precisa esperar o mapa ficar pronto.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>O shell inicializa a federação antes de subir a aplicação. O manifesto diz onde está o <code>remoteEntry.json</code> de cada remote; a partir dele a biblioteca monta o import map.</p>
-          <pre style="margin-top:10px"><code>// shell: main.ts
-import { initFederation } from '@angular-architects/native-federation';
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>No shell, <code>main.ts</code>:</p>
+            <pre><code class="language-typescript">import { initFederation } from '@angular-architects/native-federation';
 
-initFederation('federation.manifest.json')
-  .catch(err =&gt; console.error(err))
-  .then(() =&gt; import('./bootstrap'))   // a aplicação de verdade sobe depois
-  .catch(err =&gt; console.error(err));
-
-// shell: public/federation.manifest.json
-{
+initFederation('federation.manifest.json')     // monta o mapa
+  .then(() =&gt; import('./bootstrap'))           // depois inicia a aplicação
+  .catch(err =&gt; console.error(err));</code></pre>
+            <p>A lista, <code>federation.manifest.json</code>:</p>
+            <pre><code class="language-json">{
   "catalogo": "http://localhost:4201/remoteEntry.json",
   "checkout": "http://localhost:4202/remoteEntry.json"
 }</code></pre>
+            <p>E o mapa que o navegador recebe, resumido:</p>
+            <pre><code class="language-json">{ "imports": {
+    "@angular/core": "http://localhost:4200/_angular_core.js",
+    "catalogo/Component": "http://localhost:4201/Component.js"
+} }</code></pre>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>CORS.</b> O remote está em outro endereço e precisa permitir o do shell. É o primeiro erro de quase todo mundo.</li>
+              <li><b>Importar algo no <code>main.ts</code> antes do mapa.</b> O navegador ainda não sabe onde procurar.</li>
+              <li><b>Seguir um tutorial do Webpack.</b> As ideias são as mesmas. Os arquivos e comandos, não.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -842,66 +805,18 @@ initFederation('federation.manifest.json')
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> a decisão de quando dividir um sistema, e o custo de dividir, está em <a href="../trilhas/arquitetura.html#a2">Arquitetura de Software</a>; a estrutura de pipeline e entrega contínua está em <a href="conceitos-backend.html#h2">A Imagem Docker e Deploy</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Bloqueio por CORS no servidor de módulos remotos:</b> arquivos ESM carregados de origens distintas falham se o servidor HTTP não enviar o cabeçalho Access-Control-Allow-Origin; libere a origem do shell, não <code>*</code>.</li>
-            <li><b>Esquecer o polyfill em navegadores antigos:</b> páginas quebram silenciosamente sem es-module-shims em navegadores corporativos desatualizados.</li>
-            <li><b>Duplicação por caminhos de importação divergentes:</b> importar 'lodash' em um remote e 'lodash/fp' em outro sem mapeamento adequado pode anular a deduplicação de módulos.</li>
-            <li><b>Falta de cabeçalhos de cache imutável:</b> módulos com nomes não hasheados podem causar inconsistências de versão no cache do navegador após deploys.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Native Federation e Import Maps</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>Agnóstico de Bundler</b>
-                  <p>Funciona com Vite, esbuild, Rollup e Webpack porque opera sobre o padrão oficial ECMAScript Modules.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>W3C Import Maps</b>
-                  <p>Mapeia nomes de pacotes para URLs HTTP em tempo de execução, permitindo que o navegador resolva dependências diretamente.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Deduplicação Nativa</b>
-                  <p>O próprio motor JavaScript do navegador garante que módulos resolvidos para a mesma URL sejam instanciados uma única vez.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Import map</b><p>Uma lista do navegador: este nome fica neste endereço.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Native Federation</b><p>Monta essa lista a partir de cada projeto.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Sem repetir</b><p>Todos pedem pelo mesmo nome e usam o mesmo arquivo.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>O Native Federation precisa de um servidor Node.js intermediário para traduzir os módulos em tempo de execução? Não! O Native Federation opera 100% no cliente (browser) via Import Maps e requisições HTTP estáticas, rodando perfeitamente sobre CDNs simples como S3 ou Cloudflare Pages.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Webpack Module Federation amarrava ao compilador; Native Federation amarra ao padrão W3C da Web.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-02">
             <div class="te-header">
@@ -915,19 +830,13 @@ initFederation('federation.manifest.json')
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Durante a migração de um projeto corporativo de Webpack para Vite com Native Federation, o desenvolvedor nota que ao tentar carregar um componente remoto de outro domínio na nuvem, o navegador emite um erro de bloqueio de rede no console.</p>
-              <p class="te-instrucao">Qual é a causa mais provável desse erro e como solucioná-lo?</p>
+              <p class="te-pergunta">No site de entregas, o shell abre. Ao entrar no remote, a tela fica vazia, e o console mostra um erro de <code>Access-Control-Allow-Origin</code>.</p>
+            <p class="te-instrucao">O que falta?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="true" data-rationale="Módulos ESM são carregados em modo CORS: sem o cabeçalho liberando a origem do shell, o navegador bloqueia.">
-                  <span class="te-letter">A</span> O servidor do remote não envia o cabeçalho de CORS liberando a origem do shell; módulos ESM de outra origem exigem CORS.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Import Maps aceitam URLs de outras origens; o que falta é o servidor liberar CORS.">
-                  <span class="te-letter">B</span> Import Maps só funcionam com módulos da mesma origem, então o remote precisa ser servido pelo mesmo domínio do shell.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="import() dinâmico funciona nos navegadores modernos; erro de rede ao carregar de outra origem é CORS.">
-                  <span class="te-letter">C</span> O navegador bloqueia import() dinâmico em produção; é preciso trocar por uma tag script comum.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="É o CORS. O navegador bloqueia módulos de outro endereço sem essa permissão."><span class="te-letter">A</span> O servidor do remote permitir pedidos vindos do endereço do shell.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Isso criaria outro erro. O navegador nem saberia o endereço."><span class="te-letter">B</span> O shell importar o remote no <code>main.ts</code>, antes de montar o mapa.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Não precisa. O import map é do navegador, e não da ferramenta."><span class="te-letter">C</span> O remote usar a mesma ferramenta de montagem que o shell usa.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -936,12 +845,12 @@ initFederation('federation.manifest.json')
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Como o W3C Import Maps permite que micro frontends compartilhem dependências sem o Webpack?</p>
-                <span class="tf-hint">Pense em como o navegador traduz import 'react' para uma URL real em tempo de execução →</span>
+                <p class="tf-pergunta">O que é um import map?</p>
+                <span class="tf-hint">Dica: o quadro na entrada do prédio →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">O Import Map define um mapa JSON no HTML que associa nomes de pacotes (como 'react' ou '@angular/core') a URLs estáticas de módulos ESM compilados. Quando qualquer micro frontend invoca import 'react', o próprio navegador consulta o mapa e reutiliza o módulo já carregado na memória.</p>
+                <p class="tf-resposta">Uma <b>lista do navegador</b>: este nome fica neste endereço. Com ela, shell e remotes usam a <b>mesma cópia</b> das bibliotecas.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -958,30 +867,54 @@ initFederation('federation.manifest.json')
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Em uma aplicação de portal financeiro, o Shell carregava a biblioteca de estado global na versão 2.1 e um micro frontend remoto carregava a versão 1.8. Como a biblioteca dependia de contexto único na janela global, a aplicação disparava o erro fatal 'Multiple instances of state runtime detected' e travava a navegação do usuário. A configuração estrita de singleton: true e strictVersion: true no federation.config.js interceptou a incompatibilidade em tempo de teste e forçou o alinhamento da dependência compartilhada.</p>
+          <b>Um caso para começar</b>
+          <p>O shell usa o Angular em uma versão, e o catálogo, em outra. Os dois foram baixados. O menu não reage aos cliques vindos do catálogo, e o login some em algumas telas. <b>Nenhum erro claro.</b> O que está em dobro?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> O arquivo federation.config.js é o manifesto de configuração declarativa do Native Federation que define as fronteiras e contratos de um micro frontend. Ele determina a identidade da aplicação (name), quais componentes ou rotas são tornados públicos para consumo externo (exposes), quais remotos são consumidos (remotes) e como as bibliotecas npm de terceiros são compartilhadas e deduplicadas em tempo de execução (shared).</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>O framework. Com duas cópias na memória, cada uma tem a própria lista de componentes, as próprias rotas e o próprio estado. Uma não enxerga a outra.</p>
+            <p>O <code>federation.config.js</code> evita isso. É o <b>contrato</b> de cada projeto: o que ele oferece e o que divide com os outros.</p>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>O Contrato de Locação e Regimento Interno.</b> Em um edifício compartilhado, o regimento especifica quais áreas são públicas para todos os moradores (exposes), onde estão os prestadores de serviço terceirizados (remotes) e quais regras são inegociáveis para evitar caos predial: apenas uma empresa cuida dos elevadores (singleton) e qualquer desvio no padrão de segurança interdita a operação (strictVersion).</p>
+          <p><b>Analogia do mundo real:</b> Dois relógios de ponto em uma empresa. Você marca a entrada em um, e o outro diz que você faltou. Precisa haver um só.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>Nos primórdios das arquiteturas distribuídas no navegador, o compartilhamento de código dependia de scripts globais injetados em tags &lt;script&gt; e objetos colidindo em window. Esse modelo causava sobrescritas acidentais de versões e bugs silenciosos impossíveis de rastrear.</p>
-            <div class="repl"><b>Veio substituir:</b> scripts globais em window sem controle de versão semântica e duplicação descontrolada de frameworks em memória.</div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Campo</td><td style="overflow-wrap:break-word">O que diz</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word"><code>name</code></td><td style="overflow-wrap:break-word">quem sou eu</td></tr>
+                <tr><td style="overflow-wrap:break-word"><code>exposes</code></td><td style="overflow-wrap:break-word">o que <b>ofereço</b> aos outros</td></tr>
+                <tr><td style="overflow-wrap:break-word"><code>shared</code></td><td style="overflow-wrap:break-word">o que <b>divido</b> com eles</td></tr>
+                <tr><td style="overflow-wrap:break-word"><code>singleton</code></td><td style="overflow-wrap:break-word">desta biblioteca, só pode haver <b>uma</b></td></tr>
+                <tr><td style="overflow-wrap:break-word"><code>strictVersion</code></td><td style="overflow-wrap:break-word">se a versão não combina, avise com erro</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>O federation.config.js é lido pelo plugin de build para gerar os metadados da federação (o <code>remoteEntry.json</code>, com os módulos expostos e as dependências compartilhadas) e o import map usado em tempo de execução. Ao configurar singleton: true, o runtime assegura que apenas uma instância da biblioteca seja mantida na memória. O atributo strictVersion: true emite erro explícito caso o remote exija uma faixa SemVer incompatível.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque sem o <code>strictVersion</code> a falha é silenciosa, como no caso. Com ele, aparece um erro com os dois números de versão, na hora do teste.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="federation.config.js Contrato Declarativo">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <p>Pergunte de cada biblioteca: <b>ela guarda algo na memória?</b></p>
+            <ul>
+              <li><b>Guarda</b>, como o framework, as rotas e o login: <code>singleton</code> e <code>strictVersion</code>.</li>
+              <li><b>Não guarda</b>, como uma de formatar datas: divida se for grande. Duas versões podem conviver.</li>
+            </ul>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>Ao <a href="#mfe-02">montar o mapa</a>, o Native Federation compara as versões de todos. Se combinam, escolhe uma, e todos usam. "Combinar" segue o <a href="git.html#g2">versionamento semântico</a>: 20.1 e 20.3 combinam. 20 e 21, não.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="federation.config.js Contrato Declarativo">
           <rect x="20" y="24" width="220" height="170" rx="10" class="b2"/>
           <text x="130" y="50" class="bt">federation.config.js</text>
           <text x="130" y="78" class="bs">name: 'mfe-checkout'</text>
@@ -999,36 +932,43 @@ initFederation('federation.manifest.json')
           <rect x="316" y="114" width="384" height="60" rx="8" class="b4"/>
           <text x="508" y="140" class="bt">strictVersion: true</text>
           <text x="508" y="160" class="bs">Bloqueia e loga erro se houver divergência SemVer maior</text>
-        </svg><figcaption>Mecânica de federation.config.js: controle unificado de componentes expostos e salvaguardas de versão compartilhada</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Garantir integridade arquitetural em tempo de execução, impedindo que múltiplos bundles carreguem instâncias duplicadas de bibliotecas sensíveis a estado ou versões mutuamente incompatíveis.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>Bibliotecas como React, Angular Router e stores globais mantêm estados em instâncias de memória do módulo. Carregar duas instâncias quebra a reatividade da interface e pode causar vazamento crítico de memória no navegador.</p>
-          </div>
+        </svg><figcaption>Uma cópia só na memória, e um erro claro quando as versões não combinam.</figcaption></figure>
+            <p>E o que oferecer em <code>exposes</code>? O <b>mínimo</b>. Tudo o que está ali é um compromisso: outro time usa, e mudar o nome quebra a tela dele. Uma página ou um conjunto de rotas costuma bastar.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>Em vez de compartilhar tudo, declare só o que precisa ser instância única e deixe de fora o que o remote não usa. Depois confira no DevTools (aba Network) se o framework baixou uma vez só.</p>
-          <pre style="margin-top:10px"><code>// remote checkout: federation.config.js
-const { withNativeFederation, share } = require('@angular-architects/native-federation/config');
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>O contrato do checkout:</p>
+            <pre><code class="language-javascript">const { withNativeFederation, share } =
+  require('@angular-architects/native-federation/config');
+
+const unica = { singleton: true, strictVersion: true, requiredVersion: 'auto' };
 
 module.exports = withNativeFederation({
   name: 'checkout',
-  exposes: { './routes': './src/app/checkout.routes.ts' },
+
+  exposes: {
+    './routes': './src/app/checkout.routes.ts',      // só isto é público
+  },
+
   shared: share({
-    '@angular/core':   { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-    '@angular/common': { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-    '@angular/router': { singleton: true, strictVersion: true, requiredVersion: 'auto' },
-    '@loja/auth':      { singleton: true, strictVersion: true, requiredVersion: 'auto' },
+    '@angular/core':   unica,
+    '@angular/common': unica,
+    '@angular/router': unica,
+    '@orderflow/auth': unica,                        // o login é um só
   }),
-  skip: ['rxjs/ajax', 'rxjs/fetch', 'rxjs/testing', 'rxjs/webSocket'],
 });</code></pre>
+            <p>O <code>'auto'</code> lê a versão do seu <code>package.json</code>.</p>
+            <p>Para conferir, abra o site com a aba Network. O <code>@angular/core</code> deve aparecer <b>uma vez</b>.</p>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Framework sem <code>singleton</code>.</b> Duas cópias, e defeitos sem explicação.</li>
+              <li><b><code>strictVersion</code> em tudo.</b> Uma biblioteca pequena passa a impedir a tela de abrir.</li>
+              <li><b>Oferecer componentes demais.</b> Cada um é uma promessa que você precisa manter.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -1055,66 +995,18 @@ module.exports = withNativeFederation({
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> o versionamento semântico e contratos de release estão em <a href="git.html#g2">SemVer no Git</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Não marcar o framework de UI como singleton: true:</b> carregar duas versões do React quebra o uso de Hooks com o erro 'Invalid hook call'.</li>
-            <li><b>strictVersion excessivamente rígido em utilitários menores:</b> usar strictVersion em bibliotecas de formatação de texto força quebras desnecessárias por diferenças de patch.</li>
-            <li><b>Expor componentes acoplados a contextos privados:</b> exportar um componente que depende de um Provider que só existe dentro do remote causará erro ao renderizar no Shell.</li>
-            <li><b>Esquecer de configurar a propriedade skip:</b> não filtrar módulos puramente de build ou sub-pacotes inexistentes pode gerar erros durante o processamento do import map.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: federation.config.js</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>exposes e remotes</b>
-                  <p>Define o catálogo público de módulos exportados e as fontes de onde os fragmentos remotos são consumidos.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>singleton: true</b>
-                  <p>Exige rigorosamente que apenas uma única instância da biblioteca resida na memória da aplicação.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>strictVersion: true</b>
-                  <p>Valida faixas SemVer e bloqueia execução com erro audível se houver divergência incompatível de versão.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>exposes</b><p>O que ofereço. Quanto menos, melhor.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>singleton</b><p>Só uma cópia na memória. Para quem guarda estado.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>strictVersion</b><p>Um erro claro, no lugar de um defeito silencioso.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>O que acontece se uma biblioteca compartilhada não estiver configurada como singleton: true? Cada micro frontend (Host e Remote) fará o download e executará sua própria cópia independente da biblioteca, duplicando o consumo de memória e quebrando qualquer contexto global ou store compartilhado.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Bibliotecas com estado (React, Router, Store) são singleton: true; bibliotecas utilitárias puras (lodash, date-fns) toleram duplicação pontual.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-03">
             <div class="te-header">
@@ -1128,19 +1020,13 @@ module.exports = withNativeFederation({
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Ao carregar um micro frontend de carrinho de compras dentro do Shell da aplicação, o console do navegador acusa o seguinte erro clássico: 'Error: Invalid hook call. Hooks can only be called inside the body of a function component'.</p>
-              <p class="te-instrucao">Qual foi o erro de configuração no federation.config.js e como corrigi-lo?</p>
+              <p class="te-pergunta">No site de entregas, dois remotes usam uma biblioteca de formatar CEP, em versões diferentes. Ela não guarda nada.</p>
+            <p class="te-instrucao">Como configurar?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="false" data-rationale="O build do Native Federation compila os módulos expostos; o erro de hooks não vem daí.">
-                  <span class="te-letter">A</span> O remote expôs o componente em TypeScript; é preciso expor apenas arquivos .js já compilados.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="strictVersion só confere a faixa de versão; quem garante uma única instância é singleton.">
-                  <span class="te-letter">B</span> Faltou strictVersion: true no React, que garantiria uma única instância.
-                </button>
-                <button class="te-opt" type="button" data-correct="true" data-rationale="Hooks dependem de uma única instância do React; com duas, o componente do remote chama hooks numa instância que não está renderizando.">
-                  <span class="te-letter">C</span> O React foi carregado duas vezes (uma pelo shell e outra pelo remote); falta singleton: true para react e react-dom no shared.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A diferença de versão impediria a tela de abrir, sem motivo."><span class="te-letter">A</span> Com <code>singleton</code> e <code>strictVersion</code>, como o framework.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Um passaria a depender da publicação do outro."><span class="te-letter">B</span> Pondo a biblioteca em <code>exposes</code> de um dos dois remotes.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Ela não guarda estado. O preço é só baixar um pouco a mais."><span class="te-letter">C</span> Sem exigir cópia única, porque as duas podem conviver.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -1149,12 +1035,12 @@ module.exports = withNativeFederation({
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Qual a diferença entre as propriedades singleton: true e strictVersion: true no federation.config.js?</p>
-                <span class="tf-hint">Pense em número de instâncias na memória versus validação semântica de versões compatíveis →</span>
+                <p class="tf-pergunta">Quais bibliotecas precisam de <code>singleton</code>?</p>
+                <span class="tf-hint">Dica: os dois relógios de ponto →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">singleton: true garante que o navegador instancie apenas uma cópia da biblioteca na memória, reutilizando a versão mais alta carregada. strictVersion: true valida se essa versão atende a faixa SemVer especificada; caso haja incompatibilidade de major version, o carregamento é bloqueado com erro.</p>
+                <p class="tf-resposta">As que <b>guardam algo na memória</b>: o framework, as rotas, o login. Com duas cópias, uma não enxerga a outra.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -1171,30 +1057,57 @@ module.exports = withNativeFederation({
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>O CDN que servia o remote de Recomendações ficou fora do ar por 20 minutos. Como o shell carregava todos os remotes na inicialização, sem tratar erro, a loja inteira abriu em branco, inclusive o checkout, que não tinha nada a ver com recomendações. Depois da correção, o shell passou a carregar cada remote só na rota dele e a mostrar um aviso no lugar do remote que falha. No incidente seguinte, só a caixa de recomendações sumiu.</p>
+          <b>Um caso para começar</b>
+          <p>O servidor das recomendações cai por vinte minutos. É uma caixinha no canto da página. Só que o <b>site inteiro</b> abre em branco, até o checkout. Ninguém compra. O que o checkout tem a ver com as recomendações?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> O shell é a única parte que todo usuário carrega, então ele precisa ser pequeno e aguentar falhas dos outros. Três práticas fazem isso: ler a lista de remotes de um <b>manifesto</b> buscado em runtime (para trocar versão ou ambiente sem rebuild), carregar cada remote <b>só quando a rota pede</b> e ter um <b>plano B</b> para quando o remote não carrega ou quebra ao renderizar.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Nada. O problema é o shell: ele carregava <b>todas</b> as partes ao abrir e não sabia o que fazer se uma falhasse.</p>
+            <p>Um shell que aguenta falhas faz três coisas:</p>
+            <ul>
+              <li>lê os endereços em uma <b>lista</b>, na hora;</li>
+              <li>busca cada parte só quando ela é <b>pedida</b>;</li>
+              <li>tem um <b>plano B</b> para cada uma.</li>
+            </ul>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>O quadro de embarque do aeroporto.</b> O aeroporto não decora de quais portões saem os voos: ele lê o quadro, que a companhia atualiza quando muda o portão. Quando um voo atrasa, o quadro mostra "atrasado" naquela linha, e o resto do aeroporto continua funcionando.</p>
+          <p><b>Analogia do mundo real:</b> O painel de voos do aeroporto. Um voo cancelado aparece como cancelado, na linha dele. O aeroporto não fecha.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>Nas primeiras configurações de federação, as URLs dos remotes ficavam fixas no build do shell. Trocar o ambiente ou apontar para uma versão nova exigia recompilar e publicar o shell, o que contrariava a ideia de deploy independente. Os manifestos carregados em runtime resolveram isso.</p>
-            <div class="repl"><b>Veio substituir:</b> URLs de remotes fixadas no código do shell e o carregamento de todos os remotes na abertura da página.</div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Prática</td><td style="overflow-wrap:break-word">O que evita</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Lista lida na hora</td><td style="overflow-wrap:break-word">publicar o shell a cada versão de um remote</td></tr>
+                <tr><td style="overflow-wrap:break-word">Buscar só quando pedem</td><td style="overflow-wrap:break-word">uma abertura lenta, e uma falha que atinge todos</td></tr>
+                <tr><td style="overflow-wrap:break-word">Plano B</td><td style="overflow-wrap:break-word">a tela em branco</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>Na inicialização, o shell busca o manifesto (nome do remote → URL do <code>remoteEntry.json</code>) e o entrega ao <code>initFederation</code>, que registra os remotes no import map. Nada dos remotes é baixado ainda. Quando o usuário entra numa rota, <code>loadRemoteModule</code> baixa o módulo. Se a promessa falhar (404, CORS, timeout), o <code>catch</code> devolve um componente de fallback. Erros durante a renderização ficam com o tratamento de erro do framework (o <code>ErrorHandler</code> no Angular, o error boundary no React).</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque o shell é a única parte que <b>todo mundo</b> abre. E porque, com vários times publicando todo dia, alguma parte sempre vai falhar.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="o shell não sabe de antemão onde os remotes estão">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Em cada rota de remote, ponha um <code>.catch</code>.</li>
+              <li>Nele, mostre um aviso pequeno no lugar daquela parte.</li>
+              <li>Teste: <b>desligue</b> um remote e abra o site.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>A lista é um arquivo com o nome de cada remote e o endereço da versão atual. Ela se chama <b>manifesto</b>.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="o shell não sabe de antemão onde os remotes estão">
           <text x="360" y="30" class="bt">o shell não sabe de antemão onde os remotes estão</text>
           <rect x="20" y="60" width="150" height="90" rx="10" class="b2"/><text x="95" y="96" class="bt">manifesto</text><text x="95" y="122" class="bs">nome → URL</text>
           <path d="M172,105 L192.66666666666666,105" class="lt"/><path d="M192.66666666666666,105 L184.66666666666666,101 L184.66666666666666,109 Z" class="ht"/>
@@ -1204,51 +1117,45 @@ module.exports = withNativeFederation({
           <path d="M525.3333333333333,105 L545.9999999999999,105" class="lt"/><path d="M545.9999999999999,105 L537.9999999999999,101 L537.9999999999999,109 Z" class="ht"/>
           <rect x="550" y="60" width="150" height="90" rx="10" class="b4"/><text x="625" y="96" class="bt">falhou?</text><text x="625" y="122" class="bs">fallback na tela</text>
           <text x="360" y="190" class="bs">trocar a versão de um remote = trocar uma linha do manifesto</text>
-        </svg><figcaption>O manifesto é lido em runtime; cada remote só é baixado quando a rota é acessada; uma falha vira um aviso local, não uma página em branco</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Trocar a versão de um remote, ou apontar para outro ambiente, sem publicar o shell de novo; deixar a primeira carga leve; e impedir que um remote fora do ar derrube a aplicação inteira.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>Com vários times publicando várias vezes por dia, alguma coisa vai falhar. Sem isolamento de falhas, a disponibilidade da aplicação fica igual à do remote menos confiável.</p>
-          </div>
+        </svg><figcaption>A lista diz onde está cada parte. Se uma falha, só o espaço dela muda.</figcaption></figure>
+            <p>Trocar a versão do catálogo é trocar <b>uma linha</b> nessa lista. É também o que permite <a href="#mfe-10">voltar atrás</a> em segundos.</p>
+            <p>Por isso, o navegador não pode guardar a lista por muito tempo. Se guardar, o cliente continua na versão antiga.</p>
+            <p>E o que fica no shell? O menu, o login, as rotas principais e os planos B. Regra de negócio, não. Se ela entrar, todos os times voltam a esperar pela publicação dele.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>O manifesto pode vir de um endpoint Spring com uma configuração por ambiente. O arquivo é pequeno e muda a cada deploy, então vai sem cache. Na rota do shell, o <code>catch</code> troca o remote que não carregou por um aviso.</p>
-          <pre style="margin-top:10px"><code>// application-prod.yml
-mfe:
-  remotes:
-    catalogo: https://cdn.loja.com/catalogo/v42/remoteEntry.json
-    checkout: https://cdn.loja.com/checkout/v17/remoteEntry.json
-
-// Spring Boot (com @ConfigurationPropertiesScan na aplicação)
-@ConfigurationProperties("mfe")
-record MfeProps(Map&lt;String, String&gt; remotes) {}
-
-@RestController
-class ManifestoController {
-  private final MfeProps props;
-  ManifestoController(MfeProps props) { this.props = props; }
-
-  @GetMapping(value = "/federation.manifest.json", produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity&lt;Map&lt;String, String&gt;&gt; manifesto() {
-    return ResponseEntity.ok().cacheControl(CacheControl.noCache()).body(props.remotes());
-  }
-}
-
-// shell: rota com plano B
-{
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>O plano B, na rota:</p>
+            <pre><code class="language-typescript">{
   path: 'catalogo',
   loadComponent: () =&gt;
     loadRemoteModule('catalogo', './Component')
       .then(m =&gt; m.CatalogoComponent)
-      .catch(() =&gt; IndisponivelComponent),   // aviso local, o resto da página segue
+      .catch(() =&gt; IndisponivelComponent),     // "O catálogo volta logo."
 }</code></pre>
+            <p>A lista, servida pelo Spring e diferente em cada ambiente:</p>
+            <pre><code class="language-java">@ConfigurationProperties("mfe")
+record Remotes(Map&lt;String, String&gt; remotes) {}
+
+@GetMapping("/federation.manifest.json")
+ResponseEntity&lt;Map&lt;String, String&gt;&gt; lista() {
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noCache())      // confira sempre se mudou
+        .body(props.remotes());                    // props: o record acima, injetado
+}</code></pre>
+            <pre><code class="language-yaml">mfe.remotes:
+  catalogo: https://cdn.orderflow.com/catalogo/v42/remoteEntry.json
+  checkout: https://cdn.orderflow.com/checkout/v17/remoteEntry.json</code></pre>
+            <p>O <code>.catch</code> pega a falha ao <b>buscar</b>. Um erro depois, já na tela, fica com o tratamento de erros do framework.</p>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Rota sem <code>.catch</code>.</b> A falha de um vira tela em branco.</li>
+              <li><b>Guardar a lista em cache por horas.</b> O cliente não vê a versão nova.</li>
+              <li><b>Pôr regra de negócio no shell.</b> Ele vira o novo gargalo.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -1259,66 +1166,18 @@ class ManifestoController {
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> o padrão de isolar falhas para uma parte não derrubar o todo é o mesmo do circuit breaker e do bulkhead, em <a href="../trilhas/arquitetura.html">Arquitetura de Software</a>; o deploy por ambiente está em <a href="conceitos-backend.html#h2">A Imagem Docker e Deploy</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Manifesto com cache longo:</b> se o navegador ou a CDN guardam o manifesto por horas, o usuário continua na versão antiga depois do deploy. Sirva com <code>no-cache</code>.</li>
-            <li><b>Carregar todos os remotes na abertura:</b> a primeira carga fica pesada e qualquer remote fora do ar derruba tudo.</li>
-            <li><b>Promessa sem <code>catch</code>:</b> um remote que não carrega vira página em branco, sem mensagem nenhuma para o usuário.</li>
-            <li><b>Shell gordo:</b> regra de negócio no shell faz todo time depender do deploy dele, que é exatamente o gargalo que se queria eliminar.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: O Shell Resiliente</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>Manifesto em runtime</b>
-                  <p>A lista de remotes vem de um JSON buscado na abertura; trocar versão não exige rebuild do shell.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>Sob demanda</b>
-                  <p>Cada remote só é baixado quando a rota dele é acessada.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Plano B</b>
-                  <p>Falha de carga vira fallback local; erro de renderização fica com o tratamento de erro do framework.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A lista</b><p>Diz onde está cada parte. Lida na hora, sem cache longo.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Só quando pedem</b><p>Abre mais rápido, e a falha fica isolada.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Plano B</b><p>Um aviso no lugar da parte que falhou.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Se cada remote tem deploy independente, uma falha num remote não afeta os outros, certo? Não necessariamente. Se o shell carrega tudo na abertura e não trata erro, um remote fora do ar derruba a página inteira. O isolamento de falhas precisa ser construído no shell.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Desenhe o shell assumindo que algum remote vai estar fora do ar agora.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-06">
             <div class="te-header">
@@ -1332,19 +1191,13 @@ class ManifestoController {
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> O shell de uma aplicação carrega quatro remotes na inicialização, com as URLs escritas no código. Para publicar uma versão nova de um remote, o time precisa pedir um novo deploy do shell. Na semana passada, um remote fora do ar deixou a aplicação inteira em branco.</p>
-              <p class="te-instrucao">Qual mudança resolve os dois problemas?</p>
+              <p class="te-pergunta">O remote de avaliações do estoque está fora do ar. O shell tem <code>.catch</code> na rota dele.</p>
+            <p class="te-instrucao">O que o usuário vê?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Isso elimina o deploy independente, que era o objetivo da divisão; o problema volta a ser o monólito.">
-                  <span class="te-letter">A</span> Juntar os quatro remotes dentro do shell, para ter um único deploy, um único pipeline e um único ponto de falha, que fica mais fácil de monitorar e controlar.
-                </button>
-                <button class="te-opt" type="button" data-correct="true" data-rationale="O manifesto tira o shell do caminho do deploy dos remotes, e o carregamento por rota com fallback isola a falha.">
-                  <span class="te-letter">B</span> Manifesto em runtime, carga por rota e fallback para o remote que falha.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Timeout maior só faz a tela demorar mais para quebrar; e o rebuild do shell continua obrigatório.">
-                  <span class="te-letter">C</span> Aumentar o timeout de carga dos remotes e manter as URLs no código.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Era assim no caso, sem busca sob demanda e sem plano B."><span class="te-letter">A</span> O site inteiro em branco, porque o shell depende de todos os remotes.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A falha ficou no espaço dela."><span class="te-letter">B</span> Um aviso no lugar das avaliações, e o resto do site funcionando.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O shell não guarda versões. Ele mostra o plano B."><span class="te-letter">C</span> A última versão das avaliações, que o shell guardou para esses casos.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -1353,12 +1206,12 @@ class ManifestoController {
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Por que o manifesto de remotes deve ser servido sem cache longo?</p>
-                <span class="tf-hint">Pense no que muda a cada deploy →</span>
+                <p class="tf-pergunta">O que o shell faz quando um remote não carrega?</p>
+                <span class="tf-hint">Dica: o painel do aeroporto →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">Porque ele aponta para a versão atual de cada remote e muda a cada deploy. Com cache longo, o usuário continua carregando a versão antiga mesmo depois da publicação.</p>
+                <p class="tf-resposta">Mostra um <b>plano B</b> no lugar dele, com um <code>.catch</code> na rota. O resto do site continua.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -1381,30 +1234,53 @@ class ManifestoController {
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>O micro frontend de Carrinho precisava atualizar o contador de itens no micro frontend de Cabeçalho (Header). Um desenvolvedor invocou diretamente o método global window.headerComponent.atualizarContador(). Semanas depois, o squad do Cabeçalho refatorou a arquitetura interna e renomeou o método para setItemCount(), quebrando silenciosamente o fluxo de compras de toda a plataforma em produção. A substituição por um barramento padronizado com window.dispatchEvent(new CustomEvent('cart:updated', { detail: { count: 3 } })) isolou completamente os contratos e impediu novos incidentes.</p>
+          <b>Um caso para começar</b>
+          <p>O cliente põe um item no carrinho. O número no topo da página precisa mudar. O topo é de outro time. Você acha a função deles na página e chama direto: <code>window.topo.atualizar(3)</code>. Funciona. Um mês depois, eles mudam o nome. <b>O carrinho quebra</b>, e ninguém entende por quê. Como avisar sem depender?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> A comunicação entre micro frontends deve ser baseada em padrões de acoplamento frouxo para preservar a autonomia de desenvolvimento e deploy das equipes. Se um micro frontend invocar métodos internos ou referenciar classes de outro remoto, cria-se um monólito distribuído no navegador. Os três padrões nativos recomendados são: CustomEvent para o mesmo documento, BroadcastChannel para comunicação multi-abas e a History API para delegação de rotas filhas.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p><b>Anunciando</b>, em vez de mandar. O carrinho diz "o carrinho mudou, agora são 3". Quem se interessar, escuta.</p>
+            <p>O navegador já tem isso pronto: os <b>eventos</b>. Você cria um com o seu nome, usando <code>CustomEvent</code>.</p>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>O Rádio Comunicador dos Bombeiros.</b> Em uma operação de emergência, o socorrista não corre até a central para puxar a alavanca da sirene com as próprias mãos; ele aperta o botão do rádio e emite a mensagem 'incêndio controlado'. Qualquer viatura sintonizada na frequência ouve o anúncio e toma sua decisão de forma independente, sem depender da estrutura física de comando.</p>
+          <p><b>Analogia do mundo real:</b> O alto-falante da rodoviária. Ele anuncia "ônibus para Santos na plataforma 4". Não sabe quem está ouvindo e não vai buscar cada passageiro.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>Na tentativa de fazer micro frontends conversarem, muitas arquiteturas iniciais criaram um Redux global ou biblioteca de estado compartilhado em window. Essa prática acoplou os times: qualquer alteração no formato do estado quebrava aplicações de squads distintos no mesmo instante.</p>
-            <div class="repl"><b>Veio substituir:</b> estados globais acoplados em window e chamadas síncronas a métodos de instâncias de outros componentes.</div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Preciso avisar</td><td style="overflow-wrap:break-word">Use</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Outra parte, na mesma página</td><td style="overflow-wrap:break-word"><code>CustomEvent</code></td></tr>
+                <tr><td style="overflow-wrap:break-word">Outra <b>aba</b> do mesmo site</td><td style="overflow-wrap:break-word"><code>BroadcastChannel</code></td></tr>
+                <tr><td style="overflow-wrap:break-word">Em que tela estamos</td><td style="overflow-wrap:break-word">a própria URL</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>Ao emitir uma ação, o remote dispara um CustomEvent nativo em window com um payload imutável em detail. Outros remotes registram addEventListener('cart:updated', handler). Para sincronizar abas distintas, o BroadcastChannel publica mensagens pela mesma origem sem passar por servidores de rede.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque uma parte que chama a outra pelo nome precisa ser publicada junto com ela. Volta a <a href="#mfe-01">fila que você quis tirar</a>.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comunicação Desacoplada entre Micro Frontends">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Dê ao evento o nome do que <b>aconteceu</b>: <code>carrinho:mudou</code>, e não <code>topo:atualize</code>.</li>
+              <li>Leve só o necessário.</li>
+              <li>Ponha a <b>versão</b> dentro dele.</li>
+              <li>Pare de escutar quando a parte sair da tela.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>O carrinho dispara o evento em <code>window</code>, que todos na página enxergam. O topo escuta. Nenhum dos dois conhece o outro. Se o topo não existir, nada quebra.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comunicação Desacoplada entre Micro Frontends">
           <rect x="20" y="30" width="180" height="70" rx="8" class="b1"/>
           <text x="110" y="58" class="bt">MFE Catálogo</text>
           <text x="110" y="80" class="bs">Dispara Evento</text>
@@ -1431,41 +1307,44 @@ class ManifestoController {
           <rect x="540" y="120" width="160" height="70" rx="8" class="b4"/>
           <text x="620" y="148" class="bt">Aba B (Outra Janela)</text>
           <text x="620" y="170" class="bs">Atualiza Estado Local</text>
-        </svg><figcaption>Padrões desacoplados de comunicação: CustomEvent na mesma aba e BroadcastChannel entre abas da mesma origem</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Permitir que micro frontends colaborem e troquem dados essenciais sem conhecer a implementação interna, a linguagem ou o framework dos outros módulos participantes da tela.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>O acoplamento rígido de código em tempo de execução anula toda a justificativa de adotar micro frontends. A comunicação assíncrona por eventos é a salvaguarda que preserva a independência operacional das equipes.</p>
-          </div>
+        </svg><figcaption>Quem anuncia não sabe quem escuta.</figcaption></figure>
+            <p>O nome e o conteúdo do evento viram o <b>contrato</b> entre os times. É igual ao das <a href="../trilhas/mensageria.html#c1">mensagens no back-end</a>, com o mesmo cuidado: mudar um campo quebra quem usa. A versão permite conviver com os dois formatos por um tempo.</p>
+            <p>Uma pergunta que ajuda: é mesmo preciso avisar? Se duas partes conversam o tempo todo, talvez devessem ser <b>uma só</b>.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>O contrato do evento mora num pacote só de tipos, versionado. Quem emite não sabe quem escuta; quem escuta confere a versão antes de usar o payload.</p>
-          <pre style="margin-top:10px"><code>// pacote @loja/eventos (só tipos, sem código de nenhum time)
-export type CartUpdatedV1 = { versao: 1; quantidade: number };
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <pre><code class="language-typescript">// pacote @orderflow/eventos: só o formato, sem código de nenhum time
+export type CarrinhoMudouV1 = { versao: 1; quantidade: number };
 
-// remote carrinho: emite
-window.dispatchEvent(new CustomEvent&lt;CartUpdatedV1&gt;('cart:updated', {
+// o carrinho anuncia
+window.dispatchEvent(new CustomEvent&lt;CarrinhoMudouV1&gt;('carrinho:mudou', {
   detail: { versao: 1, quantidade: 3 },
 }));
 
-// remote header: escuta
-window.addEventListener('cart:updated', (e) =&gt; {
-  const d = (e as CustomEvent&lt;CartUpdatedV1&gt;).detail;
-  if (d.versao !== 1) return;          // versão desconhecida: ignora em vez de quebrar
-  badge.textContent = String(d.quantidade);
-});
+// o topo escuta
+const aoMudar = (e: Event) =&gt; {
+  const dado = (e as CustomEvent&lt;CarrinhoMudouV1&gt;).detail;
+  if (dado.versao !== 1) return;              // não conheço: ignoro
+  this.numero = dado.quantidade;
+};
+window.addEventListener('carrinho:mudou', aoMudar);
 
-// logout em todas as abas da mesma origem
-const canal = new BroadcastChannel('sessao');
-canal.postMessage({ tipo: 'logout' });
-canal.onmessage = (m) =&gt; { if (m.data.tipo === 'logout') location.assign('/login'); };</code></pre>
+// ao sair da tela
+window.removeEventListener('carrinho:mudou', aoMudar);</code></pre>
+            <p>E para sair em todas as abas de uma vez:</p>
+            <pre><code class="language-typescript">const canal = new BroadcastChannel('sessao');
+canal.onmessage = m =&gt; { if (m.data === 'saiu') location.assign('/login'); };
+canal.postMessage('saiu');                    // chega às outras abas</code></pre>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Chamar funções de outro time.</b> Anuncie o que aconteceu.</li>
+              <li><b>Um objeto global com o estado de todos.</b> Mudar um campo quebra vários times.</li>
+              <li><b>Esquecer de parar de escutar.</b> A cada visita, mais um ouvinte fica na memória.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -1476,66 +1355,18 @@ canal.onmessage = (m) =&gt; { if (m.data.tipo === 'logout') location.assign('/lo
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> a arquitetura orientada a eventos no backend está em <a href="../trilhas/mensageria.html#c1">Topologia de Mensageria</a>; os mesmos cuidados de contrato e versão de evento valem no navegador.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Usar o localStorage como fila síncrona de eventos:</b> o evento storage não dispara na própria aba, grava em disco a cada mensagem e disputa a cota de armazenamento com o resto da aplicação.</li>
-            <li><b>Criar um estado global gigante compartilhado em window:</b> recria o monólito em tempo de execução e acopla todos os deploys de todos os squads.</li>
-            <li><b>Esquecer de remover os event listeners (Memory Leaks):</b> remotes destruídos ou recarregados que não removem seus listeners causam vazamentos cumulativos de memória na aplicação.</li>
-            <li><b>Payloads não versionados nos eventos customizados:</b> alterar campos do detail de um evento sem compatibilidade regressiva quebra os ouvintes de outros times.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Comunicação Desacoplada entre MFEs</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>CustomEvent Nativo</b>
-                  <p>Padrão W3C de pub/sub leve para eventos síncronos e assíncronos dentro da mesma janela do navegador.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>BroadcastChannel API</b>
-                  <p>Canal nativo de comunicação inter-abas da mesma origem, ideal para logout global ou sincronização de carrinho.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Roteamento Delegado</b>
-                  <p>O Shell gerencia os prefixos de rota-mãe; cada remote comanda suas sub-rotas via History API sem page reload.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Anunciar</b><p>Diga o que aconteceu. Quem se interessa, escuta.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>O contrato</b><p>O nome e o formato do evento, com versão.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Conversa demais</b><p>Se duas partes não param de se falar, junte-as.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Podemos utilizar uma store Redux compartilhada no objeto window para comunicação entre micro frontends? Embora tecnicamente funcione, essa prática é um anti-padrão grave porque acopla os schemas de dados de todos os squads, gerando um monólito distribuído em memória e quebrando a autonomia de deploy.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Comunique intenções e fatos passados via eventos, nunca comandos diretos ou estados compartilhados mutáveis.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-04">
             <div class="te-header">
@@ -1549,19 +1380,13 @@ canal.onmessage = (m) =&gt; { if (m.data.tipo === 'logout') location.assign('/lo
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Ao deslogar em uma aba do sistema financeiro, o usuário percebe que as outras 3 abas abertas no mesmo navegador continuam exibindo dados sensíveis de saldo até que a página seja manualmente recarregada.</p>
-              <p class="te-instrucao">Qual é a solução nativa mais elegante e resiliente para propagar o logout imediato entre todas as abas abertas?</p>
+              <p class="te-pergunta">No site de entregas, o remote de rastreio precisa que o mapa, de outro time, mostre o caminhão escolhido.</p>
+            <p class="te-instrucao">Como fazer?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="true" data-rationale="BroadcastChannel entrega mensagens entre abas da mesma origem, sem servidor e sem polling.">
-                  <span class="te-letter">A</span> Publicar o logout num BroadcastChannel('auth'); as outras abas da mesma origem recebem a mensagem e limpam a tela na hora.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Funciona, mas gera tráfego constante e atraso; o navegador já oferece um canal entre abas.">
-                  <span class="te-letter">B</span> Fazer cada aba consultar o servidor a cada poucos segundos para saber se a sessão acabou.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="CustomEvent circula só no documento atual; não atravessa abas.">
-                  <span class="te-letter">C</span> Disparar um CustomEvent('logout') em window, que chega a todas as abas abertas.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O rastreio não precisa saber como o mapa funciona por dentro."><span class="te-letter">A</span> Disparar <code>caminhao:escolhido</code> com o número dele, e o mapa escuta.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="No dia em que eles mudarem essa função, o rastreio quebra."><span class="te-letter">B</span> Chamar <code>window.mapa.mostrar(id)</code>, que o time do mapa já oferece.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Os dois teriam de ser publicados juntos."><span class="te-letter">C</span> Importar o componente do mapa, para controlar tudo em um lugar só.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -1570,12 +1395,12 @@ canal.onmessage = (m) =&gt; { if (m.data.tipo === 'logout') location.assign('/lo
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Por que a BroadcastChannel API é superior ao localStorage para comunicação de eventos entre abas?</p>
-                <span class="tf-hint">Pense em gravação em disco versus barramento de mensageria em memória sem limites de cota →</span>
+                <p class="tf-pergunta">Como uma parte da página avisa a outra?</p>
+                <span class="tf-hint">Dica: o alto-falante da rodoviária →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">A BroadcastChannel API foi desenhada especificamente como um canal pub/sub de mensageria em memória entre contextos da mesma origem. Ela não grava em disco, não ocupa a cota do localStorage e não deixa dados sobrando no navegador depois da mensagem.</p>
+                <p class="tf-resposta">Com um <b>evento</b>: anuncia o que aconteceu, com nome e versão. Ela não sabe quem escuta.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -1592,30 +1417,55 @@ canal.onmessage = (m) =&gt; { if (m.data.tipo === 'logout') location.assign('/lo
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Num portal com cinco micro frontends, cada time integrou o login do Keycloak por conta própria. O usuário via o redirecionamento de login mais de uma vez ao navegar, cada remote guardava o token no <code>localStorage</code> com uma chave diferente, e o logout de um não derrubava a sessão dos outros. A correção concentrou o login no shell e passou aos remotes só uma biblioteca compartilhada com dois métodos: obter o token atual e obter os dados básicos do usuário.</p>
+          <b>Um caso para começar</b>
+          <p>Cada time fez o próprio login. O cliente entra na loja e faz login. Abre o checkout, e pisca a tela de login outra vez. Clica em "sair" no catálogo e continua logado no checkout. São <b>três sessões</b> para a mesma pessoa. De quem é o login?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> Num sistema de micro frontends, a sessão tem um dono: o <b>shell</b>. Ele faz o login OIDC uma vez, guarda o token e renova quando precisa. Os remotes recebem um <b>contrato pequeno</b>, normalmente uma biblioteca compartilhada como singleton, para pedir o token atual e saber quem é o usuário. O mesmo vale para outros estados transversais (idioma, tema). O estado de negócio, como o conteúdo do carrinho, fica dentro do remote dono dele.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Do <b>shell</b>, e só dele. Ele faz o login uma vez e renova quando precisa.</p>
+            <p>Os remotes apenas perguntam: "quem é a pessoa?" e "qual é o token?". O <b>token</b> é a credencial que vai em cada pedido ao servidor.</p>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>A pulseira do evento.</b> Você mostra o documento uma vez, na entrada (o shell), e recebe uma pulseira. Cada palco (remote) só confere a pulseira; nenhum deles pede o documento de novo, e nenhum guarda a sua carteira.</p>
+          <p><b>Analogia do mundo real:</b> A pulseira de um festival. Você mostra o documento na entrada, uma vez. Em cada palco, só olham a pulseira.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>As primeiras arquiteturas de micro frontends repetiram o que cada SPA fazia sozinha: cada remote com o seu login. Outras tentaram resolver o compartilhamento com uma store global (Redux em <code>window</code>), o que acoplou todos os times ao formato daquele estado.</p>
-            <div class="repl"><b>Veio substituir:</b> o login feito por cada micro frontend e a store global com o estado de todo mundo.</div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">O quê</td><td style="overflow-wrap:break-word">Quem guarda</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Login e token</td><td style="overflow-wrap:break-word">o shell</td></tr>
+                <tr><td style="overflow-wrap:break-word">Idioma e tema</td><td style="overflow-wrap:break-word">o shell</td></tr>
+                <tr><td style="overflow-wrap:break-word">Itens do carrinho</td><td style="overflow-wrap:break-word">o remote do <b>carrinho</b></td></tr>
+                <tr><td style="overflow-wrap:break-word">Filtros do catálogo</td><td style="overflow-wrap:break-word">o remote do <b>catálogo</b></td></tr>
+              </tbody>
+            </table>
+            <p>O que é de todos fica no shell. O que é de um assunto fica com o time dele.</p>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>O shell faz o fluxo Authorization Code com PKCE no Keycloak e guarda o token de acesso em memória. Uma biblioteca, por exemplo <code>@loja/auth</code>, é declarada como <code>singleton</code> no <code>shared</code> de todos: assim shell e remotes usam a mesma instância. O shell grava o token nela; os remotes só leem. Cada API Spring valida o JWT de forma independente. Uma variante mais segura é o BFF: o token fica no servidor, e o navegador só tem um cookie <code>HttpOnly</code>.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque todas as partes rodam na mesma página. Uma falha de segurança em <b>qualquer</b> time alcança o que os outros guardaram. Quanto menos lugares tiverem o token, melhor.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="quem guarda o quê">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Crie um pacote pequeno, com duas perguntas: <code>token()</code> e <code>usuario()</code>.</li>
+              <li>Marque-o como <a href="#mfe-03"><code>singleton</code></a> em todos os projetos. Assim existe um só na memória.</li>
+              <li>O shell preenche. Os outros só leem.</li>
+              <li>No servidor, <b>cada API</b> confere o token.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>O login em si é o do <a href="conceitos-backend.html#g4">Keycloak</a>, feito pelo shell. O token fica na memória. <b>Não</b> no <code>localStorage</code>, que qualquer código da página consegue ler, em qualquer momento.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="quem guarda o quê">
           <text x="360" y="30" class="bt">quem guarda o quê</text>
           <rect x="20" y="60" width="150" height="90" rx="10" class="b2"/><text x="95" y="96" class="bt">shell</text><text x="95" y="122" class="bs">login OIDC + PKCE</text>
           <path d="M172,105 L192.66666666666666,105" class="lt"/><path d="M192.66666666666666,105 L184.66666666666666,101 L184.66666666666666,109 Z" class="ht"/>
@@ -1625,46 +1475,47 @@ canal.onmessage = (m) =&gt; { if (m.data.tipo === 'logout') location.assign('/lo
           <path d="M525.3333333333333,105 L545.9999999999999,105" class="lt"/><path d="M545.9999999999999,105 L537.9999999999999,101 L537.9999999999999,109 Z" class="ht"/>
           <rect x="550" y="60" width="150" height="90" rx="10" class="b3"/><text x="625" y="96" class="bt">APIs Spring</text><text x="625" y="122" class="bs">validam o JWT</text>
           <text x="360" y="190" class="bs">estado de negócio (carrinho, filtros) fica dentro do remote dono</text>
-        </svg><figcaption>O shell é o único que faz login e renova o token; os remotes leem por um contrato pequeno; cada API confere o token sozinha</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Dar ao usuário um login só, um logout que vale para tudo e um único lugar para renovar o token; e evitar que cada time reimplemente autenticação do seu jeito.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>Todos os remotes rodam na mesma origem. Um XSS no código de qualquer time consegue ler o que estiver no <code>localStorage</code> de todos. Quanto menos lugares guardam o token, e quanto menos ele fica exposto ao JavaScript, menor o estrago de uma falha.</p>
-          </div>
+        </svg><figcaption>Só o shell faz login. Os outros perguntam. Cada API confere.</figcaption></figure>
+            <p>Mesmo na memória, um código malicioso na página ainda pode agir em nome do cliente. A forma mais segura é o token <b>não chegar</b> ao navegador. Um servidor no meio, o <b>BFF</b>, faz o login e guarda o token. O navegador recebe só um cookie que o JavaScript não lê.</p>
+            <p>O último passo da lista é o que protege de verdade. Esconder um botão não impede ninguém de chamar a API.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>A biblioteca compartilhada é o contrato inteiro. O shell grava, os remotes leem. No backend, cada API Spring valida o token como resource server, como no tópico de Keycloak.</p>
-          <pre style="margin-top:10px"><code>// libs/auth/src/index.ts  (declarada como singleton no shared de todos)
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>O pacote inteiro:</p>
+            <pre><code class="language-typescript">// @orderflow/auth, singleton em todos os projetos
+type Usuario = { id: string; nome: string };
 let tokenAtual: string | null = null;
-let usuarioAtual: { id: string; nome: string; papeis: string[] } | null = null;
+let usuarioAtual: Usuario | null = null;
 
 export const auth = {
-  // só o shell chama, depois do login e a cada renovação
-  definirSessao(token: string, usuario: typeof usuarioAtual) {
-    tokenAtual = token; usuarioAtual = usuario;
+  definir(token: string, usuario: Usuario) {      // só o shell usa
+    tokenAtual = token;
+    usuarioAtual = usuario;
   },
   token(): string {
     if (!tokenAtual) throw new Error('sem sessão');
     return tokenAtual;
   },
-  usuario() { return usuarioAtual; },
-};
+  usuario: () =&gt; usuarioAtual,
+};</code></pre>
+            <p>Em um remote:</p>
+            <pre><code class="language-typescript">import { auth } from '@orderflow/auth';
 
-// remote pedidos
-import { auth } from '@loja/auth';
-const resp = await fetch('/api/pedidos', {
+await fetch('/api/pedidos', {
   headers: { Authorization: `Bearer ${auth.token()}` },
-});
+});</code></pre>
+            <p>E cada API em Spring confere sozinha:</p>
+            <pre><code class="language-yaml">spring.security.oauth2.resourceserver.jwt.issuer-uri: https://login.orderflow.com/realms/loja</code></pre>
+        </div>
 
-# API de pedidos (Spring Boot): application.yml
-spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/realms/loja</code></pre>
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Um login por remote.</b> O cliente entra várias vezes e nunca sai de verdade.</li>
+              <li><b>Token no <code>localStorage</code>.</b> Uma falha em qualquer parte o entrega.</li>
+              <li><b>Confiar na tela.</b> Quem decide se a pessoa pode é a API.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -1675,66 +1526,18 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> o Keycloak, os papéis no JWT e a configuração do resource server estão em <a href="conceitos-backend.html#g4">Keycloak</a>; identidade e acesso como governança estão em <a href="governanca-seguranca.html#c1">Identidade e Acesso</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Token no <code>localStorage</code>:</b> qualquer script da origem lê, inclusive o de um remote com XSS. Prefira memória, ou um BFF com cookie <code>HttpOnly</code>.</li>
-            <li><b>Login por remote:</b> gera vários redirecionamentos, sessões que não morrem juntas e lógica de renovação duplicada.</li>
-            <li><b>Store global com o estado de todos:</b> mudar o formato do estado de um time quebra os outros. Compartilhe só o transversal.</li>
-            <li><b>Confiar só no front:</b> esconder um botão por papel não é autorização. Cada API valida o token e o papel.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Autenticação e Estado Compartilhado</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>Um dono da sessão</b>
-                  <p>O shell faz o login OIDC, guarda o token em memória e renova.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>Contrato pequeno</b>
-                  <p>Os remotes recebem uma biblioteca singleton com o token e os dados do usuário, nada além disso.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Estado no dono</b>
-                  <p>Só o estado transversal é compartilhado; carrinho e filtros ficam no remote dono.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Login</b><p>Um só, no shell.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Remotes</b><p>Perguntam por um pacote pequeno, com uma cópia só na memória.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>API</b><p>Confere o token em todo pedido. A tela não protege nada.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Se o shell já fez o login, as APIs podem confiar em qualquer chamada vinda da página? Não. A validação acontece em cada API, que confere a assinatura, o emissor, a audiência e os papéis do token. O front só decide o que mostrar.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Compartilhe identidade, nunca estado de negócio; e guarde o token no menor número possível de lugares.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-07">
             <div class="te-header">
@@ -1748,19 +1551,13 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Num portal com quatro micro frontends, cada um faz o próprio login no Keycloak e guarda o token no <code>localStorage</code>. Usuários reclamam de pedidos de login repetidos, e a segurança apontou o risco de XSS.</p>
-              <p class="te-instrucao">Qual desenho corrige os dois problemas?</p>
+              <p class="te-pergunta">No site de estoque, só gerentes podem apagar itens. O remote esconde o botão de quem não é gerente.</p>
+            <p class="te-instrucao">O que falta?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Uma chave só reduz a repetição, mas o token continua legível por qualquer script da origem.">
-                  <span class="te-letter">A</span> Manter um login por remote, mas padronizar a mesma chave no localStorage para todos, assim o segundo remote encontra o token do primeiro e não pede login de novo.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Isso acopla os times ao formato da store e deixa o token exposto do mesmo jeito.">
-                  <span class="te-letter">B</span> Criar uma store global em window com o token e todo o estado dos remotes.
-                </button>
-                <button class="te-opt" type="button" data-correct="true" data-rationale="Um login só resolve a repetição; token fora do localStorage e validação na API reduzem o risco de XSS.">
-                  <span class="te-letter">C</span> Login só no shell, token em memória numa biblioteca singleton, e cada API validando o JWT.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Qualquer um muda o que está ali, no próprio navegador."><span class="te-letter">A</span> Guardar o papel da pessoa no <code>localStorage</code>, para todos lerem.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Uma segunda sessão, e o servidor continuaria sem conferir."><span class="te-letter">B</span> Fazer outro login no remote, para confirmar que é gerente.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Quem chama a API direto nem passa pelo botão."><span class="te-letter">C</span> A API conferir o papel no token antes de apagar o item.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -1769,12 +1566,12 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Num sistema de micro frontends, quem deve fazer o login OIDC e por quê?</p>
-                <span class="tf-hint">Pense em quantos lugares guardam o token →</span>
+                <p class="tf-pergunta">Quem cuida do login em um site feito de partes?</p>
+                <span class="tf-hint">Dica: a pulseira do festival →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">O shell, uma vez só. Assim há um único lugar que guarda e renova o token, o logout vale para tudo, e os remotes só leem o token por um contrato pequeno.</p>
+                <p class="tf-resposta">O <b>shell</b>, uma vez só. Os remotes pedem o token, e <b>cada API</b> o confere.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -1798,30 +1595,56 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Dois times publicaram, na mesma semana, versões diferentes do Bootstrap dentro dos seus remotes. Ao entrar no checkout, os botões do catálogo mudavam de tamanho, porque o CSS global carregado por último vencia. A correção tirou o CSS global dos remotes: o shell passou a definir os tokens de cor e espaçamento, o design system virou um pacote versionado e cada remote escopou os próprios estilos.</p>
+          <b>Um caso para começar</b>
+          <p>O cliente abre o catálogo, vai ao checkout e volta. Os botões do catálogo estão <b>maiores</b>. Se ele recarrega a página, voltam ao normal. O time do catálogo não mudou nada. De onde veio esse tamanho?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> Duas coisas diferentes precisam ser resolvidas juntas. A <b>consistência</b> vem de um design system publicado como pacote versionado: tokens (cores, espaçamentos, tipografia) e componentes. O <b>isolamento</b> vem de escopar o CSS de cada time, para que nada de um vaze para o outro. O único CSS global de propósito são os tokens, definidos pelo shell.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Do checkout. O CSS dele dizia <code>button { padding: 20px }</code>, e isso vale para <b>todos</b> os botões da página. Ao sair do checkout, o estilo ficou.</p>
+            <p>São dois cuidados diferentes:</p>
+            <ul>
+              <li><b>parecer igual:</b> cores e espaços vêm de um lugar só;</li>
+              <li><b>não vazar:</b> o estilo de cada time fica só na parte dele.</li>
+            </ul>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>O manual de identidade visual de uma rede de franquias.</b> Toda loja usa as mesmas cores, a mesma fonte e o mesmo logo (os tokens). Mas cada franqueado arruma a sua loja por dentro, e a reforma de uma não muda a parede da loja vizinha (o CSS escopado).</p>
+          <p><b>Analogia do mundo real:</b> Uma rede de franquias. Todas usam as mesmas cores e o mesmo letreiro. Mas a reforma de uma loja não muda a parede da vizinha.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>Nas primeiras integrações, cada remote trazia a própria cópia do CSS do framework e do reset. Como o CSS é global por natureza, a ordem de carregamento decidia qual regra vencia, e ela mudava conforme a navegação do usuário.</p>
-            <div class="repl"><b>Veio substituir:</b> cada remote carregando a sua cópia do CSS global e sobrescrevendo, sem querer, o dos outros.</div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">O quê</td><td style="overflow-wrap:break-word">De quem é</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Cores, espaços, fontes</td><td style="overflow-wrap:break-word">do shell, para todos</td></tr>
+                <tr><td style="overflow-wrap:break-word">Botões e campos prontos</td><td style="overflow-wrap:break-word">de um pacote comum, o <b>design system</b></td></tr>
+                <tr><td style="overflow-wrap:break-word">O estilo de cada tela</td><td style="overflow-wrap:break-word">do time, e só dele</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>O shell define os tokens como custom properties em <code>:root</code>. Custom properties são herdadas, inclusive para dentro do Shadow DOM, então todos os remotes usam os mesmos valores. Os componentes do design system vêm de um pacote compartilhado (singleton) ou como Web Components. Cada remote escopa o seu CSS: o encapsulamento emulado do Angular faz isso por padrão nos componentes; CSS Modules geram nomes únicos; um prefixo por time resolve o que sobra. <code>@layer</code> define a ordem das camadas, para que o resultado não dependa de quem carregou primeiro.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque, para o cliente, é um site só. E porque esse defeito depende da <b>ordem</b> em que as telas foram abertas. É muito difícil de repetir e de achar.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="o que é global e o que é de cada time">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>O shell define as cores e os espaços como <b>variáveis</b> de CSS.</li>
+              <li>Cada time usa essas variáveis, e nunca o valor direto.</li>
+              <li>Nenhum time escreve regras para <code>button</code>, <code>h1</code> ou <code>body</code>.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p><b>Variáveis de CSS</b> definidas no <code>:root</code> valem para a página toda. Trocar a cor principal no shell muda em todos os remotes, sem publicar nenhum deles.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="o que é global e o que é de cada time">
           <text x="360" y="30" class="bt">o que é global e o que é de cada time</text>
           <rect x="20" y="60" width="150" height="90" rx="10" class="b2"/><text x="95" y="96" class="bt">shell</text><text x="95" y="122" class="bs">tokens em :root</text>
           <path d="M172,105 L192.66666666666666,105" class="lt"/><path d="M192.66666666666666,105 L184.66666666666666,101 L184.66666666666666,109 Z" class="ht"/>
@@ -1831,41 +1654,42 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
           <path d="M525.3333333333333,105 L545.9999999999999,105" class="lt"/><path d="M545.9999999999999,105 L537.9999999999999,101 L537.9999999999999,109 Z" class="ht"/>
           <rect x="550" y="60" width="150" height="90" rx="10" class="b1"/><text x="625" y="96" class="bt">remote B</text><text x="625" y="122" class="bs">CSS escopado</text>
           <text x="360" y="190" class="bs">@layer fixa a ordem: reset, design system, remotes</text>
-        </svg><figcaption>Só os tokens são globais; componentes vêm do design system; cada remote escopa os próprios estilos</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Deixar a aplicação com cara de um produto só, mesmo feita por vários times, sem que a mudança de estilo de um time quebre a tela de outro.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>O usuário não sabe que existem times. Para ele, botões diferentes em telas vizinhas são defeito. E vazamento de CSS é um dos bugs mais comuns e mais difíceis de rastrear em micro frontends, porque depende da ordem de navegação.</p>
-          </div>
+        </svg><figcaption>Só as variáveis são de todos. O resto fica com cada time.</figcaption></figure>
+            <p>Para não vazar, o Angular já ajuda: o CSS de cada componente vale só para ele. O perigo está nos arquivos <b>globais</b>, como o <code>styles.css</code>, e nos frameworks de CSS importados inteiros.</p>
+            <p>Quando um estilo global é inevitável, ponha um prefixo do time: <code>.chk-botao</code>.</p>
+            <p>Há um isolamento mais forte, o <b>Shadow DOM</b>. Nada entra e nada sai, a não ser as variáveis. Bom para uma peça independente, trabalhoso para um site inteiro.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>O shell define os tokens e a ordem das camadas; o remote usa os tokens dentro da sua camada e com o seu prefixo.</p>
-          <pre style="margin-top:10px"><code>/* shell: a única coisa global de propósito */
-@layer reset, design-system, remotes;
-
-:root {
-  --cor-primaria: #bd93f9;
-  --cor-texto: #f8f8f2;
-  --espaco-2: 8px;
-  --raio: 6px;
-}
-
-/* remote checkout: tudo na camada dele e com o prefixo do time */
-@layer remotes {
-  .chk-botao {
-    background: var(--cor-primaria);
-    color: var(--cor-texto);
-    padding: var(--espaco-2);
-    border-radius: var(--raio);
-  }
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>O shell:</p>
+            <pre><code class="language-css">:root {
+  --cor-principal: #bd93f9;
+  --espaco: 8px;
+  --borda: 6px;
 }</code></pre>
+            <p>O checkout:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Muda os botões de todos</div><pre><code class="language-css">button {
+  background: #bd93f9;
+  padding: 20px;
+}</code></pre></div>
+              <div class="depois"><div class="lab">Muda só os dele</div><pre><code class="language-css">.chk-botao {
+  background: var(--cor-principal);
+  padding: var(--espaco);
+  border-radius: var(--borda);
+}</code></pre></div>
+            </div>
+            <p>Para conferir: abra as telas em ordens diferentes, sem recarregar, e compare.</p>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Regra para uma tag, como <code>button</code>.</b> Atinge a página inteira.</li>
+              <li><b>Cada time com o seu "reset" de CSS.</b> O último a carregar muda os outros. Deixe só no shell.</li>
+              <li><b>Copiar os botões em vez de usar o pacote.</b> Em um mês, há quatro botões diferentes.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -1876,66 +1700,18 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> o desenho de contratos entre times, que vale também para o design system, está em <a href="../trilhas/arquitetura.html#a2">Arquitetura de Software</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>CSS global dentro do remote:</b> seletores como <code>button</code> ou <code>.card</code> afetam a página toda.</li>
-            <li><b>Design system copiado e colado:</b> cada time diverge em semanas. Publique como pacote versionado.</li>
-            <li><b>Major do design system sem coordenação:</b> remotes em versões diferentes mostram componentes diferentes na mesma tela. Planeje a migração.</li>
-            <li><b>Reset CSS em cada remote:</b> o reset carregado por último desfaz os estilos dos outros. O reset é do shell.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Design System e Isolamento de CSS</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>Tokens globais</b>
-                  <p>Cores e espaçamentos como custom properties em :root, definidas pelo shell.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>Componentes versionados</b>
-                  <p>O design system é um pacote; ninguém copia e cola.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Estilos escopados</b>
-                  <p>Encapsulamento do framework, CSS Modules ou prefixo, e @layer para fixar a ordem.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Parecer igual</b><p>Variáveis de CSS no shell, usadas por todos.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Não vazar</b><p>Cada time com estilos só da parte dele.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>O sinal</b><p>O defeito aparece conforme a ordem das telas.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Para evitar vazamento de CSS, todo micro frontend deve usar Shadow DOM? Não. Shadow DOM isola bem, mas complica fontes, foco e integração com frameworks. Na maioria dos casos, encapsulamento do framework, CSS Modules ou prefixo por time já resolvem.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Global é só o que tem que ser igual em tudo (tokens). O resto pertence a algum time e fica escopado.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-08">
             <div class="te-header">
@@ -1949,19 +1725,13 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Ao navegar do catálogo para o checkout, os botões do catálogo mudam de tamanho. A investigação mostra que os dois remotes carregam versões diferentes do mesmo framework CSS, com seletores globais.</p>
-              <p class="te-instrucao">Qual é a correção de fundo?</p>
+              <p class="te-pergunta">O remote de entregas importa um framework de CSS inteiro no <code>styles.css</code>. Depois de abri-lo, os títulos das outras telas mudam.</p>
+            <p class="te-instrucao">Qual é a melhor correção?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="true" data-rationale="Separa o que deve ser igual (tokens e componentes) do que é de cada time (estilos escopados), e acaba com a disputa por ordem.">
-                  <span class="te-letter">A</span> Tokens no shell, design system versionado e CSS escopado por remote.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Vence a disputa por um tempo, mas a briga por especificidade continua e piora a cada mudança.">
-                  <span class="te-letter">B</span> Aumentar a especificidade dos seletores do catálogo e marcar as regras críticas com !important, para que elas vençam qualquer CSS carregado depois pelo checkout.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="A ordem de carregamento depende da navegação; trocar a ordem só muda qual tela quebra.">
-                  <span class="te-letter">C</span> Carregar o CSS do catálogo sempre por último.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="O estilo deixa de vazar, e a tela fica com a cara do resto do site."><span class="te-letter">A</span> Tirar o CSS global dele e usar as variáveis e o pacote comum.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Vira uma disputa, e todos mudam por causa de um só."><span class="te-letter">B</span> Pedir aos outros times que ponham <code>!important</code> nos títulos deles.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Esconde o defeito e deixa a navegação lenta."><span class="te-letter">C</span> Recarregar a página quando o usuário sair do remote de entregas.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -1970,12 +1740,12 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Num sistema de micro frontends, qual CSS deve ser global?</p>
-                <span class="tf-hint">Pense no que tem que ser igual em todas as telas →</span>
+                <p class="tf-pergunta">Por que os botões de um time mudaram depois de abrir a tela de outro?</p>
+                <span class="tf-hint">Dica: a reforma da franquia →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">Só os tokens (cores, espaçamentos, tipografia), definidos pelo shell como custom properties. Componentes vêm do design system versionado, e o resto do CSS fica escopado em cada remote.</p>
+                <p class="tf-resposta">O CSS do outro <b>vazou</b>, com uma regra como <code>button {}</code>. Cada time estiliza só a sua parte, com <b>variáveis</b> do shell.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -1992,30 +1762,54 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>Depois da migração para micro frontends, o LCP da home piorou em celulares. O trace do DevTools mostrou uma cascata: o shell baixava o manifesto, depois o <code>remoteEntry.json</code> de cada remote, depois o módulo, e só então as dependências. Dois remotes ainda traziam cada um a sua cópia de uma biblioteca de datas. Com pré-carregamento do remote da home, compartilhamento da biblioteca e orçamento de tamanho no CI, a home voltou ao tempo de antes da migração.</p>
+          <b>Um caso para começar</b>
+          <p>O site foi dividido, e os times estão felizes. Os clientes, não: no celular, a página inicial leva <b>o dobro</b> do tempo. Nenhum time piorou o próprio código. De onde vem a demora?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> Micro frontends quase sempre custam desempenho: há mais requisições, existe o risco de baixar a mesma dependência duas vezes, e um arquivo só é descoberto depois de outro, em cascata. O trabalho é <b>medir</b> com os Core Web Vitals (LCP, INP e CLS) e <b>cortar</b>: compartilhar o que é grande, pré-carregar o que a primeira tela precisa, adiar o resto e pôr um orçamento de tamanho por remote no CI.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Da <b>fila de descobertas</b>. O navegador baixa o shell e descobre a lista. Baixa a lista e descobre os remotes. Baixa um remote e descobre as bibliotecas. Cada etapa só começa quando a anterior termina.</p>
+            <p>Dividir quase sempre custa velocidade. O trabalho é <b>medir</b> e <b>cortar</b>.</p>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Pedir comida de vários restaurantes.</b> Se cada restaurante só começa a preparar depois que o anterior entregou, o jantar demora a soma de todos. O app que avisa todos ao mesmo tempo (pré-carregamento) e junta as bebidas num pedido só (dependência compartilhada) faz tudo chegar quase junto.</p>
+          <p><b>Analogia do mundo real:</b> Uma caça ao tesouro, em que cada pista leva à próxima. Se alguém contar logo onde estão as três, você pode mandar três pessoas ao mesmo tempo.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>A promessa inicial dos micro frontends era organizacional, e o desempenho ficou em segundo plano. Com o Google usando Core Web Vitals como sinal de ranqueamento desde 2021, e com o INP substituindo o FID em março de 2024, o custo de dividir passou a aparecer em métricas que o negócio acompanha.</p>
-            <div class="repl"><b>Veio substituir:</b> a medição só na máquina do desenvolvedor e a ideia de que dividir o frontend é neutro para o usuário.</div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Para cortar</td><td style="overflow-wrap:break-word">Como</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">A fila</td><td style="overflow-wrap:break-word">avisar antes o que a primeira tela usa</td></tr>
+                <tr><td style="overflow-wrap:break-word">O que vem em dobro</td><td style="overflow-wrap:break-word"><a href="#mfe-03">dividir as bibliotecas</a> grandes</td></tr>
+                <tr><td style="overflow-wrap:break-word">O que não aparece agora</td><td style="overflow-wrap:break-word">carregar só quando pedirem</td></tr>
+                <tr><td style="overflow-wrap:break-word">O crescimento</td><td style="overflow-wrap:break-word">um limite de tamanho para cada time</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>A cascata típica é: shell → manifesto → <code>remoteEntry.json</code> → módulo do remote → dependências. Cada etapa só é descoberta quando a anterior termina. <code>&lt;link rel="modulepreload"&gt;</code> manda o navegador baixar um módulo antes de ele ser pedido; HTTP/2 permite muitas requisições na mesma conexão; arquivos com hash no nome podem ter cache longo e imutável; dependências grandes declaradas como <code>shared</code> são baixadas uma vez. O orçamento de tamanho falha o build quando um remote passa do limite.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque cada time vê só a sua parte, e o cliente espera pela <b>soma</b>. Sem um limite, o site fica um pouco mais lento a cada publicação, e ninguém é o culpado.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="a cascata que atrasa a primeira tela">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Meça antes, no celular, com uma rede comum.</li>
+              <li>Olhe a aba Network. Procure os degraus, um arquivo depois do outro.</li>
+              <li>Avise antes o que a primeira tela precisa.</li>
+              <li>Ponha um limite de tamanho na esteira.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>O navegador tem uma etiqueta para avisar antes: <code>modulepreload</code>. "Já vá baixando isto, vamos usar." Só para a <b>primeira</b> tela. Avisar tudo é o mesmo que baixar tudo.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="a cascata que atrasa a primeira tela">
           <text x="360" y="30" class="bt">a cascata que atrasa a primeira tela</text>
           <rect x="20" y="60" width="150" height="90" rx="10" class="b2"/><text x="95" y="96" class="bt">shell</text><text x="95" y="122" class="bs">HTML + JS</text>
           <path d="M172,105 L192.66666666666666,105" class="lt"/><path d="M192.66666666666666,105 L184.66666666666666,101 L184.66666666666666,109 Z" class="ht"/>
@@ -2025,34 +1819,38 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
           <path d="M525.3333333333333,105 L545.9999999999999,105" class="lt"/><path d="M545.9999999999999,105 L537.9999999999999,101 L537.9999999999999,109 Z" class="ht"/>
           <rect x="550" y="60" width="150" height="90" rx="10" class="b4"/><text x="625" y="96" class="bt">módulo</text><text x="625" y="122" class="bs">e dependências</text>
           <text x="360" y="190" class="bs">meça LCP, INP e CLS em dados reais, não só no notebook do time</text>
-        </svg><figcaption>Cada arquivo só é descoberto depois do anterior; pré-carregar o que a primeira tela usa corta etapas da cascata</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Manter os ganhos organizacionais sem que o usuário pague com uma página mais lenta; e dar a cada time um limite claro de quanto peso ele pode adicionar.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>Desempenho é recurso compartilhado: cada remote que cresce piora a página de todos, e nenhum time sozinho vê o total. Sem orçamento e medição, a página degrada aos poucos, um deploy de cada vez.</p>
-          </div>
+        </svg><figcaption>Cada arquivo só é descoberto depois do anterior.</figcaption></figure>
+            <p>Na segunda visita, o que ajuda é o cache, com duas regras:</p>
+            <ul>
+              <li>arquivo com <b>código no nome</b>, como <code>vitrine-3f9a.js</code>: guarde por um ano. Se mudar, o nome muda.</li>
+              <li>arquivo de nome <b>fixo</b>, como a <a href="#mfe-06">lista de remotes</a>: confira sempre.</li>
+            </ul>
+            <p>O que medir? O tempo até o conteúdo principal aparecer, que se chama <b>LCP</b>. E meça nos aparelhos dos <b>clientes</b>, e não só no seu, que é rápido.</p>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>No Angular, o orçamento fica no <code>angular.json</code> de cada remote e quebra o build quando passa do limite. Os arquivos com hash vão com cache longo; o que não tem hash (manifesto, <code>remoteEntry.json</code> num caminho fixo) vai sem cache.</p>
-          <pre style="margin-top:10px"><code>// angular.json, em projects.&lt;remote&gt;.architect.build.configurations.production
-"budgets": [
-  { "type": "initial", "maximumWarning": "300kB", "maximumError": "500kB" },
-  { "type": "anyComponentStyle", "maximumWarning": "4kB", "maximumError": "8kB" }
-]
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>Avisar antes, no <code>index.html</code> do shell:</p>
+            <pre><code class="language-html">&lt;link rel="modulepreload" href="https://cdn.orderflow.com/catalogo/v42/vitrine-3f9a.js"&gt;</code></pre>
+            <p>O limite, no <code>angular.json</code> de cada time. Passou, a montagem falha:</p>
+            <pre><code class="language-json">"budgets": [
+  { "type": "initial", "maximumWarning": "300kB", "maximumError": "500kB" }
+]</code></pre>
+            <p>E medir com quem usa:</p>
+            <pre><code class="language-typescript">import { onLCP } from 'web-vitals';
 
-&lt;!-- shell: index.html, pré-carregando o que a home usa --&gt;
-&lt;link rel="modulepreload" href="https://cdn.loja.com/catalogo/v42/vitrine.js"&gt;
+onLCP(m =&gt; navigator.sendBeacon('/metricas',
+  JSON.stringify({ rota: location.pathname, lcp: m.value })));</code></pre>
+            <p>Com a rota junto, você descobre <b>qual</b> parte está pesando.</p>
+        </div>
 
-# cabeçalhos por tipo de arquivo
-/catalogo/v42/vitrine-3f9a1c.js   Cache-Control: public, max-age=31536000, immutable
-/federation.manifest.json         Cache-Control: no-cache</code></pre>
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Medir só no seu computador.</b> Ele é rápido e a sua rede é boa.</li>
+              <li><b>Avisar antes de tudo.</b> O que a primeira tela precisa acaba na fila com o resto.</li>
+              <li><b>Guardar a lista de remotes por muito tempo.</b> O cliente fica preso na versão antiga.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -2063,66 +1861,18 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> cache e CDN como peça de arquitetura estão em <a href="../trilhas/system-design.html">System Design</a>; o compartilhamento de dependências está no tópico do <a href="#mfe-03">federation.config.js</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b><code>remoteEntry.json</code> num caminho fixo com cache longo:</b> o usuário fica preso na versão antiga. Ou o arquivo vai sem cache, ou fica numa pasta versionada.</li>
-            <li><b>Framework duplicado:</b> sem <code>singleton</code>, duas cópias de React ou Angular dobram o peso e ainda quebram em runtime.</li>
-            <li><b>Carregar todos os remotes na abertura:</b> a home paga por telas que o usuário talvez nunca abra.</li>
-            <li><b>Medir só na máquina do time:</b> notebook rápido e rede boa escondem o problema que aparece no celular do usuário.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Performance em Micro Frontends</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>O custo existe</b>
-                  <p>Mais requisições, cascata de descoberta e risco de dependência duplicada.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>Medir</b>
-                  <p>LCP, INP e CLS, com dados de campo por rota, não só o Lighthouse local.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Cortar</b>
-                  <p>Compartilhar o que é grande, pré-carregar a primeira tela, adiar o resto e pôr orçamento no CI.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A fila</b><p>Um arquivo só é descoberto depois do outro.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Avisar antes</b><p><code>modulepreload</code>, só para a primeira tela.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Limite</b><p>Um tamanho máximo por time, conferido na esteira.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Micro frontends deixam a aplicação mais rápida porque cada parte é menor? Não. Cada parte é menor, mas a página junta todas, com mais requisições e o risco de duplicação. O ganho é organizacional; o desempenho precisa ser defendido de propósito.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Trate o peso da página como um orçamento compartilhado, com limite por time e medição no mundo real.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-09">
             <div class="te-header">
@@ -2136,19 +1886,13 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> Depois da divisão em micro frontends, o LCP da home piorou. O trace mostra a sequência shell, manifesto, remoteEntry.json, módulo, e dois remotes baixando cada um a sua cópia da mesma biblioteca de gráficos.</p>
-              <p class="te-instrucao">Qual conjunto de medidas ataca a causa?</p>
+              <p class="te-pergunta">No site de estoque, a primeira tela usa um remote. O shell baixa os seis ao abrir.</p>
+            <p class="te-instrucao">Qual corte traz mais ganho?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Elimina a cascata, mas também o deploy independente, que era o motivo da divisão.">
-                  <span class="te-letter">A</span> Juntar todos os remotes num bundle só para eliminar as requisições.
-                </button>
-                <button class="te-opt" type="button" data-correct="true" data-rationale="O pré-carregamento corta a cascata, o compartilhamento elimina a cópia duplicada e o orçamento impede a volta do problema.">
-                  <span class="te-letter">B</span> Pré-carregar o remote da home, compartilhar a biblioteca e pôr orçamento de tamanho no CI.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Arquivos sem hash com cache longo prendem o usuário em versões antigas, e a duplicação continua.">
-                  <span class="te-letter">C</span> Aumentar o cache de todos os arquivos, inclusive o manifesto e o remoteEntry.json, para um ano, para que a segunda visita não baixe nada e a cascata desapareça.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Cinco deles não aparecem agora e disputam a rede com o que aparece."><span class="te-letter">A</span> Usar <code>modulepreload</code> nos seis, para baixarem mais cedo.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A primeira tela para de pagar pelo que ninguém pediu."><span class="te-letter">B</span> Carregar os outros cinco só quando alguém entrar neles.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Fica um arquivo enorme, e os times voltam a publicar juntos."><span class="te-letter">C</span> Juntar os seis em um arquivo só, para fazer um pedido apenas.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -2157,12 +1901,12 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Quais são as três Core Web Vitals atuais?</p>
-                <span class="tf-hint">Carregamento, resposta e estabilidade →</span>
+                <p class="tf-pergunta">Por que um site dividido em partes costuma ficar mais lento?</p>
+                <span class="tf-hint">Dica: a caça ao tesouro →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">LCP (Largest Contentful Paint, carregamento), INP (Interaction to Next Paint, resposta à interação, que substituiu o FID em março de 2024) e CLS (Cumulative Layout Shift, estabilidade visual).</p>
+                <p class="tf-resposta">Porque cada arquivo só é <b>descoberto depois</b> do anterior. Avise antes o que a <b>primeira tela</b> usa e adie o resto.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -2179,30 +1923,59 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
         </div>
 
         <div class="caso">
-          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-          <p>O time de Checkout renomeou o módulo exposto de <code>./Component</code> para <code>./routes</code>. Os testes do próprio remote passaram, o deploy saiu numa terça à tarde, e o shell passou a mostrar o fallback de indisponível no checkout. Ninguém tinha testado o contrato entre os dois. A correção trouxe três mudanças: um teste de contrato no CI do Checkout, deploy em pasta versionada e promoção só pelo manifesto. Voltar à versão anterior passou a ser trocar uma linha.</p>
+          <b>Um caso para começar</b>
+          <p>O time do checkout muda o nome da parte que oferece, de <code>./Component</code> para <code>./routes</code>. Os testes deles passam. Publicam. No site, o checkout <b>some</b>. Para voltar atrás, precisam montar a versão antiga de novo: quinze minutos sem vender. Quais são os dois erros?</p>
         </div>
 
-        <p class="direto"><b>Direto:</b> Deploy independente só é seguro com duas garantias. A primeira é testar, no CI de cada time, o <b>contrato</b> com o resto: o que o remote expõe, os eventos que emite e as dependências compartilhadas. A segunda é publicar cada versão numa <b>pasta imutável</b> e promover trocando o manifesto. Voltar atrás é apontar o manifesto para a versão anterior, sem rebuild.</p>
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Ninguém testou o <b>combinado</b> com o shell. E a versão antiga foi <b>apagada</b> pela nova.</p>
+            <p>Publicar sozinho com segurança pede as duas coisas:</p>
+            <ul>
+              <li>um teste do que você oferece aos outros;</li>
+              <li>cada versão na <b>sua pasta</b>, para sempre.</li>
+            </ul>
+        </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>A troca de uma peça num carro de corrida.</b> Antes de montar, a equipe confere se a peça nova encaixa no mesmo suporte (teste de contrato). A peça antiga fica no box (pasta versionada). Se a nova der problema na volta de teste, a troca de volta leva segundos (rollback pelo manifesto).</p>
+          <p><b>Analogia do mundo real:</b> Trocar uma peça do carro. Antes, você confere se ela encaixa. E guarda a antiga por perto. Se a nova falhar, a troca de volta leva um minuto.</p>
         </div>
 
-        <div class="duo o">
+        <div class="duo">
           <div>
-            <h4>Como surgiu</h4>
-            <p>Com o deploy independente, os testes E2E feitos só no app integrado viraram gargalo: são lentos, instáveis e rodam tarde demais. A prática dos testes de contrato, já usada entre microsserviços, foi trazida para o frontend. A publicação em pastas imutáveis veio da mesma ideia das imagens de contêiner com tag: o artefato não muda depois de publicado.</p>
-            <div class="repl"><b>Veio substituir:</b> a bateria de E2E integrada como única garantia e o deploy que sobrescreve os arquivos da versão anterior.</div>
+            <h4>Para que serve?</h4>
+            <p>Os testes, em três níveis:</p>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Teste</td><td style="overflow-wrap:break-word">Pega</td><td style="overflow-wrap:break-word">Quando</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Dentro do remote</td><td style="overflow-wrap:break-word">defeitos da sua parte</td><td style="overflow-wrap:break-word">a cada mudança</td></tr>
+                <tr><td style="overflow-wrap:break-word">Do <b>combinado</b></td><td style="overflow-wrap:break-word">nome ou formato que mudou</td><td style="overflow-wrap:break-word">a cada mudança</td></tr>
+                <tr><td style="overflow-wrap:break-word">Do site inteiro</td><td style="overflow-wrap:break-word">o que só aparece junto</td><td style="overflow-wrap:break-word">poucos, antes de publicar</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div>
-            <h4>O mecanismo</h4>
-            <p>A pirâmide fica assim: testes unitários e de componente dentro do remote; um teste de contrato no CI do produtor, que confere que os módulos expostos e os tipos dos eventos continuam compatíveis; poucos E2E de fumaça no shell integrado, em homologação. O pipeline publica em <code>/checkout/v43/</code>, roda a fumaça contra essa versão e só então troca a linha do checkout no manifesto. Um canário é possível servindo manifestos diferentes para uma parte dos usuários.</p>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque a liberdade de publicar sozinho só vale se ninguém se machuca. E porque a volta rápida tira o medo de publicar.</p>
           </div>
         </div>
 
-        <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="do build à promoção">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Teste o que está em <a href="#mfe-03"><code>exposes</code></a> e nos <a href="#mfe-04">eventos</a>.</li>
+              <li>Publique em uma pasta nova: <code>/checkout/v43/</code>.</li>
+              <li>Confira com o shell, fora do ar.</li>
+              <li>Troque <b>uma linha</b> da <a href="#mfe-06">lista</a>.</li>
+              <li>Deu errado? Volte a linha.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>Publicar e <b>ligar</b> viram dois passos separados. A versão 43 já está no servidor, e nenhum cliente a vê, até a lista apontar para ela.</p>
+            <figure class="dg"><svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="do build à promoção">
           <text x="360" y="30" class="bt">do build à promoção</text>
           <rect x="20" y="60" width="150" height="90" rx="10" class="b2"/><text x="95" y="96" class="bt">build</text><text x="95" y="122" class="bs">testes do remote</text>
           <path d="M172,105 L192.66666666666666,105" class="lt"/><path d="M192.66666666666666,105 L184.66666666666666,101 L184.66666666666666,109 Z" class="ht"/>
@@ -2212,37 +1985,50 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://localhost:8080/real
           <path d="M525.3333333333333,105 L545.9999999999999,105" class="lt"/><path d="M545.9999999999999,105 L537.9999999999999,101 L537.9999999999999,109 Z" class="ht"/>
           <rect x="550" y="60" width="150" height="90" rx="10" class="b3"/><text x="625" y="96" class="bt">manifesto</text><text x="625" y="122" class="bs">aponta para v43</text>
           <text x="360" y="190" class="bs">rollback = manifesto aponta de novo para v42</text>
-        </svg><figcaption>Cada versão fica numa pasta que nunca muda; promover e voltar atrás é só trocar a URL no manifesto</figcaption></figure>
-
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Permitir que cada time publique várias vezes por dia sem coordenação, com a segurança de que não quebrou o shell nem os vizinhos e de que pode voltar atrás em segundos.</p>
-          </div>
-          <div>
-            <h4>Por que é importante</h4>
-            <p>Sem contrato testado, a independência vira sorte: a quebra aparece em produção, na tela de outro time. E sem rollback rápido, cada incidente dura o tempo de um novo build.</p>
-          </div>
+        </svg><figcaption>Cada versão fica em uma pasta que nunca muda. Ligar e desligar é trocar uma linha.</figcaption></figure>
+            <p>Voltar também é trocar uma linha: de v43 para v42, que nunca saiu de lá.</p>
+            <p>E como mudar um nome que os outros usam? Em três passos, como na <a href="../trilhas/arquitetura.html">mudança de uma coluna do banco</a>:</p>
+            <ol>
+              <li>Ofereça os <b>dois</b> nomes.</li>
+              <li>Espere o shell passar a usar o novo.</li>
+              <li>Tire o antigo.</li>
+            </ol>
         </div>
 
-        <div class="blk" style="margin-top:18px">
-          <h4>Como usar</h4>
-          <p>No CI do time, a versão vai para uma pasta própria com cache imutável, passa pela fumaça e só depois o manifesto muda. O teste de contrato roda antes de tudo isso.</p>
-          <pre style="margin-top:10px"><code># CI do time Checkout
-npm ci &amp;&amp; npm test                       # unitários + contrato dos exposes e eventos
-npm run build
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>O teste do combinado, no projeto do checkout:</p>
+            <pre><code class="language-typescript">import { CHECKOUT_ROUTES } from './checkout.routes';
+import config from '../../federation.config.js';
 
-aws s3 sync dist/checkout "s3://loja-mfe/checkout/v$BUILD/" \
+it('continua oferecendo o que o shell usa', () =&gt; {
+  expect(Object.keys(config.exposes)).toContain('./routes');
+  expect(CHECKOUT_ROUTES.map(r =&gt; r.path)).toEqual(
+    expect.arrayContaining(['', 'pagamento', 'confirmacao']));
+});</code></pre>
+            <p>A publicação:</p>
+            <pre><code class="language-bash">npm test &amp;&amp; npm run build
+
+# 1. publicar: pasta nova, que nunca mais muda
+aws s3 sync dist/checkout "s3://orderflow-web/checkout/v43/" \
   --cache-control "public,max-age=31536000,immutable"
 
-npx playwright test --grep @fumaca-checkout   # shell de homologação apontando para v$BUILD
+# 2. conferir com o shell de homologação
+npx playwright test --grep checkout
 
-# promoção: só o manifesto muda
-jq --arg u "https://cdn.loja.com/checkout/v$BUILD/remoteEntry.json" \
-   '.checkout = $u' manifesto.json &gt; novo.json
-aws s3 cp novo.json s3://loja-mfe/federation.manifest.json --cache-control "no-cache"
+# 3. ligar: trocar a linha na lista
+jq '.checkout = "https://cdn.orderflow.com/checkout/v43/remoteEntry.json"' lista.json &gt; nova.json
+aws s3 cp nova.json s3://orderflow-web/federation.manifest.json --cache-control no-cache</code></pre>
+            <p>Voltar atrás é o passo 3, com <code>v42</code>.</p>
+        </div>
 
-# rollback: o mesmo comando com a versão anterior</code></pre>
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Publicar por cima da versão antiga.</b> Não há para onde voltar.</li>
+              <li><b>Mudar um nome de uma vez.</b> Ofereça os dois por um tempo.</li>
+              <li><b>Testar só o site inteiro.</b> É lento, e o erro aparece tarde.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -2253,66 +2039,18 @@ aws s3 cp novo.json s3://loja-mfe/federation.manifest.json --cache-control "no-c
           </div>
         </details>
 
-        <div class="ver">
-          <b>onde a teoria mora:</b> testes de contrato entre serviços e entrega contínua estão em <a href="../trilhas/arquitetura.html">Arquitetura de Software</a>; a ideia de artefato imutável está em <a href="conceitos-backend.html#h2">A Imagem Docker e Deploy</a>.
-        </div>
-
-        <div class="gotcha">
-          <b>Armadilhas</b>
-          <ul>
-            <li><b>Só E2E integrado:</b> lento, instável e tarde demais. A quebra de contrato precisa aparecer no CI de quem mudou.</li>
-            <li><b>Deploy que sobrescreve a pasta:</b> some a versão anterior, e o rollback vira um novo build.</li>
-            <li><b>Mudar o que é exposto sem transição:</b> renomear um módulo ou um campo de evento quebra o shell na hora. Expanda, migre, contraia.</li>
-            <li><b>Major de dependência compartilhada sem coordenação:</b> com <code>strictVersion</code>, um remote com uma major nova recusa carregar; sem ele, quebra em runtime. Planeje esse salto entre os times.</li>
-          </ul>
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
-              <h4 class="tr-title">Síntese de Fixação: Testes, Versionamento e Deploy</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item">
-                <span class="tr-dot teal"></span>
-                <div class="tr-corpo">
-                  <b>Contrato no CI do produtor</b>
-                  <p>Exposes, eventos e dependências compartilhadas conferidos antes do deploy.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot purple"></span>
-                <div class="tr-corpo">
-                  <b>Pasta imutável</b>
-                  <p>Cada versão publicada fica num caminho que nunca muda.</p>
-                </div>
-              </div>
-              <div class="tr-item">
-                <span class="tr-dot rose"></span>
-                <div class="tr-corpo">
-                  <b>Promover e voltar pelo manifesto</b>
-                  <p>Promoção e rollback são a troca de uma URL, sem rebuild.</p>
-                </div>
-              </div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>O combinado</b><p>Teste o que você oferece aos outros.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Pasta por versão</b><p>Nunca muda e nunca é apagada por cima.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Ligar e voltar</b><p>Uma linha na lista.</p></div></div>
             </div>
-            <div class="tr-takeaway">
-              <div class="tr-takeaway-item alert">
-                <span class="tr-icon">⚠️</span>
-                <div>
-                  <b>Pegadinha de Entrevista:</b>
-                  <p>Se todos os testes do remote passaram, o deploy é seguro? Não. Os testes do remote não sabem o que o shell e os vizinhos esperam dele. Sem teste de contrato, renomear um módulo exposto passa no CI e quebra em produção.</p>
-                </div>
-              </div>
-              <div class="tr-takeaway-item tip">
-                <span class="tr-icon">💡</span>
-                <div>
-                  <b>Modelo Mental de Decisão Técnica:</b>
-                  <p>Publicar não é o mesmo que promover: publique sempre numa pasta nova e promova só depois de conferir.</p>
-                </div>
-              </div>
             </div>
-          </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-mfe-10">
             <div class="te-header">
@@ -2326,19 +2064,13 @@ aws s3 cp novo.json s3://loja-mfe/federation.manifest.json --cache-control "no-c
               </div>
             </div>
             <div class="te-body">
-              <p class="te-pergunta"><strong>Cenário Prático de Engenharia / Aplicação:</strong> O time de Checkout publica sobrescrevendo a pasta do remote na CDN. Num deploy, renomeou um módulo exposto; os testes do remote passaram, mas o shell quebrou, e voltar exigiu um novo build de 15 minutos.</p>
-              <p class="te-instrucao">Qual mudança no processo evita a quebra e acelera a volta?</p>
+              <p class="te-pergunta">O remote de rastreio quer trocar o campo <code>codigo</code> por <code>id</code> em um evento que dois times escutam.</p>
+            <p class="te-instrucao">Como fazer sem quebrar ninguém?</p>
               <div class="te-options">
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Isso troca o deploy independente por coordenação manual, que era o gargalo que se queria evitar.">
-                  <span class="te-letter">A</span> Exigir que todos os times revisem e aprovem cada deploy do Checkout numa reunião semanal de release, para que ninguém seja pego de surpresa por uma mudança.
-                </button>
-                <button class="te-opt" type="button" data-correct="false" data-rationale="Pega o problema, mas é lenta e instável, e não resolve a demora do rollback.">
-                  <span class="te-letter">B</span> Rodar a bateria completa de E2E de todos os times a cada deploy.
-                </button>
-                <button class="te-opt" type="button" data-correct="true" data-rationale="O contrato pega a quebra antes do deploy, e a pasta versionada faz o rollback ser a troca de uma URL.">
-                  <span class="te-letter">C</span> Teste de contrato no CI, pasta versionada e promoção pelo manifesto.
-                </button>
-              </div>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Até eles publicarem, as telas deles ficam quebradas."><span class="te-letter">A</span> Trocar e avisar os dois times no mesmo dia da publicação.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Funciona uma vez, e traz de volta a fila entre os times."><span class="te-letter">B</span> Publicar os três juntos, no mesmo horário, com todos avisados.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Cada time muda quando pode, e nada quebra no caminho."><span class="te-letter">C</span> Mandar os dois campos, esperar a troca deles e tirar o antigo.</button>
+            </div>
               <div class="te-feedback" hidden></div>
             </div>
           </div>
@@ -2347,12 +2079,12 @@ aws s3 cp novo.json s3://loja-mfe/federation.manifest.json --cache-control "no-c
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
-                <p class="tf-pergunta">Como fazer rollback de um micro frontend em segundos?</p>
-                <span class="tf-hint">Pense em onde a versão anterior está →</span>
+                <p class="tf-pergunta">Como voltar atrás em segundos depois de uma publicação ruim?</p>
+                <span class="tf-hint">Dica: a peça antiga por perto →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
-                <p class="tf-resposta">Publicando cada versão numa pasta imutável e promovendo pela troca da URL no manifesto. Voltar é apontar o manifesto para a pasta da versão anterior, que continua lá, sem novo build.</p>
+                <p class="tf-resposta">Cada versão fica em uma <b>pasta que nunca muda</b>. Voltar é trocar <b>uma linha</b> na lista de remotes.</p>
                 <span class="tf-hint">← Toque para voltar à pergunta</span>
               </div>
             </div>
@@ -2369,24 +2101,95 @@ aws s3 cp novo.json s3://loja-mfe/federation.manifest.json --cache-control "no-c
 
       <article class="topic" id="mfe-aprender">
         <div class="th"><h3>O ciclo, as fontes e como praticar</h3><div class="badges"><span class="badge b-ess">método</span></div></div>
-        <p class="direto"><b>Direto:</b> Ler sobre micro frontends dá a falsa impressão de que é só configuração. O que ensina é montar um shell com dois remotes, quebrar de propósito (React duplicado, CORS, evento sem versão) e consertar. Vídeo dá o mapa, documentação dá a precisão, o laboratório fixa.</p>
 
-        <div class="caso"><b>o caso</b>
-          <p>Você entende o <code>federation.config.js</code> lendo, mas na primeira integração real o remote carrega em branco e o console mostra um erro de CORS e outro de hooks. Os dois estão nesta página; reconhecê-los na tela é o que só o laboratório ensina.</p>
+        <div class="caso">
+          <b>Um caso para começar</b>
+          <p>Você leu tudo, e pareceu só configuração. Aí monta o seu primeiro. O remote abre <b>em branco</b>. O console mostra um erro de CORS e outro de versão. Os dois estão neste caderno. Por que é tão diferente na prática?</p>
         </div>
-        <figure class="dg"><svg viewBox="0 0 340 120" xmlns="http://www.w3.org/2000/svg">
+
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Porque aqui o que ensina é <b>ver o erro na tela</b>. Cada um deles tem uma cara, e você só passa a reconhecer depois de provocar.</p>
+            <p>O laboratório: um shell, dois remotes e quatro defeitos de propósito.</p>
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia do mundo real:</b> Montar um móvel. O manual parece óbvio até sobrar um parafuso. Depois do segundo móvel, você já sabe onde ele ia.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Quebre assim</td><td style="overflow-wrap:break-word">O que você aprende a reconhecer</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Tire a permissão do shell no remote</td><td style="overflow-wrap:break-word">o erro de <a href="#mfe-02">CORS</a></td></tr>
+                <tr><td style="overflow-wrap:break-word">Use duas versões do Angular</td><td style="overflow-wrap:break-word">o que o <a href="#mfe-03"><code>strictVersion</code></a> avisa</td></tr>
+                <tr><td style="overflow-wrap:break-word">Desligue um remote</td><td style="overflow-wrap:break-word">se o <a href="#mfe-06">plano B</a> funciona</td></tr>
+                <tr><td style="overflow-wrap:break-word">Escreva <code>button { padding: 40px }</code></td><td style="overflow-wrap:break-word">como o <a href="#mfe-08">CSS vaza</a></td></tr>
+              </tbody>
+            </table>
+            <figure class="dg"><svg viewBox="0 0 340 120" xmlns="http://www.w3.org/2000/svg">
           <text x="170" y="16" class="bt">o ciclo que fixa</text><rect x="8" y="34" width="92" height="28" rx="8" class="b2"/><text x="54" y="52" class="bs">ler</text><path d="M102,48 L120,48" class="l"/><path d="M120,48 L113,44 L113,52 Z" class="h"/><rect x="122" y="34" width="96" height="28" rx="8" class="b1"/><text x="170" y="52" class="bs">doc oficial</text><path d="M220,48 L238,48" class="l"/><path d="M238,48 L231,44 L231,52 Z" class="h"/><rect x="240" y="34" width="92" height="28" rx="8" class="b2"/><text x="286" y="52" class="bs">montar o lab</text><text x="170" y="96" class="bs">shell + 2 remotes + evento</text>
         </svg></figure>
-        <p><b>Fontes.</b></p>
-        <ul>
-          <li><b>Documentação do Native Federation</b> (pacote <code>@angular-architects/native-federation</code>, no npm e no GitHub da Angular Architects) e o blog de Manfred Steyer, autor da ferramenta. Em inglês.</li>
-          <li><b>MDN Web Docs</b> sobre <code>&lt;script type="importmap"&gt;</code>, <code>import()</code>, <code>CustomEvent</code> e <code>BroadcastChannel</code>, com tradução para o português em boa parte das páginas.</li>
-          <li><b>Artigo "Micro Frontends" de Cam Jackson</b>, no site de Martin Fowler: a referência mais citada para quando dividir e quando não dividir. Em inglês.</li>
-        </ul>
-        <p class="fine">Não encontrei um canal em português dedicado a micro frontends que eu possa indicar com segurança. Pesquise "micro frontends native federation" e "module federation angular" no YouTube, e confira a data: o assunto mudou muito desde 2021, e vídeos antigos ensinam o Module Federation do Webpack.</p>
-        <p><b>Como pesquisar.</b> Pesquise o sintoma, não o conceito: "Invalid hook call module federation", "native federation CORS remoteEntry", "shared singleton strictVersion". Confira sempre na documentação da versão que você usa, porque as opções mudaram entre versões.</p>
-        <div class="cs"><b>Mini-projeto na sua stack.</b> Monte um shell e dois remotes com Native Federation:<br>1. <b>Shell</b> com layout e rotas; remotes <b>catálogo</b> e <b>carrinho</b>, cada um com o seu servidor.<br>2. <b>Compartilhe</b> o framework como <code>singleton</code>; depois tire o singleton de propósito e veja o erro.<br>3. <b>Evento:</b> o carrinho dispara <code>cart:updated</code> e o shell atualiza o contador; o logout vai por <code>BroadcastChannel</code>.<br>4. <b>Backend:</b> uma API Spring que valida o token do Keycloak (tópico de Keycloak no <a href="conceitos-backend.html#g4">Caderno de Dúvidas</a>), com o login feito uma vez no shell.</div>
-        <div class="ver"><b>onde a teoria mora</b>A decisão de dividir e o custo de dividir estão em <a href="../trilhas/arquitetura.html#a2">Arquitetura de Software</a>; o login centralizado está em <a href="conceitos-backend.html#g4">Keycloak</a>.</div>
+          </div>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque são esses quatro que aparecem no trabalho. E porque o laboratório também mostra o <b>preço</b>: depois dele, você sabe dizer quando não vale a pena.</p>
+          </div>
+        </div>
+
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <p>Monte nesta ordem:</p>
+            <ol>
+              <li>Um <b>shell</b>, com menu e rotas.</li>
+              <li>Dois remotes: <b>catálogo</b> e <b>carrinho</b>, cada um em uma porta.</li>
+              <li>O carrinho anuncia <code>carrinho:mudou</code>, e o topo mostra o número.</li>
+              <li>O login no shell, com o <a href="conceitos-backend.html#g4">Keycloak</a>, e uma API em Spring que confere o token.</li>
+              <li>Os quatro defeitos da tabela, um por vez.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>Onde estudar:</p>
+            <ul>
+              <li><b>Documentação do Native Federation</b>, no GitHub da Angular Architects, e o blog do Manfred Steyer, que criou a ferramenta. Em inglês.</li>
+              <li><b>MDN</b>: <code>importmap</code>, <code>CustomEvent</code> e <code>BroadcastChannel</code>. Boa parte em português.</li>
+              <li><b>"Micro Frontends", de Cam Jackson</b>, no site do Martin Fowler. Em inglês. O melhor texto sobre quando <b>não</b> dividir.</li>
+            </ul>
+            <p>Ainda não encontrei um canal em português, só sobre isso, que eu possa indicar com segurança. Ao procurar vídeos, olhe a data. Os mais antigos ensinam a versão do Webpack.</p>
+            <p>Pesquise pelo <b>sintoma</b>: "native federation CORS remoteEntry" ajuda mais do que "o que é micro front-end".</p>
+        </div>
+
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>Para começar:</p>
+            <pre><code class="language-bash">npx -y @angular/cli new loja --create-application=false &amp;&amp; cd loja
+npx ng generate application shell
+npx ng generate application catalogo
+npm install -D @angular-architects/native-federation
+
+npx ng g @angular-architects/native-federation:init --project catalogo --port 4201 --type remote
+npx ng g @angular-architects/native-federation:init --project shell --port 4200 --type dynamic-host
+
+npx ng serve catalogo      # em um terminal
+npx ng serve shell         # em outro</code></pre>
+            <p>As opções mudam entre versões. Confira na documentação da sua.</p>
+            <p>Pronto quando você desliga o catálogo e o shell <b>continua funcionando</b>, com um aviso no lugar.</p>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Começar com cinco remotes.</b> Dois bastam para ver todos os problemas.</li>
+              <li><b>Pular os defeitos.</b> O que funciona de primeira ensina pouco.</li>
+              <li><b>Levar para o trabalho logo depois.</b> Antes, responda às <a href="#mfe-01">três perguntas</a> do primeiro assunto.</li>
+            </ul>
+        </div>
+
         <button class="done" type="button" data-k="mfe-aprender">marcar dominado</button>
       </article>
     </section>

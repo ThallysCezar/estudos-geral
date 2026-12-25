@@ -3226,31 +3226,55 @@ medir(perguntas, 16);     // e de novo com 16 pessoas</code></pre>
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Um desenvolvedor lê que existe um modelo aberto de "120B" e tenta rodá-lo no notebook com 16 GB de RAM. O download nem termina de carregar. Ao lado, um modelo de "3B" roda no mesmo notebook e responde rápido. A diferença não é qualidade de software: é que o primeiro tem cerca de 40 vezes mais números para guardar e multiplicar a cada palavra gerada. Saber ler esse número antes de escolher o modelo evita horas de tentativa.</p>
+          <b>Um caso para começar</b>
+          <p>Alguém do OrderFlow quer testar um modelo aberto no notebook de 16 GB. Baixa um chamado "120B", e ele nem abre. Baixa outro, "3B", e ele responde na hora. O que esse número quer dizer?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> Parâmetro é cada número que o modelo aprendeu no treinamento. Uma rede neural é, na prática, um conjunto enorme de matrizes; cada posição dessas matrizes é um peso, e o treino ajusta esses pesos até o modelo prever bem a próxima palavra. Quando se diz "Llama 3.1 8B", o "8B" significa cerca de 8 bilhões desses números. A contagem dá uma ideia da capacidade do modelo e, sobretudo, do custo: cada parâmetro ocupa memória e entra nas contas de cada token gerado. Mais parâmetros costumam trazer mais conhecimento e raciocínio, mas pedem mais memória e mais computação.
+          <b>O que é:</b>
+          <p>Quantos <b>parâmetros</b> o modelo tem. Um parâmetro é um número que ele aprendeu no treino, também chamado de <b>peso</b>. "B" é de bilhão: 3B são 3 bilhões de números.</p>
+            <p>Todos precisam estar na memória. E, em geral, todos entram na conta de cada palavra.</p>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> Os parâmetros são os botões de uma mesa de som gigante. O treinamento gira cada botão até o som sair certo. Um modelo de 3B tem 3 bilhões de botões; um de 70B, 70 bilhões. Mais botões permitem ajustes mais finos, mas a mesa fica maior, mais pesada e gasta mais energia para tocar cada nota.</p>
+          <p><b>Analogia do mundo real:</b> Uma mesa de som. Cada botão foi girado no treino até o som ficar certo. Com mais botões dá para ajustar melhor, e a mesa ocupa mais espaço e gasta mais energia.</p>
         </div>
 
         <div class="duo">
           <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>Para gerar um token, o modelo passa o vetor da entrada por todas as camadas, multiplicando-o pelas matrizes de pesos. Numa conta aproximada, cada token custa cerca de 2 operações por parâmetro: um modelo de 8B faz algo perto de 16 bilhões de operações por token. Por isso o tamanho pesa duas vezes: na memória, para guardar os pesos, e no tempo, para percorrê-los a cada token.</p>
+            <h4>Para que serve?</h4>
+            <p>O número dá uma ideia de onde o modelo roda, na versão <a href="#t2b-quantizacao">comprimida</a>:</p>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Tamanho</td><td style="overflow-wrap:break-word">Onde costuma rodar</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">1B a 4B</td><td style="overflow-wrap:break-word">celular ou notebook comum</td></tr>
+                <tr><td style="overflow-wrap:break-word">7B a 14B</td><td style="overflow-wrap:break-word">notebook de 16 GB ou placa de jogos</td></tr>
+                <tr><td style="overflow-wrap:break-word">20B a 35B</td><td style="overflow-wrap:break-word">placa de 16 a 24 GB</td></tr>
+                <tr><td style="overflow-wrap:break-word">70B ou mais</td><td style="overflow-wrap:break-word">servidor com placas grandes</td></tr>
+              </tbody>
+            </table>
           </div>
           <div class="o">
-            <h4>Denso e MoE: parâmetros totais e ativos</h4>
-            <p>Num modelo <b>denso</b>, todo token usa todos os parâmetros. Num modelo <b>MoE</b> (mixture of experts), um roteador escolhe poucos "especialistas" por token. O Mixtral 8x7B tem cerca de 47B de parâmetros totais e usa cerca de 13B por token. O gpt-oss-120b, modelo aberto da OpenAI, tem cerca de 117B totais e cerca de 5B ativos. A memória paga os totais; a velocidade se aproxima da dos ativos.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque o tamanho decide a máquina, a velocidade e a conta do mês. Olhe para ele antes de baixar.</p>
+            <p>E saiba o que ele <b>não</b> diz: Claude, GPT e Gemini não divulgam o seu. Desconfie de quem afirma.</p>
           </div>
         </div>
 
-        <figure class="dg">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Comece pelo <b>menor</b> que parece dar conta.</li>
+              <li>Teste com as suas perguntas.</li>
+              <li>Só suba de tamanho se ele falhar.</li>
+            </ol>
+            <p>Um modelo novo de 8B pode responder melhor que um antigo de 30B. O treino também conta.</p>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <figure class="dg">
           <svg viewBox="0 0 760 230" class="diag-svg" role="img" aria-label="Comparação entre modelo denso, em que todos os parâmetros trabalham em cada token, e modelo MoE, em que só alguns especialistas são ativados" style="background:#1e1f29;border:1px solid #44475a;border-radius:8px;width:100%;height:auto;display:block">
             <text x="190" y="28" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="14" text-anchor="middle" font-weight="700">Denso (ex.: Llama 3.1 8B)</text>
             <text x="190" y="46" fill="#6272a4" font-family="Inter,sans-serif" font-size="11" text-anchor="middle">todo token passa por todos os pesos</text>
@@ -3268,59 +3292,39 @@ medir(perguntas, 16);     // e de novo com 16 pessoas</code></pre>
             </g>
             <text x="570" y="196" fill="#ffb86c" font-family="Inter,sans-serif" font-size="12" text-anchor="middle">~117B na memória · ~5B trabalhando por token</text>
           </svg>
-          <figcaption>Figura 2B.1: no modelo denso, a memória e o trabalho por token crescem juntos; no MoE, a memória segue os parâmetros totais e o trabalho segue os ativos.</figcaption>
+          <figcaption>À esquerda, todos os pesos trabalham em cada palavra. À direita, só alguns trabalham, mas todos ocupam memória.</figcaption>
         </figure>
-
-        <table class="didatica">
-          <thead><tr><th>Faixa</th><th>Exemplos de modelos abertos</th><th>Onde costuma rodar</th></tr></thead>
-          <tbody>
-            <tr><td><b>1B a 4B</b> (SLM)</td><td>Llama 3.2 1B e 3B, Gemma, Phi, Qwen pequenos</td><td>Celular, notebook comum, CPU</td></tr>
-            <tr><td><b>7B a 14B</b></td><td>Llama 3.1 8B, Mistral 7B, Qwen 7B e 14B</td><td>Notebook com 16 GB ou GPU de consumo, quantizado</td></tr>
-            <tr><td><b>20B a 35B</b></td><td>gpt-oss-20b (MoE), Gemma 27B, Qwen 32B</td><td>GPU de 16 a 24 GB, quantizado</td></tr>
-            <tr><td><b>70B ou mais</b></td><td>Llama 3.1 70B e 405B, gpt-oss-120b (MoE)</td><td>Uma ou várias GPUs de datacenter</td></tr>
-          </tbody>
-        </table>
-
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: "quanto maior, melhor"</div>
-            <div class="conteudo">Até por volta de 2022, a corrida era aumentar parâmetros. Modelos enormes eram treinados com poucos dados para o tamanho que tinham, e ficavam caros de rodar sem render o que prometiam.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: tamanho, dados e arquitetura</div>
-            <div class="conteudo">O estudo Chinchilla (DeepMind, 2022) mostrou que, para o mesmo orçamento de treino, vale mais um modelo menor treinado com mais dados. Hoje um 8B bem treinado supera modelos antigos muito maiores, e o MoE separa a memória da computação.</div>
-          </div>
+            <p>Há dois tipos:</p>
+            <ul>
+              <li><b>Denso:</b> cada palavra passa por todos os pesos. É o caso do Llama 3.1 8B.</li>
+              <li><b>MoE:</b> o modelo é dividido em especialistas, e cada palavra usa só alguns.</li>
+            </ul>
+            <p>O gpt-oss-120b tem cerca de 117B pesos e usa uns 5B por palavra. Ele é <b>rápido</b> como um pequeno e <b>ocupa</b> como um grande. Por isso não abriu no notebook.</p>
         </div>
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Ler o tamanho serve para decidir antes de testar: se o modelo cabe na máquina ou no orçamento de GPU, que velocidade esperar e se um modelo pequeno resolve a tarefa. É a primeira coluna de qualquer comparação entre modelos abertos.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>Em entrevista, "por que você escolheu um 8B e não um 70B?" separa quem usou modelos de quem entende o custo deles. Em produção, o tamanho decide o hardware, a latência e a conta do mês. E há um limite importante: Claude, GPT e Gemini não divulgam o número de parâmetros. Ninguém sabe o tamanho deles; desconfie de quem afirma.</p>
-          </div>
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <pre><code class="language-java">record Modelo(String nome, double bilhoes, double usadosPorPalavra) {}
+
+var candidatos = List.of(
+        new Modelo("llama3.2:3b",  3.2, 3.2),     // denso: usa todos
+        new Modelo("llama3.1:8b",  8.0, 8.0),
+        new Modelo("gpt-oss:20b", 21.0, 3.6));    // MoE: ocupa 21, trabalha com 3,6
+
+// fique com o primeiro que passar nas suas 50 perguntas de teste
+Modelo escolhido = candidatos.stream()
+        .filter(m -&gt; acertos(m, perguntas) &gt;= 45)
+        .findFirst()
+        .orElseThrow();</code></pre>
         </div>
-
-        <h4>Como usar: escolher o tamanho em código</h4>
-        <pre><code>// Regra prática para começar: o menor modelo que passa na sua avaliação
-record Candidato(String nome, double bilhoesTotais, double bilhoesAtivos) {}
-
-List&lt;Candidato&gt; candidatos = List.of(
-    new Candidato("llama3.2:3b", 3.2, 3.2),     // denso: totais == ativos
-    new Candidato("llama3.1:8b", 8.0, 8.0),
-    new Candidato("gpt-oss:20b", 21.0, 3.6));   // MoE: memória de 21B, ritmo perto de 3,6B
-
-// Avalie cada um no mesmo conjunto de teste (tópico 6.8) e fique com o menor que passa.</code></pre>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Comparar só a contagem:</b> um 8B recente pode responder melhor que um 30B antigo. Dados de treino, ajuste e arquitetura pesam tanto quanto o tamanho. Compare na sua tarefa.</li>
-            <li><b>Esquecer que MoE ocupa a memória dos totais:</b> o gpt-oss-120b gera tokens no ritmo de um modelo pequeno, mas precisa caber inteiro na memória. Ativos baixos não significam que roda num notebook.</li>
-            <li><b>Confundir "B" com bytes:</b> 8B é 8 bilhões de parâmetros, não 8 GB. Quanto isso ocupa depende da precisão de cada número, assunto do tópico 2B.2.</li>
-          </ul>
+              <li><b>Ler "8B" como 8 GB.</b> São 8 bilhões de números. Quanto ocupam <a href="#t2b-memoria">depende do formato</a>.</li>
+              <li><b>Achar que MoE roda em qualquer lugar.</b> Ele precisa caber inteiro.</li>
+              <li><b>Escolher pelo tamanho.</b> Compare na sua tarefa.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -3331,30 +3335,27 @@ List&lt;Candidato&gt; candidatos = List.of(
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> a camada que esses pesos formam está em <a href="#t1-transformer">1.7 A arquitetura Transformer</a>; o roteamento dos especialistas aparece em <a href="#t2-aceleracao">2.6 Speculative decoding e MoE</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">Parâmetros e tamanho de modelo</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Parâmetro</b><p>Cada peso aprendido no treino. "8B" são cerca de 8 bilhões deles.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Custo duplo</b><p>O tamanho pesa na memória (guardar os pesos) e no tempo (cerca de 2 operações por parâmetro por token).</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Denso e MoE</b><p>No MoE, a memória segue os parâmetros totais e a velocidade se aproxima da dos ativos.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Parâmetro</b><p>Um número aprendido no treino. "B" é de bilhão.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Dois custos</b><p>Eles ocupam memória e entram na conta de cada palavra.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>MoE</b><p>Trabalha com poucos, mas guarda todos.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-parametros" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Um colega diz que o gpt-oss-120b vai rodar no notebook de 16 GB porque "só usa uns 5B por token". O que responder?</p>
+            <p class="te-pergunta">Um colega do estoque diz que o gpt-oss-120b vai rodar no notebook de 16 GB, porque "só usa uns 5B por palavra".</p>
+            <p class="te-instrucao">O que responder?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="false">Que ele tem razão, porque num modelo MoE só os parâmetros ativos precisam ficar carregados na memória a cada token.</button>
-              <button class="te-opt" data-correct="true">Que os 5B ativos explicam a velocidade, mas os cerca de 117B totais precisam caber na memória, e 16 GB não comportam.</button>
-              <button class="te-opt" data-correct="false">Que ele roda sim, desde que o contexto seja curto, porque o tamanho do contexto é o que mais consome memória num modelo MoE como esse.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Os especialistas mudam a cada palavra. Todos precisam estar carregados.">Que está certo, porque só os pesos em uso ficam na memória a cada palavra.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Mesmo comprimidos, 117B passam muito dos 16 GB do notebook.">Que os 5B explicam a velocidade, mas os 117B inteiros precisam caber.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A conversa também ocupa memória, mas os pesos sozinhos já não cabem.">Que roda, desde que as conversas sejam curtas e com poucas mensagens.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -3363,12 +3364,12 @@ List&lt;Candidato&gt; candidatos = List.of(
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">O que muda entre parâmetros totais e ativos num modelo MoE, e o que cada um determina?</p>
-                <span class="tf-hint">Dica: um decide a memória, o outro a velocidade →</span>
+                <p class="tf-pergunta">O que quer dizer "8B" no nome de um modelo?</p>
+                <span class="tf-hint">Dica: a mesa de som →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">Os totais são todos os pesos do modelo, inclusive os de todos os especialistas, e precisam ficar na memória. Os ativos são os usados em cada token, escolhidos pelo roteador, e determinam quanto trabalho cada token custa. Por isso um MoE grande pode gerar rápido e ainda assim exigir muita memória.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">Que ele tem <b>8 bilhões de parâmetros</b>, os números que aprendeu no treino. Não são 8 GB.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -3387,49 +3388,60 @@ List&lt;Candidato&gt; candidatos = List.of(
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Uma equipe quer rodar o Llama 3.1 8B numa GPU de 12 GB para não mandar dados de clientes a uma API externa. Baixa a versão original em FP16 e recebe "CUDA out of memory" logo ao carregar. A versão quantizada em 4 bits do mesmo modelo carrega com folga. Ninguém mudou o modelo: mudou quantos bytes cada parâmetro ocupa.</p>
-          <div class="conta">
-            <b>A conta que decide</b>
-            <p>Memória dos pesos (bytes) ≈ parâmetros × bits por parâmetro ÷ 8</p>
-            <p>FP16: 8 bilhões × 16 ÷ 8 = 16 GB, mais que os 12 GB da placa.<br>INT4: 8 bilhões × 4 ÷ 8 = 4 GB; com as escalas do formato, perto de 5 GB. Sobra espaço para o contexto.</p>
-          </div>
+          <b>Um caso para começar</b>
+          <p>O OrderFlow quer rodar o Llama 3.1 8B em uma placa de 12 GB, para os dados dos clientes não saírem da empresa. Baixa o modelo e recebe: "sem memória". Baixa <b>o mesmo modelo</b> em outra versão, e ele abre com folga. O que mudou?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> É a conta que diz quanta memória um modelo ocupa antes de você baixá-lo. Cada parâmetro é guardado como um número com certa precisão: 32 bits (FP32), 16 bits (FP16 ou BF16), 8 bits (INT8) ou 4 bits (INT4). Multiplicando o número de parâmetros pelos bytes de cada um, você tem o tamanho dos pesos. Sobre esse valor entra o custo da conversa em andamento (o KV cache) e do próprio programa que roda o modelo. É a conta que decide se o modelo cabe na sua GPU, no seu notebook ou no orçamento de nuvem.
+          <b>O que é:</b>
+          <p>O espaço que cada número ocupa. A primeira versão usa <b>16 bits</b> por peso. A segunda usa <b>4</b>.</p>
+            <p>A conta é uma multiplicação: <code>pesos × bits ÷ 8</code>.</p>
+            <ul>
+              <li>8 bilhões × 16 ÷ 8 = <b>16 GB</b>. Não cabe em 12.</li>
+              <li>8 bilhões × 4 ÷ 8 = <b>4 GB</b>. Cabe.</li>
+            </ul>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> É como guardar o mesmo livro em fotos de alta resolução ou em texto comprimido. O conteúdo é quase o mesmo, mas uma versão ocupa quatro vezes o espaço da outra. A precisão do número é a resolução da foto: mais bits guardam mais detalhe e ocupam mais memória.</p>
+          <p><b>Analogia do mundo real:</b> A mesma foto em alta resolução e comprimida. A imagem é quase a mesma, e uma ocupa quatro vezes mais espaço que a outra.</p>
         </div>
-
-        <table class="didatica">
-          <thead><tr><th>Precisão</th><th>Bytes por parâmetro</th><th>Modelo de 3B</th><th>Modelo de 8B</th><th>Modelo de 70B</th></tr></thead>
-          <tbody>
-            <tr><td><b>FP32</b></td><td>4</td><td>12 GB</td><td>32 GB</td><td>280 GB</td></tr>
-            <tr><td><b>FP16 / BF16</b></td><td>2</td><td>6 GB</td><td>16 GB</td><td>140 GB</td></tr>
-            <tr><td><b>INT8</b></td><td>1</td><td>3 GB</td><td>8 GB</td><td>70 GB</td></tr>
-            <tr><td><b>INT4</b></td><td>0,5</td><td>1,5 GB</td><td>4 GB</td><td>35 GB</td></tr>
-          </tbody>
-        </table>
-        <p class="vg-nota">Valores só dos pesos, em GB decimais. Na prática, formatos de 4 bits guardam também escalas e ficam perto de 4,5 a 5 bits por parâmetro; some ainda o KV cache e o programa que executa o modelo.</p>
 
         <div class="duo">
           <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>Para gerar cada token, a GPU precisa ler todos os pesos da memória. Por isso eles ficam na VRAM, a memória da placa, que é muito mais rápida que a RAM. Na geração token a token, o gargalo costuma ser a velocidade de leitura da memória, e não o cálculo: menos bytes por parâmetro significam menos dados para ler e, em geral, mais tokens por segundo.</p>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Formato</td><td style="overflow-wrap:break-word">Por peso</td><td style="overflow-wrap:break-word">3B</td><td style="overflow-wrap:break-word">8B</td><td style="overflow-wrap:break-word">70B</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">FP32</td><td style="overflow-wrap:break-word">4 bytes</td><td style="overflow-wrap:break-word">12 GB</td><td style="overflow-wrap:break-word">32 GB</td><td style="overflow-wrap:break-word">280 GB</td></tr>
+                <tr><td style="overflow-wrap:break-word">FP16 ou BF16</td><td style="overflow-wrap:break-word">2 bytes</td><td style="overflow-wrap:break-word">6 GB</td><td style="overflow-wrap:break-word">16 GB</td><td style="overflow-wrap:break-word">140 GB</td></tr>
+                <tr><td style="overflow-wrap:break-word">INT8</td><td style="overflow-wrap:break-word">1 byte</td><td style="overflow-wrap:break-word">3 GB</td><td style="overflow-wrap:break-word">8 GB</td><td style="overflow-wrap:break-word">70 GB</td></tr>
+                <tr><td style="overflow-wrap:break-word">INT4</td><td style="overflow-wrap:break-word">meio byte</td><td style="overflow-wrap:break-word">1,5 GB</td><td style="overflow-wrap:break-word">4 GB</td><td style="overflow-wrap:break-word">35 GB</td></tr>
+              </tbody>
+            </table>
+            <p>É só o tamanho dos pesos. Na prática, os de 4 bits ficam um pouco maiores, perto de 5 GB para um 8B.</p>
           </div>
           <div class="o">
-            <h4>FP16 e BF16 não são iguais</h4>
-            <p>Os dois têm 16 bits. O FP16 usa mais bits na parte fracionária (mais precisão); o BF16 usa os mesmos 8 bits de expoente do FP32 (mais alcance). O BF16 virou o padrão para treinar e distribuir modelos porque não estoura com números muito grandes ou muito pequenos. Para a conta de memória, os dois ocupam 2 bytes.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque a placa de vídeo é o item mais caro de quem roda o próprio modelo. A conta é feita <b>antes</b> de comprar ou alugar.</p>
           </div>
         </div>
 
-        <figure class="dg">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Multiplique os pesos pelo formato.</li>
+              <li>Some uma folga de 20% para o programa e conversas curtas.</li>
+              <li>Conversas longas ou muita gente? Faça também a <a href="#t2b-kvcache">conta da conversa</a>.</li>
+              <li>Compare com a memória <b>da placa</b>, e não com a do computador.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <figure class="dg">
           <svg viewBox="0 0 760 210" class="diag-svg" role="img" aria-label="Barras comparando a memória do Llama 3.1 8B em FP32, FP16, INT8 e INT4, ao lado de uma GPU de 12 GB" style="background:#1e1f29;border:1px solid #44475a;border-radius:8px;width:100%;height:auto;display:block">
-            <text x="20" y="26" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="13" font-weight="700">Llama 3.1 8B: memória dos pesos por precisão (escala 1 GB = 18 px)</text>
+            <text x="20" y="26" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="13" font-weight="700">Llama 3.1 8B: memória dos pesos por precisão</text>
             <line x1="236" y1="38" x2="236" y2="196" stroke="#ff5555" stroke-width="2" stroke-dasharray="5"/>
             <text x="242" y="196" fill="#ff5555" font-family="Inter,sans-serif" font-size="11">limite de uma GPU de 12 GB</text>
             <text x="20" y="62" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="12">FP32</text>
@@ -3441,50 +3453,32 @@ List&lt;Candidato&gt; candidatos = List.of(
             <text x="400" y="146" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="12">INT4</text>
             <rect x="400" y="152" width="72" height="16" rx="3" fill="#50fa7b"/><text x="480" y="165" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="12">4 GB</text>
           </svg>
-          <figcaption>Figura 2B.2: o mesmo modelo em quatro precisões. Só as versões de 8 e 4 bits ficam abaixo de uma GPU de 12 GB, e a de 4 bits deixa espaço para o contexto.</figcaption>
+          <figcaption>O mesmo modelo em quatro formatos. A linha vermelha é o limite de uma placa de 12 GB.</figcaption>
         </figure>
-
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: FP32 em tudo</div>
-            <div class="conteudo">Redes neurais eram treinadas e servidas em FP32. Um modelo de 7B ocupava cerca de 28 GB só de pesos, o que exigia GPU de datacenter até para testar.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: 16 bits para treinar, menos para rodar</div>
-            <div class="conteudo">Treina-se em BF16 com precisão mista e roda-se em 8 ou 4 bits. O mesmo 7B cabe em cerca de 4 GB e roda num notebook, com perda pequena e medível de qualidade.</div>
-          </div>
+            <p>Por que precisa caber na placa? Para escrever <b>cada</b> palavra, ela lê todos os pesos. A memória da placa, a <b>VRAM</b>, é muito mais rápida que a do computador.</p>
+            <p>Isso explica outra coisa: menos bits, menos para ler, e a escrita costuma sair <b>mais rápida</b>.</p>
         </div>
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Dimensionar hardware e custo antes de gastar: escolher a GPU certa na nuvem, saber se um modelo roda localmente, decidir entre uma versão de 8 ou de 4 bits e explicar um "out of memory" sem tentativa e erro.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>GPU é o item mais caro de um sistema de IA que hospeda o próprio modelo. Errar a conta significa pagar por uma placa que não serve ou por uma maior do que precisava. É também pergunta comum em entrevista para vagas de engenharia de IA: "quanta VRAM você precisa para servir um 70B?"</p>
-          </div>
-        </div>
-
-        <h4>Como usar: a calculadora em Java</h4>
-        <pre><code>// Estima a memória dos pesos e soma uma margem para KV cache e execução
-static double gigabytes(double bilhoesDeParametros, double bitsPorParametro, double margem) {
-    double bytes = bilhoesDeParametros * 1e9 * bitsPorParametro / 8;
-    return bytes / 1e9 * (1 + margem);
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <pre><code class="language-java">static double gigas(double bilhoes, double bits) {
+    double pesos = bilhoes * bits / 8;      // bilhões de bytes = GB
+    return pesos * 1.2;                     // 20% de folga
 }
 
-gigabytes(8, 16, 0.2);   // ~19,2 GB: não cabe numa GPU de 12 GB
-gigabytes(8, 4.8, 0.2);  // ~5,8 GB: Q4_K_M (cerca de 4,8 bits) com folga para o contexto
-gigabytes(70, 4.8, 0.2); // ~50 GB: pede uma GPU de 80 GB ou duas de 24 GB</code></pre>
-        <p class="vg-nota">A margem de 20% é uma premissa do exercício para conversas curtas. Contexto longo pode exigir muito mais; a conta do KV cache vem no tópico 2B.4.</p>
+gigas(8, 16);     // 19,2: não cabe em 12
+gigas(8, 4.8);    //  5,8: cabe com sobra
+gigas(70, 4.8);   // 50,4: precisa de uma placa de 80, ou de mais de uma</code></pre>
+            <p>O <code>4.8</code> é o tamanho real de um formato de 4 bits muito usado.</p>
+        </div>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Contar só os pesos:</b> um modelo de 4 GB numa GPU de 4 GB não roda. O KV cache cresce com o tamanho da conversa e o programa de execução também ocupa memória.</li>
-            <li><b>Misturar GB e GiB:</b> 16 GB decimais são cerca de 14,9 GiB. Placas e sistemas às vezes mostram um, às vezes o outro, e a diferença decide se o modelo cabe no limite.</li>
-            <li><b>Achar que RAM e VRAM se equivalem:</b> o Ollama e o llama.cpp conseguem pôr parte do modelo na RAM quando a VRAM não basta, mas cada camada fora da GPU deixa a geração várias vezes mais lenta.</li>
-          </ul>
+              <li><b>Contar só os pesos.</b> Um modelo de 4 GB não roda em uma placa de 4 GB.</li>
+              <li><b>Confundir as duas memórias.</b> Alguns programas põem parte do modelo na memória comum. Funciona, e fica bem mais lento.</li>
+              <li><b>Ir até o último giga.</b> Uma conversa maior derruba tudo.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -3495,30 +3489,27 @@ gigabytes(70, 4.8, 0.2); // ~50 GB: pede uma GPU de 80 GB ou duas de 24 GB</code
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> o que vem de tokens e contexto está em <a href="#t2-tokens">2.2 Tokens e janela de contexto</a>; as métricas de velocidade, em <a href="#t2-metricas">2.5 TTFT e TPS</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">A conta da memória</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A fórmula</b><p>Parâmetros × bits ÷ 8 dá os bytes dos pesos. Um 8B em FP16 ocupa cerca de 16 GB.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Precisão</b><p>FP32 usa 4 bytes, FP16 e BF16 usam 2, INT8 usa 1 e INT4 usa meio byte por parâmetro.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Além dos pesos</b><p>O KV cache e o programa de execução também ocupam memória; deixe margem.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A conta</b><p>Pesos vezes bits, dividido por 8.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>A folga</b><p>Some pelo menos 20%.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Placa</b><p>O modelo precisa caber na memória dela.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-memoria" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Você precisa servir um modelo de 70B numa única GPU de 80 GB. Qual escolha de precisão faz sentido?</p>
+            <p class="te-pergunta">O time de pagamentos precisa rodar um modelo de 70B em uma placa de 80 GB.</p>
+            <p class="te-instrucao">Que formato faz sentido?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="false">FP16, porque 70B em 16 bits ocupa cerca de 70 GB e ainda sobram uns 10 GB para o contexto dos usuários.</button>
-              <button class="te-opt" data-correct="false">FP32, porque a GPU de 80 GB é de datacenter e foi feita para carregar modelos na precisão original.</button>
-              <button class="te-opt" data-correct="true">Uma versão de 4 ou 8 bits, porque em FP16 os pesos sozinhos já ocupam cerca de 140 GB, mais que a placa.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Em 16 bits, cada peso ocupa 2 bytes. São 140 GB.">De 16 bits, porque 70B ocupariam 70 GB e ainda sobrariam 10.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Seriam 280 GB, mais de três vezes a memória dela.">De 32 bits, porque uma placa desse porte aguenta o original.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Sobra lugar para as conversas. Em 8 bits, 70 GB ficariam no limite.">De 4 bits, porque ocupa por volta de 42 GB e sobra espaço.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -3527,12 +3518,12 @@ gigabytes(70, 4.8, 0.2); // ~50 GB: pede uma GPU de 80 GB ou duas de 24 GB</code
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">Como estimar a memória de um modelo de 8B em 4 bits, e por que o resultado real é maior?</p>
-                <span class="tf-hint">Dica: parâmetros × bits ÷ 8 →</span>
+                <p class="tf-pergunta">Quanta memória ocupam os pesos de um 8B em 16 bits? E em 4?</p>
+                <span class="tf-hint">Dica: pesos vezes bits, dividido por 8 →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">8 bilhões × 4 bits ÷ 8 dá cerca de 4 GB de pesos. O real é maior porque os formatos de 4 bits guardam escalas, ficando perto de 5 bits por parâmetro, e porque o KV cache da conversa e o programa de execução também ocupam memória. Por isso se deixa uma margem.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta"><b>16 GB</b> e <b>4 GB</b>. É o mesmo modelo: muda só o espaço de cada número.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -3551,43 +3542,54 @@ gigabytes(70, 4.8, 0.2); // ~50 GB: pede uma GPU de 80 GB ou duas de 24 GB</code
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Você abre a página de um modelo no Hugging Face e encontra doze arquivos do mesmo Qwen 7B: Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0, F16. Todos são o mesmo modelo. A diferença é quantos bits cada peso ocupa e quanto de qualidade se perde no caminho. Escolher sem entender é baixar 15 GB à toa ou rodar uma versão que erra contas simples.</p>
+          <b>Um caso para começar</b>
+          <p>Você abre a página de um modelo para baixar e encontra doze arquivos: <code>Q2_K</code>, <code>Q4_K_M</code>, <code>Q8_0</code>, <code>F16</code>... Todos são <b>o mesmo</b> modelo de 7B. Qual baixar?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> Quantização é guardar os pesos de um modelo com menos bits do que no treino: em vez de 16 bits por peso, 8 ou 4. O modelo fica menor e, em geral, mais rápido, porque a GPU lê menos bytes por token. O preço é uma perda de qualidade que costuma ser pequena em 8 bits, aceitável em 4 bits e grande abaixo disso. A forma mais comum é a quantização pós-treino (PTQ): pega-se o modelo pronto e converte-se, sem treinar de novo.
+          <b>O que é:</b>
+          <p>Para a maioria dos casos, o <code>Q4_K_M</code>. Os arquivos mudam em quantos bits cada peso ocupa. Guardar os pesos com menos bits se chama <b>quantização</b>.</p>
+            <p>Você ganha espaço e velocidade. Paga com um pouco de qualidade.</p>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> É como converter uma música de WAV para MP3. Abaixo de certa taxa o ouvido quase não percebe a diferença; muito abaixo, aparecem chiados. Q8 é o MP3 de 320 kbps; Q4_K_M é o de 192; Q2 é o de 64.</p>
+          <p><b>Analogia do mundo real:</b> Uma música em MP3. Com pouca compressão, ninguém nota. Com muita, aparecem chiados.</p>
         </div>
 
         <div class="duo">
           <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>Os pesos são divididos em blocos pequenos (por exemplo, 32 valores). Para cada bloco guarda-se uma escala em precisão maior e cada peso vira um inteiro pequeno: o valor real é recuperado como inteiro × escala. Como cada bloco tem a sua escala, um peso fora da curva estraga só o próprio bloco. Essas escalas explicam por que um "4 bits" fica perto de 4,5 a 5 bits por parâmetro.</p>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Arquivo</td><td style="overflow-wrap:break-word">Um 8B ocupa</td><td style="overflow-wrap:break-word">Perda</td><td style="overflow-wrap:break-word">Quando usar</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">F16</td><td style="overflow-wrap:break-word">16 GB</td><td style="overflow-wrap:break-word">nenhuma</td><td style="overflow-wrap:break-word">para comparar com os outros</td></tr>
+                <tr><td style="overflow-wrap:break-word">Q8_0</td><td style="overflow-wrap:break-word">8,5 GB</td><td style="overflow-wrap:break-word">quase nenhuma</td><td style="overflow-wrap:break-word">quando couber</td></tr>
+                <tr><td style="overflow-wrap:break-word">Q5_K_M</td><td style="overflow-wrap:break-word">5,7 GB</td><td style="overflow-wrap:break-word">pequena</td><td style="overflow-wrap:break-word">meio-termo</td></tr>
+                <tr><td style="overflow-wrap:break-word"><b>Q4_K_M</b></td><td style="overflow-wrap:break-word">4,9 GB</td><td style="overflow-wrap:break-word">pequena a média</td><td style="overflow-wrap:break-word">o ponto de partida</td></tr>
+                <tr><td style="overflow-wrap:break-word">Q2_K</td><td style="overflow-wrap:break-word">3 GB</td><td style="overflow-wrap:break-word">grande</td><td style="overflow-wrap:break-word">só se nada mais couber</td></tr>
+              </tbody>
+            </table>
           </div>
           <div class="o">
-            <h4>Lendo o nome do arquivo GGUF</h4>
-            <p>GGUF é o formato de arquivo do llama.cpp, usado também pelo Ollama e pelo LM Studio. No nome, o número é o tamanho do inteiro (Q4 = 4 bits); "K" indica os k-quants, que agrupam blocos em superblocos com escalas também quantizadas; o sufixo S, M ou L diz quanto do modelo recebe mais bits (as camadas mais sensíveis ficam com mais precisão no M e no L). Q8_0 é o esquema simples de 8 bits.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque quase todo modelo que roda fora de um grande datacenter está comprimido. E um modelo <b>maior</b> em 4 bits costuma responder melhor que um <b>menor</b> em 16, no mesmo espaço.</p>
           </div>
         </div>
 
-        <table class="didatica">
-          <thead><tr><th>Variante</th><th>Bits por peso (aprox.)</th><th>Modelo de 8B</th><th>Perda de qualidade típica</th><th>Quando usar</th></tr></thead>
-          <tbody>
-            <tr><td><b>F16 / BF16</b></td><td>16</td><td>~16 GB</td><td>referência</td><td>quando sobra memória ou para medir as outras</td></tr>
-            <tr><td><b>Q8_0</b></td><td>~8,5</td><td>~8,5 GB</td><td>quase imperceptível</td><td>qualidade máxima com metade da memória</td></tr>
-            <tr><td><b>Q5_K_M</b></td><td>~5,7</td><td>~5,7 GB</td><td>pequena</td><td>meio-termo quando o Q8 não cabe</td></tr>
-            <tr><td><b>Q4_K_M</b></td><td>~4,8</td><td>~4,9 GB</td><td>pequena a moderada</td><td>padrão de mercado para rodar localmente</td></tr>
-            <tr><td><b>Q2_K / Q3_K</b></td><td>~2,6 a 3,9</td><td>~3 a 4 GB</td><td>grande</td><td>só quando nada maior cabe; teste antes</td></tr>
-          </tbody>
-        </table>
-        <p class="vg-nota">Bits por peso aproximados, a partir da documentação do llama.cpp; o valor exato varia por modelo. A perda depende do modelo e da tarefa: modelos pequenos sofrem mais com a mesma quantização que modelos grandes.</p>
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Veja quanta memória tem.</li>
+              <li>Pegue a versão com mais bits que cabe, com folga.</li>
+              <li>Rode as suas perguntas nela e em uma versão maior.</li>
+              <li>A diferença incomoda? Suba um degrau.</li>
+            </ol>
+        </div>
 
-        <figure class="dg">
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <figure class="dg">
           <svg viewBox="0 0 760 200" class="diag-svg" role="img" aria-label="Fluxo da quantização: bloco de pesos em FP16 vira escala mais inteiros de 4 bits, e na hora do uso é reconstruído" style="background:#1e1f29;border:1px solid #44475a;border-radius:8px;width:100%;height:auto;display:block">
             <text x="20" y="26" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="13" font-weight="700">Quantização por blocos (simplificada)</text>
             <rect x="20" y="50" width="200" height="110" rx="8" fill="#282a36" stroke="#6272a4"/>
@@ -3610,65 +3612,45 @@ gigabytes(70, 4.8, 0.2); // ~50 GB: pede uma GPU de 80 GB ou duas de 24 GB</code
             <text x="588" y="144" fill="#ff5555" font-family="Inter,sans-serif" font-size="11">erro: -0.07 virou -0.06</text>
             <text x="20" y="188" fill="#6272a4" font-family="Inter,sans-serif" font-size="11">Valores ilustrativos. O erro de arredondamento de cada peso é a "perda" da quantização.</text>
           </svg>
-          <figcaption>Figura 2B.3: cada bloco guarda uma escala e inteiros pequenos; na hora de usar, inteiro × escala reconstrói um valor próximo do original.</figcaption>
+          <figcaption>Um grupo de pesos vira uma escala e vários números pequenos. Ao usar, multiplica-se de volta, com um pequeno erro.</figcaption>
         </figure>
-
-        <div class="duo">
-          <div>
-            <h4>GGUF, GPTQ, AWQ e bitsandbytes</h4>
-            <p><b>GGUF</b> (llama.cpp, Ollama): roda em CPU, GPU ou nos dois, ideal para máquina local. <b>GPTQ</b> e <b>AWQ</b>: métodos de 4 bits pensados para GPU e servidores como o vLLM; usam um pequeno conjunto de calibração para decidir como arredondar. O AWQ protege os pesos ligados às ativações mais fortes. <b>bitsandbytes</b> (NF4, INT8): quantiza na hora de carregar no Python, muito usado para fine-tuning com QLoRA (2B.8).</p>
-          </div>
-          <div class="o">
-            <h4>Como medir a perda</h4>
-            <p>Não confie no nome do arquivo: meça. A medida rápida é a perplexidade num texto de referência (o llama.cpp traz a ferramenta <code>llama-perplexity</code>): quanto mais perto do F16, melhor. A medida que importa é a sua: rode o mesmo conjunto de perguntas do seu caso de uso (o golden set de <a href="#t6-golden">6.8</a>) nas duas versões e compare acertos.</p>
-          </div>
+            <p>Os pesos são divididos em grupos de 32. Cada grupo guarda:</p>
+            <ul>
+              <li>uma <b>escala</b>, com precisão;</li>
+              <li>32 números inteiros pequenos.</li>
+            </ul>
+            <p>Com a escala 0,03, o peso 0,21 vira <b>7</b>. Na hora de usar, 7 × 0,03 = 0,21. Já o -0,07 vira -2, e volta como -0,06. Essa diferença é a perda.</p>
+            <p>O nome do arquivo diz o resto. <code>Q4</code> são 4 bits. O <code>M</code> no fim quer dizer que as partes mais sensíveis ficaram com mais bits.</p>
         </div>
 
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: rodar só o modelo original</div>
-            <div class="conteudo">Para usar um modelo aberto, era preciso uma GPU com memória para todos os pesos em 16 bits. Um 13B exigia uma placa de 32 GB ou mais.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: escolher a precisão como um parâmetro</div>
-            <div class="conteudo">O mesmo 13B em Q4_K_M ocupa cerca de 8 GB e roda numa placa de jogos ou num notebook com memória unificada. A precisão virou uma escolha de projeto, medida contra a qualidade.</div>
-          </div>
-        </div>
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <pre><code class="language-java">enum Versao {
+    Q8_0(8.5), Q5_K_M(5.7), Q4_K_M(4.8), Q3_K_M(3.9);
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Rodar modelos maiores no hardware que você tem, baratear a hospedagem em nuvem (GPU menor ou mais usuários por GPU) e acelerar a geração. Muitas vezes um modelo maior em 4 bits responde melhor que um menor em 16 bits ocupando a mesma memória.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>Quase todo modelo rodado localmente ou servido de forma econômica está quantizado. Saber ler Q4_K_M, escolher entre GGUF e AWQ e medir a perda separa quem "baixou um modelo" de quem sabe defender a escolha numa revisão de arquitetura.</p>
-          </div>
-        </div>
-
-        <h4>Como usar: escolhendo a variante que cabe, em Java</h4>
-        <pre><code>// Bits por peso aproximados das variantes GGUF mais comuns (llama.cpp)
-enum Variante { Q8_0(8.5), Q6_K(6.6), Q5_K_M(5.7), Q4_K_M(4.8), Q3_K_M(3.9);
-    final double bits; Variante(double bits) { this.bits = bits; } }
-
-// Escolhe a variante de maior qualidade que cabe na memória, deixando 20% de margem
-static Optional&lt;Variante&gt; melhorQueCabe(double bilhoes, double memoriaGb) {
-    return Arrays.stream(Variante.values())
-        .filter(v -&gt; bilhoes * v.bits / 8 * 1.2 &lt;= memoriaGb)
-        .findFirst();
+    final double bits;
+    Versao(double bits) { this.bits = bits; }
 }
 
-melhorQueCabe(8, 12);  // Optional[Q8_0]: cerca de 10,2 GB com margem
-melhorQueCabe(14, 12); // Optional[Q4_K_M]: cerca de 10,1 GB com margem
-melhorQueCabe(70, 12); // Optional.empty: nem em 3 bits um 70B cabe em 12 GB</code></pre>
+// a melhor que cabe, com 20% de folga
+static Optional&lt;Versao&gt; melhor(double bilhoes, double memoria) {
+    return Arrays.stream(Versao.values())
+            .filter(v -&gt; bilhoes * v.bits / 8 * 1.2 &lt;= memoria)
+            .findFirst();
+}
+
+melhor(8, 12);     // Q8_0
+melhor(14, 12);    // Q4_K_M
+melhor(70, 12);    // vazio: nenhuma cabe</code></pre>
+        </div>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Quantizar modelo pequeno demais:</b> um 1B em Q3 perde muito mais que um 70B em Q3. Em modelos pequenos, prefira Q5 ou Q8.</li>
-            <li><b>Confiar na perplexidade sozinha:</b> ela pode mudar pouco enquanto tarefas de raciocínio, código ou idiomas menos comuns pioram bastante. Meça na sua tarefa.</li>
-            <li><b>Baixar formato errado para o motor:</b> GGUF é para llama.cpp e Ollama; AWQ e GPTQ são para vLLM e Transformers. Um não roda no outro sem conversão.</li>
-          </ul>
+              <li><b>Comprimir muito um modelo pequeno.</b> Ele sofre mais que um grande. Em um 1B, prefira Q8.</li>
+              <li><b>Baixar o formato errado.</b> O <b>GGUF</b> é para Ollama e llama.cpp. O <b>AWQ</b> e o <b>GPTQ</b> são para servidores como o vLLM.</li>
+              <li><b>Confiar no nome.</b> A perda muda com a tarefa. Contas e código sofrem mais que resumos.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -3679,30 +3661,27 @@ melhorQueCabe(70, 12); // Optional.empty: nem em 3 bits um 70B cabe em 12 GB</co
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> a conta de bytes está em <a href="#t2b-memoria">2B.2 A conta da memória</a>; o que mais ocupa memória durante a conversa, em <a href="#t2b-kvcache">2B.4 KV cache</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">Quantização</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>A ideia</b><p>Guardar os pesos com menos bits: modelo menor e mais rápido, com perda de qualidade que precisa ser medida.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Os nomes</b><p>Q4_K_M é o padrão local; Q8_0 quase não perde; abaixo de Q4 a perda cresce rápido.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>O formato</b><p>GGUF para llama.cpp e Ollama; AWQ e GPTQ para servidores em GPU como o vLLM.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Quantizar</b><p>Guardar cada peso com menos bits.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Ponto de partida</b><p>Q4_K_M para rodar na sua máquina.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Conferir</b><p>Compare duas versões com as suas perguntas.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-quantizacao" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Sua GPU tem 12 GB e você precisa escolher entre o mesmo modelo de 14B em Q4_K_M ou um modelo de 7B em F16. O que fazer?</p>
+            <p class="te-pergunta">O time de estoque tem uma placa de 12 GB. Na dúvida: um modelo de 14B em Q4_K_M ou um de 7B em F16.</p>
+            <p class="te-instrucao">O que fazer?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="true">Testar os dois no seu conjunto de perguntas; o 14B em Q4 costuma vencer e ocupa memória parecida.</button>
-              <button class="te-opt" data-correct="false">Ficar com o 7B em F16, porque qualquer quantização em 4 bits estraga o modelo para uso real.</button>
-              <button class="te-opt" data-correct="false">Ficar com o 14B em Q2_K, porque menos bits sempre trazem mais velocidade sem perda relevante.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Em 4 bits, o maior costuma ganhar, e o de 7B em F16 mal cabe na placa.">Testar os dois com as perguntas do time, começando pelo de 14B.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A perda costuma ser pequena, e o modelo maior compensa.">Ficar com o de 7B, porque 4 bits estragam qualquer modelo no uso.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Fica rápido e perde muita qualidade. O Q4_K_M já cabe.">Ficar com o de 14B em Q2_K, porque menos bits deixam mais rápido.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -3711,12 +3690,12 @@ melhorQueCabe(70, 12); // Optional.empty: nem em 3 bits um 70B cabe em 12 GB</co
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">O que significa cada parte do nome Q4_K_M?</p>
-                <span class="tf-hint">Dica: bits, método, tamanho da mistura →</span>
+                <p class="tf-pergunta">O que quer dizer Q4_K_M, e quando usar?</p>
+                <span class="tf-hint">Dica: o MP3 →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">Q4: pesos em inteiros de 4 bits. K: k-quants, blocos agrupados em superblocos com escalas também quantizadas. M: mistura média, em que as camadas mais sensíveis recebem mais bits. No total fica perto de 4,8 bits por peso.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">Pesos guardados em cerca de <b>4 bits</b>, com mais cuidado nas partes sensíveis. É o <b>ponto de partida</b> para rodar na sua máquina.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -3735,36 +3714,52 @@ melhorQueCabe(70, 12); // Optional.empty: nem em 3 bits um 70B cabe em 12 GB</co
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>O Llama 3.1 8B em Q4 roda bem numa GPU de 16 GB com conversas curtas. Alguém aumenta o contexto para 128 mil tokens, para caber um contrato inteiro, e o servidor cai com "out of memory" ao receber o documento. Os pesos continuam com 5 GB. O que estourou foi o KV cache.</p>
-          <div class="conta">
-            <b>A conta que decide</b>
-            <p>KV por token = 2 × camadas × cabeças KV × dimensão da cabeça × bytes</p>
-            <p>Llama 3.1 8B em FP16: 2 × 32 × 8 × 128 × 2 = 131.072 bytes = 128 KiB por token.<br>128 mil tokens × 128 KiB ≈ 16 GiB, mais de três vezes o tamanho dos pesos em Q4.</p>
-          </div>
+          <b>Um caso para começar</b>
+          <p>O Llama 3.1 8B roda bem na placa de 16 GB do OrderFlow. Ocupa 5. Aí alguém cola um contrato de 128 mil tokens, e o servidor cai: "sem memória". O modelo não cresceu. O que ocupou o resto?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> KV cache é a memória onde o modelo guarda, para cada token já processado, dois vetores por camada: a chave (K) e o valor (V) da atenção. Sem ele, gerar cada token novo exigiria recalcular a atenção sobre toda a conversa desde o início. Com ele, cada token novo só calcula o próprio K e V e consulta os anteriores. O custo é memória: o cache cresce linearmente com o tamanho do contexto e com o número de conversas simultâneas.
+          <b>O que é:</b>
+          <p>A <b>conversa</b>. Para cada token que já leu, o modelo guarda uma anotação. Isso se chama <b>KV cache</b>.</p>
+            <p>As anotações crescem com o tamanho do texto <b>e</b> com o número de pessoas. Os pesos ficam sempre do mesmo tamanho.</p>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> É o rascunho de um professor corrigindo uma prova longa. Em vez de reler todas as páginas a cada questão, ele anota um resumo de cada página na margem. A correção fica rápida, mas a margem cresce a cada página, e com muitas provas ao mesmo tempo a mesa enche.</p>
+          <p><b>Analogia do mundo real:</b> Você corrige uma prova longa e faz um resumo de cada página na margem, para não reler tudo a cada questão. A correção fica rápida, e a margem vai enchendo. Com dez provas abertas, a mesa acaba.</p>
         </div>
 
         <div class="duo">
           <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>A inferência tem duas fases. No <b>prefill</b>, o modelo processa o prompt inteiro de uma vez, em paralelo, e preenche o cache: é a fase que define o tempo até o primeiro token (TTFT). No <b>decode</b>, gera um token por vez; cada token lê os pesos e todo o cache acumulado. Conversa longa significa cache grande, e cache grande significa mais memória e mais leitura por token.</p>
+            <h4>Para que serve?</h4>
+            <p>Neste modelo, cada token ocupa <b>128 KB</b>:</p>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Conversa</td><td style="overflow-wrap:break-word">Anotações</td><td style="overflow-wrap:break-word">Com os pesos</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">4 mil tokens</td><td style="overflow-wrap:break-word">0,5 GB</td><td style="overflow-wrap:break-word">5,5 GB</td></tr>
+                <tr><td style="overflow-wrap:break-word">32 mil tokens</td><td style="overflow-wrap:break-word">4,3 GB</td><td style="overflow-wrap:break-word">9,3 GB</td></tr>
+                <tr><td style="overflow-wrap:break-word">128 mil tokens</td><td style="overflow-wrap:break-word">17 GB</td><td style="overflow-wrap:break-word"><b>22 GB</b></td></tr>
+              </tbody>
+            </table>
           </div>
           <div class="o">
-            <h4>De onde vêm os números da fórmula</h4>
-            <p>O "2" é K mais V. As camadas e a dimensão da cabeça vêm da arquitetura (arquivo <code>config.json</code> do modelo). As cabeças KV são menores que as de atenção quando o modelo usa GQA (grouped-query attention): o Llama 3.1 8B tem 32 cabeças de atenção mas só 8 de KV, o que divide o cache por quatro. Os bytes dependem da precisão do cache: 2 em FP16, 1 em Q8.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque é ele que diz quantas pessoas uma placa atende. Dez conversas de 8 mil tokens ocupam 11 GB, o dobro dos pesos.</p>
           </div>
         </div>
 
-        <figure class="dg">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li><b>Limite</b> o tamanho da conversa ao que você precisa. No Ollama, é <code>num_ctx</code>.</li>
+              <li>Faça a conta com as pessoas <b>ao mesmo tempo</b>.</li>
+              <li>Ainda não cabe? Alguns servidores guardam as anotações em 8 bits e usam metade.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <figure class="dg">
           <svg viewBox="0 0 760 210" class="diag-svg" role="img" aria-label="Barras: pesos fixos de 5 GB e KV cache crescendo de 0,5 a 17 GB conforme o contexto" style="background:#1e1f29;border:1px solid #44475a;border-radius:8px;width:100%;height:auto;display:block">
             <text x="20" y="26" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="13" font-weight="700">Llama 3.1 8B (Q4, cache FP16): pesos fixos, cache cresce com o contexto</text>
             <line x1="404" y1="38" x2="404" y2="196" stroke="#ff5555" stroke-width="2" stroke-dasharray="5"/>
@@ -3778,52 +3773,37 @@ melhorQueCabe(70, 12); // Optional.empty: nem em 3 bits um 70B cabe em 12 GB</co
             <rect x="120" y="164" width="12" height="12" fill="#bd93f9"/><text x="138" y="174" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">pesos</text>
             <rect x="190" y="164" width="12" height="12" fill="#ffb86c"/><text x="208" y="174" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">KV cache (GB decimais)</text>
           </svg>
-          <figcaption>Figura 2B.4: com uma conversa só, o cache de 128 mil tokens já passa o limite da placa. Com dez usuários simultâneos, multiplique o cache por dez.</figcaption>
+          <figcaption>Os pesos não mudam. As anotações crescem com o tamanho do texto. A linha vermelha é o limite da placa.</figcaption>
         </figure>
-
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: reservar o contexto máximo para cada pedido</div>
-            <div class="conteudo">Servidores reservavam memória contígua para o contexto máximo de cada conversa, mesmo que ela usasse 300 tokens. Boa parte da VRAM ficava reservada e vazia, e cabiam poucas conversas por GPU.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: PagedAttention e cache sob demanda</div>
-            <div class="conteudo">O vLLM introduziu o PagedAttention: o cache é dividido em páginas pequenas alocadas conforme a conversa cresce, como a memória virtual de um sistema operacional. O desperdício cai e cabem muito mais conversas na mesma GPU.</div>
-          </div>
+            <p>Lembra do <a href="#t1-transformer">Q, K e V</a>? A palavra nova compara a sua pergunta com o <b>crachá</b> (K) de todas as anteriores e mistura os <b>conteúdos</b> (V). K e V de uma palavra antiga não mudam mais. Então o modelo guarda.</p>
+            <p>De onde vêm os 128 KB? Duas listas (K e V), em 32 camadas, com 8 grupos de 128 números de 2 bytes:</p>
+            <p><code>2 × 32 × 8 × 128 × 2 = 131.072 bytes</code></p>
+            <p>Os números de cada modelo estão no arquivo <code>config.json</code> dele.</p>
         </div>
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Saber o que configurar: o tamanho máximo de contexto (<code>num_ctx</code> no Ollama, <code>--max-model-len</code> no vLLM), quantas conversas simultâneas a GPU aguenta e se vale guardar o cache em 8 bits. É também o que explica por que o prompt caching das APIs barateia prefixos repetidos: o KV cache daquele prefixo é guardado e reaproveitado.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>Em produção, o cache costuma ocupar mais memória que os próprios pesos. É ele que limita quantos usuários uma GPU atende e que derruba sistemas quando alguém manda um documento grande. Na palestra que abriu esta parte, era esse o "perigo oculto": quantizar os pesos e esquecer o cache.</p>
-          </div>
-        </div>
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <pre><code class="language-java">record Modelo(int camadas, int grupos, int tamanho) {}
 
-        <h4>Como usar: calculando o cache antes de configurar o contexto</h4>
-        <pre><code>// Valores tirados do config.json do modelo
-record Arquitetura(int camadas, int cabecasKv, int dimCabeca) {}
-
-static double kvCacheGb(Arquitetura a, int tokens, int usuarios, int bytesPorValor) {
-    long porToken = 2L * a.camadas() * a.cabecasKv() * a.dimCabeca() * bytesPorValor;
-    return porToken * tokens * usuarios / 1e9;
+static double gigas(Modelo m, int tokens, int pessoas) {
+    long porToken = 2L * m.camadas() * m.grupos() * m.tamanho() * 2;   // 2 bytes por número
+    return porToken * tokens * pessoas / 1e9;
 }
 
-var llama8b = new Arquitetura(32, 8, 128);
-kvCacheGb(llama8b, 8_192, 1, 2);    // ~1,1 GB: uma conversa de 8 mil tokens
-kvCacheGb(llama8b, 8_192, 10, 2);   // ~10,7 GB: dez usuários simultâneos
-kvCacheGb(llama8b, 8_192, 10, 1);   // ~5,4 GB: o mesmo com o cache em Q8</code></pre>
+var llama8b = new Modelo(32, 8, 128);
+
+gigas(llama8b, 8_192, 1);      //  1,1 GB
+gigas(llama8b, 8_192, 10);     // 10,7 GB: dez pessoas ao mesmo tempo
+gigas(llama8b, 131_072, 1);    // 17,2 GB: uma pessoa com um contrato</code></pre>
+        </div>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Contexto anunciado não é contexto de graça:</b> o modelo aceitar 128 mil tokens não significa que sua GPU aguenta. Ajuste o contexto máximo ao que você precisa de verdade.</li>
-            <li><b>Esquecer a concorrência:</b> o cache é por conversa. Um teste com um usuário passa; dez usuários derrubam o servidor.</li>
-            <li><b>Confundir com o cache de respostas:</b> o KV cache guarda o estado interno da atenção durante uma geração, não respostas prontas para reaproveitar em perguntas iguais.</li>
-          </ul>
+              <li><b>Ligar o máximo só porque o modelo aceita.</b> Aceitar 128 mil não quer dizer que a sua placa aguenta.</li>
+              <li><b>Testar sozinho.</b> Com uma pessoa passa. Com vinte, cai.</li>
+              <li><b>Confundir com respostas guardadas.</b> O KV cache são anotações internas. Reaproveitar respostas é <a href="#t6-caching">outro assunto</a>.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -3834,30 +3814,27 @@ kvCacheGb(llama8b, 8_192, 10, 1);   // ~5,4 GB: o mesmo com o cache em Q8</code>
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> a atenção, de onde saem K e V, está em <a href="#t1-transformer">1.7 Transformer</a>; TTFT e velocidade, em <a href="#t2-metricas">2.5</a>; técnicas que aceleram o decode, em <a href="#t2-aceleracao">2.6</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">KV cache</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>O que guarda</b><p>K e V de cada token, em cada camada, para não recalcular a atenção a cada token novo.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>A fórmula</b><p>2 × camadas × cabeças KV × dimensão × bytes, vezes tokens, vezes conversas simultâneas.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Como controlar</b><p>Limitar o contexto, cache em 8 bits, GQA na arquitetura e PagedAttention no servidor.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>KV cache</b><p>As anotações de cada token já lido.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Cresce</b><p>Com o tamanho do texto e com o número de pessoas.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Controle</b><p>Limite a conversa e faça a conta antes.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-kvcache" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Um servidor com um 8B em Q4 funciona com um usuário e cai com out of memory quando 20 pessoas usam ao mesmo tempo. Qual a causa mais provável?</p>
+            <p class="te-pergunta">No sistema de entregas, um 8B funciona com uma pessoa e cai, sem memória, com vinte ao mesmo tempo.</p>
+            <p class="te-instrucao">Qual é a causa mais provável?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="false">Os pesos são copiados para cada usuário, então 20 usuários ocupam 20 vezes os 5 GB do modelo.</button>
-              <button class="te-opt" data-correct="false">A quantização em 4 bits perde precisão com muitos pedidos e passa a alocar memória extra.</button>
-              <button class="te-opt" data-correct="true">O KV cache é mantido por conversa, então a memória do cache cresce com o número de usuários.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Os pesos são carregados uma vez só e servem para todos.">Os pesos são copiados para cada pessoa, e vinte cópias não cabem.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O formato não muda com o uso. Os pesos têm sempre o mesmo tamanho.">O formato de 4 bits perde precisão com muitos pedidos e incha.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="A memória cresce com cada pessoa. Limite a conversa ou use outra placa.">Cada conversa guarda as suas anotações, e vinte delas não cabem.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -3866,12 +3843,12 @@ kvCacheGb(llama8b, 8_192, 10, 1);   // ~5,4 GB: o mesmo com o cache em Q8</code>
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">Quanto KV cache ocupa uma conversa de 128 mil tokens no Llama 3.1 8B em FP16?</p>
-                <span class="tf-hint">Dica: 2 × 32 × 8 × 128 × 2 bytes por token →</span>
+                <p class="tf-pergunta">O modelo ocupa 5 GB. Por que ele estoura uma placa de 16?</p>
+                <span class="tf-hint">Dica: a margem da prova →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">128 KiB por token (2 × 32 camadas × 8 cabeças KV × 128 de dimensão × 2 bytes). Vezes 128 mil tokens dá cerca de 16 GiB, bem mais que os 5 GB dos pesos em Q4.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">Porque cada token lido deixa uma <b>anotação</b> na memória, o <b>KV cache</b>. Ele cresce com o texto e com as pessoas.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -3890,92 +3867,84 @@ kvCacheGb(llama8b, 8_192, 10, 1);   // ~5,4 GB: o mesmo com o cache em Q8</code>
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Um sistema classifica 200 mil tickets de suporte por dia em oito categorias usando um modelo de fronteira pela API. Funciona, mas a conta é alta e cada chamada leva um segundo. A equipe testa um modelo de 3B rodando no próprio servidor: no golden set de 500 tickets, acerta quase o mesmo, responde em uma fração do tempo e o dado não sai da empresa.</p>
+          <b>Um caso para começar</b>
+          <p>O OrderFlow separa 200 mil mensagens por dia em oito assuntos. Usa o modelo mais capaz do mercado. Funciona, e a conta assusta. Alguém testa um modelo de 3B no próprio servidor, com 500 mensagens já separadas. Acerta quase o mesmo. Era preciso o grande?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> SLM (small language model) é um modelo de linguagem pequeno, em geral entre algumas centenas de milhões e cerca de 10 bilhões de parâmetros. Não há um corte oficial. São treinados com muitos dados de alta qualidade, e às vezes destilados de modelos maiores, para render bem apesar do tamanho. Exemplos abertos: Llama 3.2 (1B e 3B), Gemma (Google), Phi (Microsoft) e Qwen (Alibaba), que tem versões a partir de 0,5B.
+          <b>O que é:</b>
+          <p>Não para isso. Separar mensagens é uma tarefa <b>estreita</b>: entrada curta, oito saídas possíveis. Um modelo pequeno dá conta.</p>
+            <p>Um <b>SLM</b> é um modelo de linguagem pequeno, em geral de até uns 10 bilhões de pesos. Não há um limite oficial.</p>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> Um modelo de fronteira é um clínico geral experiente; um SLM é um técnico que faz bem uma coisa. Para triagem repetitiva, o técnico é mais rápido e mais barato. Para um caso raro e confuso, você chama o clínico.</p>
+          <p><b>Analogia do mundo real:</b> Um médico experiente e um técnico de coleta. Para tirar sangue de 200 pessoas, o técnico é mais rápido e custa menos. Para um caso confuso, você chama o médico.</p>
         </div>
 
         <div class="duo">
           <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>A arquitetura é a mesma Transformer dos modelos grandes, com menos camadas e vetores menores. A diferença está nos dados: SLMs recentes são treinados com muito mais tokens por parâmetro do que a regra do Chinchilla recomendaria (2B.1), e com dados filtrados ou sintéticos de alta qualidade. Muitos também aprendem por destilação, imitando as respostas de um modelo maior (2B.7).</p>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word">Tarefa</td><td style="overflow-wrap:break-word">Um pequeno basta?</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Separar, tirar campos de um texto</td><td style="overflow-wrap:break-word">em geral, sim</td></tr>
+                <tr><td style="overflow-wrap:break-word">Resumir um texto que você entrega</td><td style="overflow-wrap:break-word">muitas vezes</td></tr>
+                <tr><td style="overflow-wrap:break-word">Responder com <a href="#t4-rag">RAG</a></td><td style="overflow-wrap:break-word">depende dos trechos</td></tr>
+                <tr><td style="overflow-wrap:break-word">Agente com muitas ferramentas</td><td style="overflow-wrap:break-word">raramente</td></tr>
+                <tr><td style="overflow-wrap:break-word">Raciocínio longo</td><td style="overflow-wrap:break-word">em geral, não</td></tr>
+              </tbody>
+            </table>
           </div>
           <div class="o">
-            <h4>Onde eles falham</h4>
-            <p>Têm menos conhecimento guardado (alucinam mais sobre fatos), raciocinam pior em vários passos, seguem instruções longas com menos rigor e erram mais em tool calling complexo. Por isso funcionam melhor em tarefas estreitas, com o conhecimento vindo de RAG e a saída presa a um formato estruturado.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque usar o <b>menor modelo que passa no teste</b> é uma das decisões que mais mudam a conta. E ele pode rodar na sua máquina, sem mandar dados para fora.</p>
           </div>
         </div>
 
-        <table class="didatica">
-          <thead><tr><th>Tarefa</th><th>SLM costuma bastar?</th><th>Por quê</th></tr></thead>
-          <tbody>
-            <tr><td><b>Classificar, extrair campos, rotear</b></td><td>Sim</td><td>Tarefa estreita, saída curta, fácil de medir</td></tr>
-            <tr><td><b>Resumir texto fornecido</b></td><td>Em geral sim</td><td>O conhecimento está no texto, não no modelo</td></tr>
-            <tr><td><b>Responder com RAG</b></td><td>Depende</td><td>Bom se os trechos forem claros; pior em sínteses longas</td></tr>
-            <tr><td><b>Agente com muitas ferramentas</b></td><td>Raramente</td><td>Planejamento e escolha de ferramenta exigem mais capacidade</td></tr>
-            <tr><td><b>Código e raciocínio complexo</b></td><td>Não</td><td>Modelos maiores ainda vencem com folga</td></tr>
-          </tbody>
-        </table>
-
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: um modelo enorme para tudo</div>
-            <div class="conteudo">Todo uso de LLM passava pelo maior modelo disponível na API, inclusive tarefas simples de classificação. Custo e latência cresciam com o volume.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: o menor modelo que passa na avaliação</div>
-            <div class="conteudo">Arquiteturas combinam modelos: um SLM barato faz triagem e extração, um modelo de fronteira entra só onde precisa. O critério é a avaliação, não o tamanho.</div>
-          </div>
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Junte umas 500 mensagens com a resposta certa.</li>
+              <li>Rode o grande e o pequeno nas mesmas.</li>
+              <li>Compare acerto, tempo e custo.</li>
+              <li>Deixe o pequeno com o comum e o grande com o que ele errar.</li>
+            </ol>
         </div>
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Reduzir custo e latência em tarefas de alto volume, manter dados sensíveis dentro da empresa ou do aparelho (on-device: celular, notebook, navegador) e funcionar sem internet. Também como roteador: decide se um pedido vai para o modelo pequeno ou para o grande.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>Escolher o menor modelo que resolve é uma das decisões que mais mudam o custo de um sistema de IA. Quem só conhece modelos de fronteira gasta mais do que precisa; quem sabe testar um SLM contra um golden set tem um argumento concreto de economia.</p>
-          </div>
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>Por dentro, ele é igual aos grandes, com menos camadas. A diferença está no que cabe nele:</p>
+            <ul>
+              <li><b>Menos fatos guardados.</b> Ele inventa mais quando você pergunta algo de memória.</li>
+              <li><b>Menos fôlego</b> para instruções longas e vários passos.</li>
+            </ul>
+            <p>Por isso o segredo é ajudar: entregue a informação junto, peça pouco e prenda a resposta às opções válidas.</p>
         </div>
 
-        <h4>Como usar: classificando com um SLM local pelo Spring AI</h4>
-        <pre><code>// application.properties (starter spring-ai-starter-model-ollama)
-// spring.ai.ollama.chat.options.model=llama3.2:3b
-// spring.ai.ollama.chat.options.temperature=0
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <pre><code class="language-properties"># application.properties, com o starter do Ollama
+spring.ai.ollama.chat.options.model=llama3.2:3b
+spring.ai.ollama.chat.options.temperature=0</code></pre>
+            <pre><code class="language-java">enum Assunto { ENTREGA, PAGAMENTO, TROCA, OUTRO }
 
-enum Categoria { COBRANCA, ACESSO, BUG, DUVIDA, CANCELAMENTO, OUTRO }
-
-@Service
-class Triagem {
-    private final ChatClient chat;
-    Triagem(ChatClient.Builder builder) { this.chat = builder.build(); }
-
-    Categoria classificar(String ticket) {
-        return chat.prompt()
-            .system("Classifique o ticket em uma categoria. Responda só com a categoria.")
-            .user(ticket)
+Assunto separar(String mensagem) {
+    return chat.prompt()
+            .system("Diga o assunto da mensagem.")     // curto e direto
+            .user(mensagem)
             .call()
-            .entity(Categoria.class); // saída estruturada: o SLM não pode inventar categoria
-    }
+            .entity(Assunto.class);
 }</code></pre>
-        <p class="vg-nota">Antes de trocar o modelo grande pelo pequeno em produção, rode os dois no mesmo golden set e compare acerto, latência e custo.</p>
+        </div>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Pedir conhecimento ao SLM:</b> ele sabe menos fatos. Dê o contexto pelo prompt ou por RAG.</li>
-            <li><b>Comparar no olho:</b> dez respostas boas não provam nada. Meça no golden set, com a mesma métrica usada para o modelo grande.</li>
-            <li><b>Prompt longo e vago:</b> SLMs seguem instruções extensas pior. Prefira prompts curtos, poucos exemplos e saída estruturada.</li>
-          </ul>
+              <li><b>Perguntar fatos ao pequeno.</b> Entregue o texto junto.</li>
+              <li><b>Escrever uma instrução de duas páginas.</b> Ele se perde. Seja curto e dê dois exemplos.</li>
+              <li><b>Aprovar com dez testes.</b> Dez acertos não mostram nada. Use centenas.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -3986,30 +3955,27 @@ class Triagem {
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> golden set em <a href="#t6-golden">6.8</a>; saída estruturada em <a href="#t4-structured">4.1</a>; tamanho e parâmetros em <a href="#t2b-parametros">2B.1</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">SLMs</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>O que são</b><p>Modelos de até cerca de 10B, treinados com dados de alta qualidade e às vezes destilados.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Onde brilham</b><p>Classificar, extrair, resumir e rotear: tarefas estreitas, de alto volume e fáceis de medir.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Como escolher</b><p>O menor modelo que passa no golden set; conhecimento vem do contexto, não do modelo.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Pequeno</b><p>Até uns 10 bilhões de pesos. Rápido e barato.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Onde serve</b><p>Tarefas estreitas, com a informação entregue junto.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Regra</b><p>O menor modelo que passa no seu teste.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-slm" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Em qual destes casos um SLM de 3B é a escolha mais defensável?</p>
+            <p class="te-pergunta">Três times querem usar um modelo de 3B.</p>
+            <p class="te-instrucao">Em qual caso ele é a melhor aposta?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="false">Um agente que planeja migrações de banco usando quinze ferramentas diferentes em sequência.</button>
-              <button class="te-opt" data-correct="true">Extrair CPF, valor e data de milhares de boletos por dia, com saída estruturada e golden set.</button>
-              <button class="te-opt" data-correct="false">Responder perguntas sobre leis recentes sem documentos de apoio, só com o que o modelo sabe.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Planejar e escolher entre muitas ferramentas pede um modelo mais capaz.">Um agente que planeja mudanças no banco usando quinze ferramentas.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Tarefa estreita, repetida e fácil de conferir.">Tirar CPF, valor e data de milhares de boletos, em formato fixo.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Ele guarda poucos fatos e inventaria. Faltam os documentos.">Responder sobre leis recentes sem receber nenhum documento antes.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -4018,12 +3984,12 @@ class Triagem {
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">Por que um SLM moderno rende mais do que o tamanho sugere, e onde ele falha?</p>
-                <span class="tf-hint">Dica: dados e destilação →</span>
+                <p class="tf-pergunta">Em que tarefas um modelo pequeno costuma bastar?</p>
+                <span class="tf-hint">Dica: o técnico de coleta →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">Porque é treinado com muito mais tokens por parâmetro, com dados filtrados ou sintéticos, e muitas vezes destilado de um modelo maior. Falha em conhecimento factual, raciocínio de vários passos e uso de muitas ferramentas.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">Nas <b>estreitas</b>, com <b>entrada curta</b> e <b>poucas saídas</b>, como separar mensagens ou tirar campos. Teste com exemplos já respondidos.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -4042,42 +4008,53 @@ class Triagem {
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Um desenvolvedor instala o Ollama, roda <code>ollama run llama3.1:8b</code> e tudo funciona no notebook. Leva a mesma configuração para um servidor que vai atender 50 pessoas da empresa e a latência explode: cada pedido espera o anterior. A ferramenta certa para experimentar não era a certa para servir muitos usuários.</p>
+          <b>Um caso para começar</b>
+          <p>No notebook, uma pessoa do OrderFlow digita <code>ollama run llama3.1:8b</code>, e tudo funciona. O time copia isso para um servidor, para 50 pessoas. Agora cada uma espera a anterior terminar. O que faltou?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> Rodar localmente é executar um modelo de pesos abertos no seu hardware, sem chamar uma API externa. Três ferramentas dominam. O <b>llama.cpp</b> é o motor em C/C++ que roda modelos GGUF em CPU, GPU ou nos dois. O <b>Ollama</b> empacota o llama.cpp com um catálogo de modelos, um comando simples e uma API HTTP. O <b>vLLM</b> é um servidor Python para GPU, feito para atender muitos usuários com alto throughput.
+          <b>O que é:</b>
+          <p>A ferramenta certa. O <b>Ollama</b> foi feito para uma pessoa experimentar com facilidade. Para muita gente ao mesmo tempo, existe o <b>vLLM</b>.</p>
+            <p>Os dois rodam modelos de <b>pesos abertos</b>, que você baixa e usa sem chamar uma API de fora.</p>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> O llama.cpp é o motor; o Ollama é o carro pronto com câmbio automático; o vLLM é o ônibus. Para você ir ao trabalho, o carro. Para levar cinquenta pessoas, o ônibus.</p>
+          <p><b>Analogia do mundo real:</b> O Ollama é um carro: entra, liga e anda. O vLLM é um ônibus: dá mais trabalho e leva cinquenta. E o <b>llama.cpp</b> é o motor que o Ollama usa há mais tempo.</p>
         </div>
-
-        <table class="didatica">
-          <thead><tr><th></th><th>Ollama</th><th>llama.cpp</th><th>vLLM</th></tr></thead>
-          <tbody>
-            <tr><td><b>Para quem</b></td><td>desenvolvimento e uso pessoal</td><td>quem quer controle fino ou hardware incomum</td><td>servir muitos usuários em produção</td></tr>
-            <tr><td><b>Hardware</b></td><td>CPU, GPU NVIDIA/AMD, Apple Silicon</td><td>praticamente qualquer um</td><td>GPU (principalmente NVIDIA)</td></tr>
-            <tr><td><b>Formato</b></td><td>GGUF</td><td>GGUF</td><td>pesos do Hugging Face, AWQ, GPTQ, FP8</td></tr>
-            <tr><td><b>Concorrência</b></td><td>limitada</td><td>configurável no llama-server</td><td>alta: continuous batching e PagedAttention</td></tr>
-            <tr><td><b>API</b></td><td>própria e compatível com OpenAI</td><td>llama-server compatível com OpenAI</td><td>compatível com OpenAI</td></tr>
-          </tbody>
-        </table>
 
         <div class="duo">
           <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>O Ollama baixa o GGUF, carrega na memória e expõe uma API em <code>localhost:11434</code>. Se a VRAM não basta, ele divide as camadas entre GPU e CPU (offload), o que funciona mas fica bem mais lento. O vLLM mantém o modelo na GPU e junta pedidos de vários usuários no mesmo passo de cálculo (continuous batching), aproveitando a mesma leitura dos pesos para todos. É isso que multiplica o throughput.</p>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word"></td><td style="overflow-wrap:break-word">Ollama</td><td style="overflow-wrap:break-word">vLLM</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Para quem</td><td style="overflow-wrap:break-word">uma pessoa ou poucas</td><td style="overflow-wrap:break-word">muitas ao mesmo tempo</td></tr>
+                <tr><td style="overflow-wrap:break-word">Máquina</td><td style="overflow-wrap:break-word">notebook, com ou sem placa</td><td style="overflow-wrap:break-word">servidor com placa</td></tr>
+                <tr><td style="overflow-wrap:break-word">Arquivos</td><td style="overflow-wrap:break-word">GGUF</td><td style="overflow-wrap:break-word">pesos originais, AWQ, GPTQ</td></tr>
+                <tr><td style="overflow-wrap:break-word">Começar</td><td style="overflow-wrap:break-word">um comando</td><td style="overflow-wrap:break-word">mais configuração</td></tr>
+              </tbody>
+            </table>
           </div>
           <div class="o">
-            <h4>O que cabe na sua máquina</h4>
-            <p>Regra prática com Q4_K_M e contexto moderado: 8 GB de VRAM rodam bem modelos de 7B a 8B; 12 a 16 GB rodam 13B a 14B; 24 GB chegam a cerca de 30B; 70B pede 48 GB ou mais. No Mac com Apple Silicon a memória é unificada: boa parte da RAM serve como VRAM, então 32 GB rodam modelos que exigiriam uma GPU dedicada cara. Sem GPU, roda em CPU, devagar.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque às vezes os dados <b>não podem sair</b> da empresa. E porque, na sua máquina, você testa à vontade sem pagar por chamada.</p>
           </div>
         </div>
 
-        <figure class="dg">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Comece com o Ollama no notebook.</li>
+              <li>Escolha o tamanho pela <a href="#t2b-memoria">conta da memória</a>: 8 GB de placa rodam um 8B em Q4.</li>
+              <li>Rode <code>ollama ps</code> e veja se está tudo na placa.</li>
+              <li>Muita gente vai usar? Meça com carga e passe para o vLLM.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <figure class="dg">
           <svg viewBox="0 0 760 180" class="diag-svg" role="img" aria-label="Aplicação Spring chama uma API compatível com OpenAI, servida por Ollama no desenvolvimento ou vLLM em produção" style="background:#1e1f29;border:1px solid #44475a;border-radius:8px;width:100%;height:auto;display:block">
             <defs><marker id="seta2b6" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#f8f8f2"/></marker></defs>
             <rect x="20" y="62" width="170" height="56" rx="8" fill="#282a36" stroke="#50fa7b"/>
@@ -4092,60 +4069,41 @@ class Triagem {
             <line x1="472" y1="100" x2="560" y2="134" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b6)"/>
             <rect x="566" y="20" width="176" height="52" rx="8" fill="#282a36" stroke="#ffb86c"/>
             <text x="654" y="42" text-anchor="middle" fill="#ffb86c" font-family="Inter,sans-serif" font-size="12" font-weight="700">Ollama (dev)</text>
-            <text x="654" y="60" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">notebook, GGUF Q4</text>
+            <text x="654" y="60" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">no notebook</text>
             <rect x="566" y="108" width="176" height="52" rx="8" fill="#282a36" stroke="#ff79c6"/>
             <text x="654" y="130" text-anchor="middle" fill="#ff79c6" font-family="Inter,sans-serif" font-size="12" font-weight="700">vLLM (produção)</text>
-            <text x="654" y="148" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">GPU, AWQ ou FP8</text>
+            <text x="654" y="148" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">servidor com placa</text>
           </svg>
-          <figcaption>Figura 2B.6: como os dois falam o mesmo protocolo, a aplicação troca de Ollama para vLLM mudando só a URL e o nome do modelo.</figcaption>
+          <figcaption>Os dois atendem do mesmo jeito. Trocar um pelo outro muda o endereço, e não o seu código.</figcaption>
         </figure>
-
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: compilar e configurar tudo à mão</div>
-            <div class="conteudo">Rodar um modelo aberto exigia Python, CUDA, a biblioteca certa na versão certa e código para carregar os pesos. Uma tarde de configuração para a primeira resposta.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: um comando e uma API padrão</div>
-            <div class="conteudo"><code>ollama run</code> baixa e roda; vLLM sobe um servidor com <code>vllm serve</code>. Os dois falam o formato da API da OpenAI, então qualquer SDK compatível funciona sem mudança.</div>
-          </div>
+            <p>Por que o vLLM atende mais gente? Porque ele <b>junta</b> os pedidos. Escrever uma palavra exige ler todos os pesos. Se vinte pessoas esperam uma palavra, uma leitura serve para as vinte.</p>
+            <p>Quando uma resposta termina, outra entra no lugar dela sem esperar o grupo. E as <a href="#t2b-kvcache">anotações das conversas</a> ficam em pedaços pequenos, sem espaço reservado à toa.</p>
         </div>
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Desenvolver e testar sem gastar com API, manter dados sensíveis dentro de casa, funcionar sem internet, rodar testes automatizados com modelo de verdade (Testcontainers tem módulo para Ollama) e, em escala, hospedar o próprio modelo quando o volume torna a API mais cara que a GPU.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>Empresas com dados regulados (saúde, banco, governo) muitas vezes não podem mandar dados para fora. Saber subir, dimensionar e medir um modelo local, e explicar quando trocar Ollama por vLLM, é competência pedida em vagas de engenharia de IA.</p>
-          </div>
-        </div>
-
-        <h4>Como usar: Ollama no terminal e no Spring</h4>
-        <pre><code># Terminal
-ollama pull qwen2.5:7b           # baixa a versão padrão (Q4_K_M)
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <pre><code class="language-bash">ollama pull qwen2.5:7b                      # baixa
 ollama run qwen2.5:7b "Explique KV cache em uma frase"
-ollama ps                        # mostra memória usada e quanto está na GPU
-
-// application.properties
+ollama ps                                   # quanto está na placa?</code></pre>
+            <pre><code class="language-properties"># no notebook
 spring.ai.ollama.base-url=http://localhost:11434
 spring.ai.ollama.chat.options.model=qwen2.5:7b
-spring.ai.ollama.chat.options.num-ctx=8192   // limite o contexto: o KV cache depende dele
+spring.ai.ollama.chat.options.num-ctx=8192
 
-// Para produção com vLLM: use o starter da OpenAI apontando para o servidor
+# no servidor, com vLLM: usa o starter da OpenAI, porque fala do mesmo jeito
 spring.ai.openai.base-url=http://gpu-interna:8000
 spring.ai.openai.api-key=nao-usado
 spring.ai.openai.chat.options.model=Qwen/Qwen2.5-7B-Instruct-AWQ</code></pre>
-        <p class="vg-nota">Confira os nomes exatos de propriedades na documentação da versão do Spring AI que você usa; elas mudaram entre as versões 0.8 e 1.0.</p>
+            <p>Os nomes das propriedades mudam entre versões do Spring AI. Confira na da sua.</p>
+        </div>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Offload silencioso para CPU:</b> o modelo roda, mas lento. Rode <code>ollama ps</code> e confira se está "100% GPU".</li>
-            <li><b>Ollama em produção multiusuário:</b> serve para poucos usuários; para dezenas, meça e considere vLLM.</li>
-            <li><b>Medir só com um pedido:</b> latência com um usuário não diz nada sobre throughput. Teste com carga (Gatling, k6) antes de dimensionar.</li>
-          </ul>
+              <li><b>Parte do modelo fora da placa.</b> Ele funciona e fica lento, sem avisar. Olhe o <code>ollama ps</code>.</li>
+              <li><b>Medir com uma pessoa só.</b> Isso não diz nada sobre cinquenta.</li>
+              <li><b>Deixar a porta aberta.</b> O Ollama não pede senha. Não o exponha na internet.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -4156,30 +4114,27 @@ spring.ai.openai.chat.options.model=Qwen/Qwen2.5-7B-Instruct-AWQ</code></pre>
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a prática mora:</b> o laboratório <a href="#lab-ollama">Ollama</a> desta trilha; a conta de memória em <a href="#t2b-memoria">2B.2</a> e o cache em <a href="#t2b-kvcache">2B.4</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">Rodar localmente</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>As três ferramentas</b><p>llama.cpp é o motor; Ollama é o atalho para desenvolver; vLLM serve muitos usuários em GPU.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>O que cabe</b><p>8 GB de VRAM para 7B a 8B em Q4; 24 GB para cerca de 30B; 70B pede 48 GB ou mais.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Mesmo protocolo</b><p>Todos falam a API estilo OpenAI: trocar de um para outro é mudar URL e modelo.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Ollama</b><p>Fácil, para uma pessoa ou poucas.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>vLLM</b><p>Junta os pedidos e atende muitas.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Troca</b><p>Muda o endereço. O código fica igual.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-local" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Você precisa servir um modelo de 8B para 80 usuários internos simultâneos numa GPU de 24 GB. Qual a escolha mais adequada?</p>
+            <p class="te-pergunta">O time de entregas vai servir um modelo de 8B para 80 pessoas ao mesmo tempo, em uma placa de 24 GB.</p>
+            <p class="te-instrucao">O que usar?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="true">vLLM, porque junta os pedidos em lote e gerencia o KV cache em páginas para atender muitos ao mesmo tempo.</button>
-              <button class="te-opt" data-correct="false">Ollama, porque é o mais simples e a GPU de 24 GB tem memória sobrando para qualquer número de usuários.</button>
-              <button class="te-opt" data-correct="false">llama.cpp rodando só em CPU, porque libera a GPU e escala melhor com muitos usuários simultâneos.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Uma leitura dos pesos serve para várias pessoas de uma vez.">vLLM, que junta os pedidos e divide bem a memória das conversas.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="A memória ajuda, mas ele não foi feito para tantas pessoas juntas.">Ollama, que é o mais simples, e a placa tem memória de sobra.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Sem a placa, a escrita fica muito mais lenta para as 80.">llama.cpp só no processador, para deixar a placa livre de carga.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -4188,12 +4143,12 @@ spring.ai.openai.chat.options.model=Qwen/Qwen2.5-7B-Instruct-AWQ</code></pre>
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">Qual a diferença de papel entre llama.cpp, Ollama e vLLM?</p>
-                <span class="tf-hint">Dica: motor, carro, ônibus →</span>
+                <p class="tf-pergunta">Quando trocar o Ollama pelo vLLM?</p>
+                <span class="tf-hint">Dica: o carro e o ônibus →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">llama.cpp é o motor que roda GGUF em quase qualquer hardware. Ollama empacota o llama.cpp com catálogo e API simples, ótimo para desenvolver. vLLM é um servidor para GPU com continuous batching e PagedAttention, feito para muitos usuários em produção.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">Quando <b>muita gente</b> usa ao mesmo tempo. O vLLM <b>junta os pedidos</b> e aproveita cada leitura dos pesos.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -4212,20 +4167,53 @@ spring.ai.openai.chat.options.model=Qwen/Qwen2.5-7B-Instruct-AWQ</code></pre>
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Ao testar um modelo aberto, você encontra duas versões: "Llama-3.1-8B" e "Llama-3.1-8B-Instruct". Pergunta "qual a capital da França?" para a primeira e ela responde com mais três perguntas de prova. A segunda responde "Paris". Os pesos têm o mesmo tamanho; o que mudou foram as etapas de treino depois do pré-treino.</p>
+          <b>Um caso para começar</b>
+          <p>Na página do Llama há dois modelos: <code>Llama-3.1-8B</code> e <code>Llama-3.1-8B-Instruct</code>. Você pergunta ao primeiro: "qual é a capital da França?". Ele responde com <b>mais três perguntas</b>. O segundo diz "Paris". Têm o mesmo tamanho. O que mudou?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> Um LLM é treinado em etapas. O <b>pré-treino</b> ensina a prever o próximo token em trilhões de tokens de texto: gera o modelo base, que sabe muito mas só continua texto. O <b>SFT</b> (supervised fine-tuning) ensina o formato de conversa com exemplos de pergunta e resposta escritos por pessoas. O <b>alinhamento por preferência</b> (RLHF ou DPO) ensina, a partir de pares "resposta melhor vs pior", a ser útil, honesta e a recusar o que deve. Destilação é treinar um modelo menor imitando um maior.
+          <b>O que é:</b>
+          <p>O segundo aprendeu a <b>conversar</b>. Um modelo passa por três etapas:</p>
+            <ol>
+              <li><b>Pré-treino:</b> lê uma quantidade enorme de texto e aprende a continuá-lo.</li>
+              <li><b>Exemplos de conversa:</b> vê perguntas com boas respostas. O nome técnico é <b>SFT</b>.</li>
+              <li><b>Preferência:</b> vê duas respostas e aprende qual as pessoas acharam melhor. Os métodos se chamam <b>RLHF</b> e <b>DPO</b>.</li>
+            </ol>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> O pré-treino é ler uma biblioteca inteira. O SFT é o estágio em que um mentor mostra como se responde a um cliente. O RLHF é o feedback do gestor depois de cada atendimento: "esta resposta foi melhor que aquela".</p>
+          <p><b>Analogia do mundo real:</b> Primeiro, ler uma biblioteca inteira. Depois, o estágio, em que alguém mostra como atender. Por fim, o retorno de quem supervisiona: "esta resposta foi melhor que aquela".</p>
         </div>
 
-        <figure class="dg">
+        <div class="duo">
+          <div>
+            <h4>Para que serve?</h4>
+            <p>Explica o que você vê no dia a dia:</p>
+            <ul>
+              <li><b>Só completa o texto?</b> Você baixou o que parou na etapa 1, o modelo <b>base</b>.</li>
+              <li><b>Não sabe algo recente?</b> A leitura da etapa 1 terminou em uma data.</li>
+              <li><b>Concorda demais com você?</b> Um efeito da etapa 3: as pessoas gostam de respostas gentis.</li>
+            </ul>
+          </div>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque "vamos treinar o nosso" é um pedido comum. Saber a etapa ajuda a responder: o treino que você faria é o da <b>etapa 2</b>. Ele ensina um <b>jeito</b>, e <a href="#t1-finetuning">guarda mal os fatos</a>.</p>
+          </div>
+        </div>
+
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Para um aplicativo, baixe sempre o <code>Instruct</code> ou <code>Chat</code>.</li>
+              <li>Quer que ele saiba algo seu? Entregue o texto junto, com <a href="#t4-rag">RAG</a>.</li>
+              <li>Quer que ele responda de um jeito? Aí pense em treinar, com exemplos revisados.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <figure class="dg">
           <svg viewBox="0 0 760 170" class="diag-svg" role="img" aria-label="Pipeline de treino: pré-treino gera modelo base, SFT gera modelo instruct, preferência gera modelo alinhado" style="background:#1e1f29;border:1px solid #44475a;border-radius:8px;width:100%;height:auto;display:block">
             <defs><marker id="seta2b7" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#f8f8f2"/></marker></defs>
             <rect x="20" y="40" width="200" height="80" rx="8" fill="#282a36" stroke="#bd93f9"/>
@@ -4234,80 +4222,52 @@ spring.ai.openai.chat.options.model=Qwen/Qwen2.5-7B-Instruct-AWQ</code></pre>
             <text x="120" y="104" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">gera o modelo base</text>
             <line x1="226" y1="80" x2="276" y2="80" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b7)"/>
             <rect x="282" y="40" width="200" height="80" rx="8" fill="#282a36" stroke="#8be9fd"/>
-            <text x="382" y="66" text-anchor="middle" fill="#8be9fd" font-family="Inter,sans-serif" font-size="13" font-weight="700">2. SFT</text>
+            <text x="382" y="66" text-anchor="middle" fill="#8be9fd" font-family="Inter,sans-serif" font-size="13" font-weight="700">2. Exemplos</text>
             <text x="382" y="86" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">milhares a milhões de exemplos</text>
-            <text x="382" y="104" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">gera o modelo instruct</text>
+            <text x="382" y="104" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">aprende a conversar</text>
             <line x1="488" y1="80" x2="538" y2="80" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b7)"/>
             <rect x="544" y="40" width="200" height="80" rx="8" fill="#282a36" stroke="#50fa7b"/>
             <text x="644" y="66" text-anchor="middle" fill="#50fa7b" font-family="Inter,sans-serif" font-size="13" font-weight="700">3. Preferência</text>
-            <text x="644" y="86" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">RLHF ou DPO</text>
-            <text x="644" y="104" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">gera o modelo alinhado</text>
-            <text x="20" y="152" fill="#6272a4" font-family="Inter,sans-serif" font-size="11">Custo: o pré-treino consome a maior parte do cálculo; as etapas 2 e 3 são muito menores, e é nelas que entra o seu fine-tuning.</text>
+            <text x="644" y="86" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">duas respostas, uma melhor</text>
+            <text x="644" y="104" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="11">aprende a preferir</text>
+            <text x="20" y="152" fill="#6272a4" font-family="Inter,sans-serif" font-size="11">A etapa 1 custa quase tudo. O treino que uma empresa faz entra nas etapas 2 e 3.</text>
           </svg>
-          <figcaption>Figura 2B.7: as três etapas. Modelos de raciocínio somam uma etapa extra de aprendizado por reforço com recompensas verificáveis, como testes de código e respostas de matemática.</figcaption>
+          <figcaption>Três etapas. A primeira custa quase tudo. O treino que uma empresa faz entra nas outras.</figcaption>
         </figure>
-
-        <div class="duo">
-          <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>Em todas as etapas, o treino ajusta os pesos para reduzir um erro (a perda) por descida de gradiente. No pré-treino e no SFT, o erro é não acertar o próximo token. No RLHF, treina-se primeiro um modelo de recompensa que dá nota às respostas, e depois o LLM é ajustado (com o algoritmo PPO) para tirar notas maiores sem se afastar demais do modelo original. O DPO chega a um resultado parecido sem o modelo de recompensa: ajusta direto as probabilidades para preferir a resposta escolhida.</p>
-          </div>
-          <div class="o">
-            <h4>Base, instruct e chat</h4>
-            <p>Nos modelos abertos, "base" é a saída do pré-treino: útil para fine-tuning, ruim para conversar. "Instruct" ou "chat" passou por SFT e preferência: é o que você usa em aplicações. Cada modelo instruct espera um template de conversa próprio (marcadores de sistema, usuário e assistente); o Ollama e o vLLM aplicam esse template por você.</p>
-          </div>
+            <p>Em todas as etapas, o movimento é o mesmo: o modelo tenta, o erro é medido, e os pesos mudam um pouquinho.</p>
+            <ul>
+              <li>Na 1 e na 2, o erro é <b>não acertar a próxima palavra</b>.</li>
+              <li>Na 3, é <b>preferir a resposta pior</b>.</li>
+            </ul>
+            <p>Há também a <b>destilação</b>: um modelo pequeno treina imitando as respostas de um grande. Muitos modelos pequenos bons nascem assim.</p>
         </div>
 
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: RLHF com modelo de recompensa e PPO</div>
-            <div class="conteudo">O InstructGPT (OpenAI, 2022) popularizou o RLHF: caro, instável e com três modelos na memória ao mesmo tempo (o LLM, uma cópia de referência e o de recompensa).</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: DPO e variantes mais simples</div>
-            <div class="conteudo">O DPO (2023) trata a preferência como uma perda de classificação sobre pares de respostas. Mais estável e barato, virou padrão em modelos abertos; o RL voltou com força nos modelos de raciocínio, com recompensas verificáveis.</div>
-          </div>
-        </div>
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>Na etapa 2, os dados são conversas, uma por linha. O Java ajuda a prepará-las:</p>
+            <pre><code class="language-java">record Fala(String role, String content) {}
+record Conversa(List&lt;Fala&gt; messages) {}
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Entender por que um modelo se comporta como se comporta: por que recusa, por que bajula, por que sabe pouco sobre fatos recentes (a data de corte do pré-treino) e por que o modelo base não serve para chat. E saber em que etapa uma melhoria sua entraria: quase sempre no SFT, com LoRA.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>"Fazer fine-tuning" é pedido comum que muitas vezes não resolve o problema: fine-tuning ensina formato e estilo, não injeta conhecimento novo de forma confiável. Saber as etapas permite recomendar RAG, prompt ou fine-tuning com argumento, em vez de tentativa e erro.</p>
-          </div>
-        </div>
-
-        <h4>Como usar: montando um dataset de SFT e de preferência em Java</h4>
-        <pre><code>// SFT: exemplos de conversa no formato "messages", um por linha (JSONL)
-record Mensagem(String role, String content) {}
-record ExemploSft(List&lt;Mensagem&gt; messages) {}
-
-// Preferência (DPO): mesmo prompt, resposta escolhida e rejeitada
-record ExemploDpo(String prompt, String chosen, String rejected) {}
-
-var mapper = new ObjectMapper();
-try (var out = Files.newBufferedWriter(Path.of("sft.jsonl"))) {
-    for (var t : ticketsResolvidos) {             // vindos do seu histórico, revisados
-        var ex = new ExemploSft(List.of(
-            new Mensagem("system", "Você é o suporte da empresa X."),
-            new Mensagem("user", t.pergunta()),
-            new Mensagem("assistant", t.respostaAprovada())));
-        out.write(mapper.writeValueAsString(ex));
-        out.newLine();
+try (var arquivo = Files.newBufferedWriter(Path.of("conversas.jsonl"))) {
+    for (var a : atendimentosRevisados) {
+        var c = new Conversa(List.of(
+                new Fala("system", "Você é o atendimento do OrderFlow."),
+                new Fala("user", a.pergunta()),
+                new Fala("assistant", a.respostaAprovada())));
+        arquivo.write(json.writeValueAsString(c));
+        arquivo.newLine();
     }
 }</code></pre>
-        <p class="vg-nota">O formato "messages" em JSONL é aceito pelas bibliotecas de fine-tuning mais usadas, como o TRL da Hugging Face. O treino em si roda em Python; o Java entra preparando e validando os dados.</p>
+            <p>O treino em si costuma rodar em Python.</p>
+        </div>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Fine-tuning para ensinar fatos:</b> o modelo aprende o estilo das respostas mais do que os fatos, e pode alucinar com mais confiança. Para conhecimento, use RAG.</li>
-            <li><b>Dados ruins em quantidade:</b> mil exemplos revisados valem mais que cem mil copiados sem cuidado. O modelo aprende os erros também.</li>
-            <li><b>Ajustar o modelo base para chat:</b> parta do instruct, a menos que você tenha dados para refazer o SFT inteiro.</li>
-          </ul>
+              <li><b>Usar o modelo base em um chat.</b> Ele continua textos, não responde.</li>
+              <li><b>Juntar muitos exemplos ruins.</b> Mil revisados valem mais que cem mil copiados. Ele aprende os erros também.</li>
+              <li><b>Pôr dados de clientes no treino.</b> Tire nomes, CPF e endereços antes.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -4318,30 +4278,27 @@ try (var out = Files.newBufferedWriter(Path.of("sft.jsonl"))) {
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> quando escolher prompt, RAG ou fine-tuning está em <a href="#t1-finetuning">1.8</a>; o ajuste barato com LoRA, em <a href="#t2b-lora">2B.8</a>; modelos de raciocínio, em <a href="#t2-reasoning">2.7</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">Treinamento</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Pré-treino</b><p>Prever o próximo token em trilhões de tokens; gera o modelo base, que só continua texto.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>SFT</b><p>Exemplos de conversa ensinam o formato; gera o modelo instruct.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Preferência</b><p>RLHF ou DPO, com pares melhor e pior, ensinam utilidade e recusa.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Pré-treino</b><p>Lê muito e aprende a continuar textos.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Exemplos</b><p>Aprende a conversar.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Preferência</b><p>Aprende qual resposta as pessoas acham melhor.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-treino" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Uma empresa quer que o modelo responda sobre normas internas que mudam todo mês. O gestor pede fine-tuning. O que recomendar?</p>
+            <p class="te-pergunta">O estoque tem normas internas que mudam todo mês. O gestor pede para treinar o modelo com elas.</p>
+            <p class="te-instrucao">O que recomendar?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="false">Fine-tuning mensal com SFT, porque é o único jeito de o modelo aprender documentos que mudam.</button>
-              <button class="te-opt" data-correct="false">Retreinar o modelo base do zero com as normas internas, porque o pré-treino é onde fica guardado o conhecimento.</button>
-              <button class="te-opt" data-correct="true">RAG sobre as normas, porque fine-tuning ensina formato e estilo e não grava fatos novos com confiança.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Ele aprende o jeito dos exemplos e guarda mal cada regra.">Treinar todo mês com exemplos, porque só assim ele aprende documentos.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Custa uma fortuna, e no mês seguinte já estaria desatualizado.">Refazer o pré-treino com as normas, porque é lá que ficam os fatos.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Mudou a norma, troque o documento. E dá para mostrar a fonte.">RAG com as normas, porque o texto atual chega junto com a pergunta.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -4350,12 +4307,12 @@ try (var out = Files.newBufferedWriter(Path.of("sft.jsonl"))) {
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">Qual a diferença entre RLHF e DPO?</p>
-                <span class="tf-hint">Dica: modelo de recompensa →</span>
+                <p class="tf-pergunta">Por que o modelo "Instruct" responde e o base não?</p>
+                <span class="tf-hint">Dica: a biblioteca e o estágio →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">O RLHF treina um modelo de recompensa com as preferências humanas e depois otimiza o LLM com aprendizado por reforço (PPO). O DPO usa os mesmos pares de preferência direto numa perda de classificação, sem modelo de recompensa: mais simples, barato e estável.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">O base só aprendeu a <b>continuar textos</b>. O Instruct também viu <b>exemplos de conversa</b> e aprendeu quais respostas as pessoas preferem.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -4374,112 +4331,106 @@ try (var out = Files.newBufferedWriter(Path.of("sft.jsonl"))) {
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Uma equipe quer que um modelo de 8B gere laudos num formato rígido. Ajustar todos os pesos exigiria guardar pesos, gradientes e estados do otimizador: mais de 100 GB de memória. Com QLoRA, o mesmo ajuste roda numa única GPU de 24 GB, treina menos de 1% dos parâmetros e gera um arquivo de adaptador de algumas dezenas de MB.</p>
-          <div class="conta">
-            <b>A conta que decide</b>
-            <p>Matriz de 4096 × 4096 = 16.777.216 parâmetros.<br>LoRA com rank 8: 4096 × 8 + 8 × 4096 = 65.536 parâmetros, cerca de 0,4% da matriz.</p>
-          </div>
+          <b>Um caso para começar</b>
+          <p>O OrderFlow quer que um modelo de 8B escreva laudos de devolução em um formato rígido. Os exemplos na instrução não bastaram. Treinar o modelo inteiro pediria mais de 100 GB de memória. O time tem uma placa de <b>24</b>. Dá?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> LoRA (low-rank adaptation) é uma técnica de fine-tuning que congela os pesos originais e treina só duas matrizes pequenas ao lado de algumas camadas. O resultado é um adaptador leve que se soma ao modelo. QLoRA faz o mesmo sobre o modelo base carregado em 4 bits (formato NF4), o que reduz ainda mais a memória e permite ajustar modelos grandes numa GPU de consumo.
+          <b>O que é:</b>
+          <p>Dá, se treinar só um pedacinho. O <b>LoRA</b> deixa o modelo <b>congelado</b> e treina duas tabelas pequenas ao lado dele, que corrigem o resultado.</p>
+            <p>Elas somam menos de 1% dos pesos. Viram um arquivo pequeno, o <b>adaptador</b>.</p>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> Em vez de reescrever um livro inteiro para adaptar o tom, você cola notas adesivas em algumas páginas. O livro continua o mesmo; as notas mudam como ele é lido. E você pode ter um bloco de notas diferente para cada cliente.</p>
+          <p><b>Analogia do mundo real:</b> Um livro que você não pode reescrever. Você cola bilhetes em algumas páginas. O livro é o mesmo, e a leitura muda. E dá para ter um bloco de bilhetes para cada assunto.</p>
         </div>
 
         <div class="duo">
           <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>Uma camada linear faz <code>y = W·x</code>. O LoRA mantém W congelado e soma um desvio: <code>y = W·x + B·A·x</code>, em que A tem tamanho r × d e B tem d × r, com r (o rank) pequeno, como 8 ou 16. Só A e B recebem gradiente. A aposta, confirmada na prática, é que a mudança necessária para uma tarefa tem "baixo rank": cabe em poucas direções. No fim, B·A pode ser somado a W e o modelo não fica mais lento.</p>
+            <h4>Para que serve?</h4>
+            <ul>
+              <li>Ensinar um formato fixo que a instrução não consegue garantir.</li>
+              <li>Ensinar um tom de voz.</li>
+              <li>Deixar um <a href="#t2b-slm">modelo pequeno</a> muito bom em uma tarefa só.</li>
+            </ul>
+            <p>Não serve para ensinar fatos que mudam.</p>
           </div>
           <div class="o">
-            <h4>O que o QLoRA acrescenta</h4>
-            <p>Três ideias: guardar o modelo base em NF4, um formato de 4 bits pensado para pesos com distribuição normal; quantizar também as escalas (dupla quantização); e paginar os estados do otimizador para a RAM nos picos. Os adaptadores continuam em 16 bits. O artigo original ajustou um modelo de 65B numa GPU de 48 GB.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque é assim que se treina fora dos grandes laboratórios. Um modelo, vários adaptadores: um para laudos, outro para respostas de troca. Cada um ocupa pouco espaço.</p>
           </div>
         </div>
 
-        <figure class="dg">
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <ol>
+              <li>Tente antes a instrução e a <a href="#t4-structured">saída estruturada</a>.</li>
+              <li>Junte de centenas a poucos milhares de exemplos <b>revisados</b>.</li>
+              <li>Separe uma parte para o teste.</li>
+              <li>Treine e compare com o modelo original, nas mesmas perguntas.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <figure class="dg">
           <svg viewBox="0 0 760 190" class="diag-svg" role="img" aria-label="LoRA: matriz W congelada em paralelo com as matrizes pequenas A e B treináveis, somadas na saída" style="background:#1e1f29;border:1px solid #44475a;border-radius:8px;width:100%;height:auto;display:block">
             <defs><marker id="seta2b8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#f8f8f2"/></marker></defs>
             <text x="40" y="100" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="14" font-weight="700">x</text>
             <line x1="56" y1="96" x2="120" y2="60" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b8)"/>
             <line x1="56" y1="100" x2="120" y2="138" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b8)"/>
             <rect x="126" y="24" width="300" height="70" rx="8" fill="#282a36" stroke="#6272a4"/>
-            <text x="276" y="54" text-anchor="middle" fill="#8be9fd" font-family="Inter,sans-serif" font-size="13" font-weight="700">W (d × d) congelada</text>
-            <text x="276" y="74" text-anchor="middle" fill="#6272a4" font-family="Inter,sans-serif" font-size="11">no QLoRA, guardada em 4 bits (NF4)</text>
+            <text x="276" y="54" text-anchor="middle" fill="#8be9fd" font-family="Inter,sans-serif" font-size="13" font-weight="700">o modelo, congelado</text>
+            <text x="276" y="74" text-anchor="middle" fill="#6272a4" font-family="Inter,sans-serif" font-size="11">no QLoRA, guardado em 4 bits</text>
             <rect x="126" y="116" width="130" height="50" rx="8" fill="#282a36" stroke="#50fa7b"/>
-            <text x="191" y="140" text-anchor="middle" fill="#50fa7b" font-family="Inter,sans-serif" font-size="12" font-weight="700">A (r × d)</text>
-            <text x="191" y="156" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="10">treinável</text>
+            <text x="191" y="140" text-anchor="middle" fill="#50fa7b" font-family="Inter,sans-serif" font-size="12" font-weight="700">tabela A</text>
+            <text x="191" y="156" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="10">treina</text>
             <line x1="262" y1="141" x2="292" y2="141" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b8)"/>
             <rect x="298" y="116" width="128" height="50" rx="8" fill="#282a36" stroke="#50fa7b"/>
-            <text x="362" y="140" text-anchor="middle" fill="#50fa7b" font-family="Inter,sans-serif" font-size="12" font-weight="700">B (d × r)</text>
-            <text x="362" y="156" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="10">treinável</text>
+            <text x="362" y="140" text-anchor="middle" fill="#50fa7b" font-family="Inter,sans-serif" font-size="12" font-weight="700">tabela B</text>
+            <text x="362" y="156" text-anchor="middle" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="10">treina</text>
             <line x1="432" y1="60" x2="520" y2="94" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b8)"/>
             <line x1="432" y1="141" x2="520" y2="108" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b8)"/>
             <circle cx="540" cy="100" r="16" fill="#282a36" stroke="#ffb86c" stroke-width="2"/>
             <text x="540" y="106" text-anchor="middle" fill="#ffb86c" font-family="Inter,sans-serif" font-size="16" font-weight="700">+</text>
             <line x1="558" y1="100" x2="620" y2="100" stroke="#f8f8f2" stroke-width="2" marker-end="url(#seta2b8)"/>
             <text x="628" y="105" fill="#f8f8f2" font-family="Inter,sans-serif" font-size="14" font-weight="700">y</text>
-            <text x="20" y="182" fill="#6272a4" font-family="Inter,sans-serif" font-size="11">r é pequeno (8, 16, 32): por isso A e B somam uma fração mínima dos parâmetros de W.</text>
+            <text x="20" y="182" fill="#6272a4" font-family="Inter,sans-serif" font-size="11">A e B são finas: juntas, somam menos de 1% dos pesos.</text>
           </svg>
-          <figcaption>Figura 2B.8: y = W·x + B·A·x. O caminho de cima não muda; o de baixo aprende o ajuste da tarefa.</figcaption>
+          <figcaption>O caminho de cima é o modelo, congelado. O de baixo é o adaptador, que aprende. No fim, os dois se somam.</figcaption>
         </figure>
-
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: fine-tuning completo</div>
-            <div class="conteudo">Ajustar todos os pesos exigia memória para pesos, gradientes e estados do otimizador, várias vezes o tamanho do modelo. Cada tarefa gerava uma cópia inteira do modelo, de muitos GB.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: adaptadores pequenos e trocáveis</div>
-            <div class="conteudo">Um modelo base e vários adaptadores de poucos MB, um por tarefa ou cliente. Servidores como o vLLM carregam vários LoRAs sobre o mesmo modelo base e escolhem por pedido.</div>
-          </div>
+            <p>Uma tabela do modelo tem 4096 por 4096: <b>16,7 milhões</b> de pesos. O LoRA põe ao lado duas tabelas finas, de 4096 por 8. Juntas, têm <b>65 mil</b>. São 0,4%.</p>
+            <p>Por que economiza tanto? Treinar um peso ocupa bem mais que guardá-lo: é preciso anotar também para onde ele deve mudar. O LoRA só faz isso para os 65 mil.</p>
+            <p>O <b>QLoRA</b> vai além: guarda o modelo congelado em 4 bits. É o que faz o 8B caber na placa de 24 GB.</p>
         </div>
 
-        <div class="duo">
-          <div>
-            <h4>Para que serve</h4>
-            <p>Ensinar formato fixo, tom de voz, um domínio de vocabulário ou uma tarefa estreita (classificação, extração) quando prompt e exemplos não bastam. Também para especializar um SLM até ele igualar um modelo maior naquela tarefa.</p>
-          </div>
-          <div class="o">
-            <h4>Por que é importante</h4>
-            <p>LoRA é como o fine-tuning é feito na prática fora dos grandes laboratórios. Um projeto de portfólio com QLoRA bem medido (antes e depois num golden set, custo do treino, tamanho do adaptador) mostra domínio que poucos candidatos têm.</p>
-          </div>
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>O caminho inteiro. O treino é em Python, e o resto pode ser Java:</p>
+            <pre><code class="language-text">1. Java     prepara conversas.jsonl, com exemplos revisados
+2. Python   treina com QLoRA (biblioteca peft, r=16)
+3. Python   junta o adaptador ao modelo e converte para GGUF
+4. Ollama   ollama create laudos -f Modelfile
+5. Java     compara o original e o novo nas mesmas perguntas</code></pre>
+            <pre><code class="language-java">double acertos(String modelo, List&lt;Caso&gt; casos) {
+    long certos = casos.stream()
+            .filter(c -&gt; formatoValido(ollama.gerar(modelo, c.entrada())))
+            .count();
+    return (double) certos / casos.size();
+}
+
+acertos("llama3.1:8b", casosDeTeste);
+acertos("laudos", casosDeTeste);        // valeu a pena?</code></pre>
         </div>
-
-        <h4>Como usar: o ciclo de um projeto LoRA, visto do lado Java</h4>
-        <pre><code>// 1. Java: gera sft.jsonl a partir de dados revisados (veja 2B.7)
-// 2. Python, no Colab ou numa GPU alugada: treina o QLoRA
-//    peft.LoraConfig(r=16, lora_alpha=32, target_modules=["q_proj","v_proj"])
-//    modelo base carregado com bitsandbytes em 4 bits (NF4)
-// 3. Exporta: junta o adaptador ao modelo e converte para GGUF (llama.cpp)
-// 4. Ollama: cria o modelo a partir do GGUF com um Modelfile
-//    FROM ./laudos-8b-q4_k_m.gguf
-//    ollama create laudos -f Modelfile
-// 5. Java: compara base e ajustado no mesmo golden set
-record Resultado(String modelo, double acerto, double formatoValido) {}
-
-Resultado avaliar(String modelo, List&lt;CasoGolden&gt; golden) {
-    int certos = 0, validos = 0;
-    for (var caso : golden) {
-        String saida = clienteOllama.gerar(modelo, caso.entrada());
-        if (validador.formatoOk(saida)) validos++;
-        if (caso.esperado().equals(extrair(saida))) certos++;
-    }
-    return new Resultado(modelo, (double) certos / golden.size(), (double) validos / golden.size());
-}</code></pre>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Avaliar com os dados do treino:</b> separe um conjunto de teste que o modelo nunca viu, senão o resultado é otimista.</li>
-            <li><b>Rank e épocas demais:</b> o modelo decora o dataset e piora no resto (overfitting) ou esquece habilidades gerais. Comece com r de 8 a 16 e poucas épocas.</li>
-            <li><b>Adaptador no modelo base errado:</b> um LoRA só funciona sobre exatamente o modelo em que foi treinado, na mesma versão.</li>
-          </ul>
+              <li><b>Testar com os exemplos do treino.</b> Ele já viu as respostas.</li>
+              <li><b>Treinar demais.</b> Ele decora e piora no resto.</li>
+              <li><b>Usar o adaptador em outro modelo.</b> Só funciona naquele em que foi treinado.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -4490,30 +4441,27 @@ Resultado avaliar(String modelo, List&lt;CasoGolden&gt; golden) {
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> as etapas de treino em <a href="#t2b-treino">2B.7</a>; a quantização em 4 bits em <a href="#t2b-quantizacao">2B.3</a>; o golden set em <a href="#t6-golden">6.8</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">LoRA e QLoRA</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>LoRA</b><p>Congela W e treina B·A de rank pequeno: menos de 1% dos parâmetros e um adaptador de poucos MB.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>QLoRA</b><p>O mesmo sobre o modelo base em 4 bits NF4: modelos grandes numa GPU de consumo.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Quando usar</b><p>Formato, tom e tarefas estreitas; para conhecimento novo, RAG.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>LoRA</b><p>Congela o modelo e treina duas tabelas pequenas.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Adaptador</b><p>Um arquivo leve, um para cada tarefa.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>QLoRA</b><p>O modelo congelado fica em 4 bits e cabe em placas menores.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-lora" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Por que o LoRA reduz tanto a memória necessária para o fine-tuning?</p>
+            <p class="te-pergunta">O time de pagamentos pergunta por que o LoRA gasta tão menos memória que o treino comum.</p>
+            <p class="te-instrucao">Qual é o motivo?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="false">Porque remove as camadas menos usadas do modelo antes do treino e só treina as que sobram.</button>
-              <button class="te-opt" data-correct="true">Porque congela os pesos originais e só guarda gradientes e otimizador de duas matrizes pequenas.</button>
-              <button class="te-opt" data-correct="false">Porque treina o modelo inteiro em 2 bits e converte de volta para 16 bits ao final do treino.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Nenhuma camada sai. O modelo inteiro continua lá, congelado.">Ele retira do modelo as camadas menos usadas e treina só as que sobram.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="As anotações de cada peso treinado são o que mais ocupa memória.">Ele congela o modelo e só guarda as anotações do treino do pedacinho.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Os pesos originais não são treinados em formato nenhum.">Ele treina todos os pesos em 2 bits e volta aos 16 bits no fim de tudo.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -4522,12 +4470,12 @@ Resultado avaliar(String modelo, List&lt;CasoGolden&gt; golden) {
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">Quantos parâmetros um LoRA de rank 8 treina numa matriz de 4096 × 4096?</p>
-                <span class="tf-hint">Dica: A tem r × d, B tem d × r →</span>
+                <p class="tf-pergunta">Como o LoRA ensina um modelo grande em uma placa pequena?</p>
+                <span class="tf-hint">Dica: os bilhetes no livro →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">4096 × 8 + 8 × 4096 = 65.536, contra 16.777.216 da matriz original: cerca de 0,4%. Só essas duas matrizes recebem gradiente; W fica congelada.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">Ele <b>congela</b> o modelo e treina só <b>duas tabelas pequenas</b> ao lado, menos de 1% dos pesos.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>
@@ -4546,100 +4494,93 @@ Resultado avaliar(String modelo, List&lt;CasoGolden&gt; golden) {
         </div>
 
         <div class="caso">
-          <b>Caso hipotético</b>
-          <p>Numa reunião de arquitetura, alguém pergunta: "por que Claude e não GPT? E por que não um modelo aberto no nosso servidor?". A resposta "porque é o melhor" não convence ninguém. A resposta que convence fala de critérios: qualidade medida na nossa tarefa, custo por milhão de tokens, latência, janela de contexto, onde o dado é processado e quanto custa trocar depois.</p>
+          <b>Um caso para começar</b>
+          <p>Em uma reunião do OrderFlow, perguntam: "por que Claude, e não GPT? E por que não um modelo aberto no nosso servidor?". Alguém responde: "porque é o melhor". Ninguém se convence. O que convenceria?</p>
         </div>
 
         <div class="direto">
-          <b>O que é:</b> É o mapa dos fornecedores de LLM. Há dois grupos. Os <b>modelos fechados</b>, acessados por API: Claude (Anthropic), Gemini (Google) e GPT (OpenAI), cada um em famílias de tamanhos diferentes, do mais capaz ao mais barato e rápido. Os <b>modelos de pesos abertos</b>, que você baixa e roda onde quiser: Llama (Meta), Qwen (Alibaba), Mistral, Gemma (Google), DeepSeek e gpt-oss (OpenAI). Ferramentas de agente para programação, como Claude Code, Codex (OpenAI) e Gemini CLI, são produtos montados sobre esses modelos.
+          <b>O que é:</b>
+          <p>Números da <b>sua</b> tarefa: quantas perguntas acertou, quanto custou, quanto demorou e para onde foram os dados.</p>
+            <p>Há dois grupos para comparar:</p>
+            <ul>
+              <li><b>Fechados:</b> você chama por API e paga por uso. Claude, Gemini, GPT.</li>
+              <li><b>Abertos:</b> você baixa e roda onde quiser. Llama, Qwen, Mistral, Gemma, DeepSeek, gpt-oss.</li>
+            </ul>
         </div>
 
         <div class="analogia">
           <i class="ic">≈</i>
-          <p><b>Analogia:</b> Modelos fechados são como serviços de nuvem gerenciados: você paga pelo uso e não cuida da infraestrutura. Modelos abertos são como software open source instalado no seu servidor: mais controle, mais trabalho. A escolha é a mesma que você já faz entre um banco gerenciado e um instalado.</p>
-        </div>
-
-        <table class="didatica">
-          <thead><tr><th></th><th>Claude</th><th>Gemini</th><th>GPT / Codex</th><th>Abertos</th></tr></thead>
-          <tbody>
-            <tr><td><b>Fornecedor</b></td><td>Anthropic</td><td>Google</td><td>OpenAI</td><td>Meta, Alibaba, Mistral, Google, DeepSeek, OpenAI</td></tr>
-            <tr><td><b>Famílias</b></td><td>Opus (mais capaz), Sonnet, Haiku (rápido)</td><td>Pro e Flash, mais versões leves</td><td>modelos GPT de vários tamanhos e de raciocínio</td><td>de menos de 1B a centenas de bilhões</td></tr>
-            <tr><td><b>Onde roda</b></td><td>API própria, Amazon Bedrock, Google Vertex AI</td><td>Google AI Studio, Vertex AI</td><td>API própria, Azure OpenAI</td><td>seu hardware ou serviços gerenciados</td></tr>
-            <tr><td><b>Ferramenta de código</b></td><td>Claude Code</td><td>Gemini CLI</td><td>Codex</td><td>usados via Ollama, vLLM e agentes abertos</td></tr>
-            <tr><td><b>No Spring AI</b></td><td>starter Anthropic</td><td>starter Vertex AI Gemini</td><td>starter OpenAI</td><td>starter Ollama, ou OpenAI apontando para vLLM</td></tr>
-          </tbody>
-        </table>
-        <p class="vg-nota">Versões, preços, limites e janelas de contexto mudam a cada poucos meses. Esta tabela mostra a estrutura do mercado; para números, consulte as páginas oficiais de modelos e preços de cada fornecedor no dia da decisão.</p>
-
-        <div class="duo">
-          <div>
-            <h4>Como funciona por baixo dos panos</h4>
-            <p>Todos os modelos de fronteira são Transformers treinados nas etapas de 2B.7; as diferenças estão nos dados, no tamanho (não divulgado nos fechados), nas técnicas de alinhamento e no que vem em volta: ferramentas nativas, cache de prompt, processamento em lote, busca na web. Os fornecedores lançam famílias em camadas porque a mesma conta de 2B.1 vale para eles: modelo maior custa mais para servir, e eles repassam esse custo no preço por token.</p>
-          </div>
-          <div class="o">
-            <h4>Os critérios que decidem</h4>
-            <p>1. Qualidade no seu golden set, não em ranking público. 2. Custo por tarefa (tokens de entrada e saída, com cache). 3. Latência: TTFT e tokens por segundo. 4. Janela de contexto e saída estruturada confiável. 5. Onde o dado é processado e o que o contrato diz sobre uso para treino. 6. Custo de troca: quanto do seu código depende de um fornecedor.</p>
-          </div>
-        </div>
-
-        <div class="vs">
-          <div class="antes">
-            <div class="lab">Antes: um fornecedor, código acoplado</div>
-            <div class="conteudo">A aplicação chamava o SDK de um fornecedor direto em todo lugar. Trocar de modelo, por preço ou qualidade, significava reescrever integração e prompts.</div>
-          </div>
-          <div class="depois">
-            <div class="lab">Depois: abstração e roteamento</div>
-            <div class="conteudo">Uma camada como o ChatClient do Spring AI, ou um gateway de LLM (<a href="#t6-gateway">6.7</a>), isola o fornecedor. Cada tarefa usa o modelo mais barato que passa na avaliação, e há fallback quando um fornecedor cai.</div>
-          </div>
+          <p><b>Analogia do mundo real:</b> Um banco de dados na nuvem e um instalado por você. No primeiro, você paga e não cuida de nada. No segundo, manda em tudo e cuida de tudo.</p>
         </div>
 
         <div class="duo">
           <div>
-            <h4>Para que serve</h4>
-            <p>Escolher o modelo de cada tarefa com critério, montar fallback entre fornecedores, decidir entre API e modelo próprio e evitar ficar preso a um único fornecedor.</p>
+            <h4>Para que serve?</h4>
+            <table class="table-didatica">
+              <thead><tr><td style="overflow-wrap:break-word"></td><td style="overflow-wrap:break-word">Quem faz</td><td style="overflow-wrap:break-word">Onde roda</td><td style="overflow-wrap:break-word">No Spring AI</td></tr></thead>
+              <tbody>
+                <tr><td style="overflow-wrap:break-word">Claude</td><td style="overflow-wrap:break-word">Anthropic</td><td style="overflow-wrap:break-word">API própria, AWS, Google</td><td style="overflow-wrap:break-word">starter Anthropic</td></tr>
+                <tr><td style="overflow-wrap:break-word">Gemini</td><td style="overflow-wrap:break-word">Google</td><td style="overflow-wrap:break-word">Google</td><td style="overflow-wrap:break-word">starter do Google</td></tr>
+                <tr><td style="overflow-wrap:break-word">GPT</td><td style="overflow-wrap:break-word">OpenAI</td><td style="overflow-wrap:break-word">API própria, Azure</td><td style="overflow-wrap:break-word">starter OpenAI</td></tr>
+                <tr><td style="overflow-wrap:break-word">Abertos</td><td style="overflow-wrap:break-word">várias empresas</td><td style="overflow-wrap:break-word">no seu servidor ou alugados</td><td style="overflow-wrap:break-word">starter Ollama</td></tr>
+              </tbody>
+            </table>
+            <p>Cada empresa tem modelos maiores e menores. Nomes e preços mudam a cada poucos meses. Consulte a página oficial <b>no dia</b> da decisão.</p>
           </div>
           <div class="o">
-            <h4>Por que é importante</h4>
-            <p>Quem trabalha com IA em empresa é cobrado por custo e risco, não só por qualidade. Saber justificar a escolha de modelo com números do próprio sistema é o que diferencia o especialista de quem segue o modelo da moda.</p>
+            <h4>Por que importa?</h4>
+            <p>Porque a escolha não é para sempre. Se o seu código aceita trocar, você aproveita quando sai algo melhor ou mais barato.</p>
           </div>
         </div>
 
-        <h4>Como usar: dois fornecedores atrás da mesma interface no Spring AI</h4>
-        <pre><code>@Configuration
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <p>Compare nesta ordem:</p>
+            <ol>
+              <li><b>Acertos</b> nas suas perguntas.</li>
+              <li><b>Custo por tarefa resolvida</b>, e não por token.</li>
+              <li><b>Tempo</b> até a primeira palavra.</li>
+              <li><b>Dados:</b> onde são processados e o que o contrato diz.</li>
+              <li><b>Troca:</b> quanto do código depende dele?</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>Por que custo por <b>tarefa</b>, e não por token?</p>
+            <ul>
+              <li>O modelo A cobra metade por token. Precisa de três tentativas.</li>
+              <li>O modelo B cobra o dobro. Acerta na primeira.</li>
+            </ul>
+            <p>A tarefa sai mais barata no B. O preço por token sozinho enganaria.</p>
+            <p>E por que não o ranking da internet? Porque ele mede as perguntas de outras pessoas.</p>
+        </div>
+
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>Dois modelos, a mesma forma de chamar:</p>
+            <pre><code class="language-java">@Configuration
 class Modelos {
-    @Bean @Qualifier("rapido")
-    ChatClient rapido(OllamaChatModel local) {        // SLM local para triagem
-        return ChatClient.create(local);
-    }
-    @Bean @Qualifier("capaz")
-    ChatClient capaz(AnthropicChatModel claude) {     // modelo de fronteira para casos difíceis
-        return ChatClient.create(claude);
-    }
-}
+    @Bean @Qualifier("simples")
+    ChatClient simples(OllamaChatModel local)     { return ChatClient.create(local); }
 
-@Service
-class Atendimento {
-    private final ChatClient rapido, capaz;
-    Atendimento(@Qualifier("rapido") ChatClient r, @Qualifier("capaz") ChatClient c) {
-        this.rapido = r; this.capaz = c;
-    }
-    String responder(String pergunta) {
-        var nivel = rapido.prompt().user("Responda FACIL ou DIFICIL: " + pergunta)
-                          .call().entity(Nivel.class);
-        var cliente = nivel == Nivel.FACIL ? rapido : capaz;
-        return cliente.prompt().user(pergunta).call().content();
-    }
-}
-enum Nivel { FACIL, DIFICIL }</code></pre>
-        <p class="vg-nota">Com mais de um starter de modelo no projeto, o Spring AI pede que você desligue a criação automática do ChatClient.Builder e monte os clientes como acima; confira a documentação da sua versão.</p>
+    @Bean @Qualifier("dificil")
+    ChatClient dificil(AnthropicChatModel claude) { return ChatClient.create(claude); }
+}</code></pre>
+            <pre><code class="language-java">String responder(Pergunta p) {
+    var chat = p.precisaDeRaciocinio() ? dificil : simples;
+    return chat.prompt().user(p.texto()).call().content();
+}</code></pre>
+            <p>O resto do sistema não sabe quem respondeu. Com dois starters no projeto, o Spring AI pede uma configuração a mais: veja a documentação da sua versão.</p>
+        </div>
 
         <div class="gotcha">
-          <b>Armadilhas</b>
+          <b>Onde quebra em produção?</b>
           <ul>
-            <li><b>Escolher pelo ranking público:</b> benchmarks gerais medem tarefas que não são as suas. Decida pelo seu golden set.</li>
-            <li><b>Comparar preço por token sem olhar tokens por tarefa:</b> um modelo mais caro que resolve em uma chamada pode sair mais barato que um barato que precisa de três.</li>
-            <li><b>Prompt preso a um modelo:</b> o mesmo prompt rende diferente em cada fornecedor. Ao trocar, rode a avaliação de novo.</li>
-          </ul>
+              <li><b>Escolher pelo ranking.</b> Faça o seu, com as suas perguntas.</li>
+              <li><b>Trocar de modelo sem testar de novo.</b> A mesma instrução rende diferente em cada um.</li>
+              <li><b>Mandar dados de clientes sem ler o contrato.</b> Veja a <a href="#t6-governanca">parte sobre LGPD</a>.</li>
+            </ul>
         </div>
 
         <details class="alem">
@@ -4650,30 +4591,27 @@ enum Nivel { FACIL, DIFICIL }</code></pre>
           </div>
         </details>
 
-        <div class="ver">
-          <b>Onde a teoria mora:</b> o ecossistema em <a href="#t1-ecossistema">1.9</a>; gateway e fallback em <a href="#t6-gateway">6.7</a>; custo em <a href="#lab-custo">laboratório de custo</a>.
-        </div>
-
         <div class="topico-fechamento">
           <div class="topico-revisao">
             <div class="tr-header">
               <span class="tr-badge">Recapitulando</span>
-              <h4 class="tr-title">Panorama dos fornecedores</h4>
+              <h4 class="tr-title">O que ficou deste assunto</h4>
             </div>
             <div class="tr-grid">
-              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Fechados</b><p>Claude, Gemini e GPT por API, em famílias do mais capaz ao mais barato.</p></div></div>
-              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Abertos</b><p>Llama, Qwen, Mistral, Gemma, DeepSeek e gpt-oss: você roda e controla, com licença própria.</p></div></div>
-              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Como escolher</b><p>Golden set, custo por tarefa, latência, dados e custo de troca; isole o fornecedor no código.</p></div></div>
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Dois grupos</b><p>Fechados, por API. Abertos, no seu servidor.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>Critério</b><p>Os números da sua tarefa, e não o ranking.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Trocar</b><p>Deixe o código pronto para mudar de modelo.</p></div></div>
             </div>
           </div>
 
           <div class="topico-exercicio" data-exercise-id="ex-ia-t2b-panorama" data-exp="30">
             <div class="te-badge">Teste de fixação</div>
-            <p class="te-pergunta"><b>Questão:</b> Qual é o argumento mais sólido para escolher um modelo para uma tarefa de produção?</p>
+            <p class="te-pergunta">O time de entregas vai escolher o modelo que resume as reclamações.</p>
+            <p class="te-instrucao">Qual é o argumento mais forte?</p>
             <div class="te-options">
-              <button class="te-opt" data-correct="true">Resultado no golden set, somado a custo por tarefa, latência e onde o dado é processado.</button>
-              <button class="te-opt" data-correct="false">Posição no ranking público mais recente, porque ele já mede a qualidade geral de todos os modelos do mercado.</button>
-              <button class="te-opt" data-correct="false">Número de parâmetros divulgado, porque modelos maiores sempre resolvem melhor qualquer tarefa.</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="São os critérios que vão pesar no uso de verdade.">O resultado nas reclamações do time, com custo, tempo e destino dos dados.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="O ranking mede outras perguntas e não fala do seu custo.">A posição dele no ranking público mais recente, que mede a qualidade geral.</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Nem sempre, e vários fornecedores nem divulgam esse número.">O número de parâmetros divulgado, porque o maior sempre resolve melhor.</button>
             </div>
             <div class="te-feedback"></div>
           </div>
@@ -4682,12 +4620,12 @@ enum Nivel { FACIL, DIFICIL }</code></pre>
             <div class="tf-card">
               <div class="tf-face tf-front">
                 <div class="tf-tag">Flashcard · toque para virar</div>
-                <p class="tf-pergunta">Quais critérios você usaria para defender a escolha de um modelo numa revisão de arquitetura?</p>
-                <span class="tf-hint">Dica: são seis →</span>
+                <p class="tf-pergunta">Como defender a escolha de um modelo em uma reunião?</p>
+                <span class="tf-hint">Dica: "porque é o melhor" →</span>
               </div>
               <div class="tf-face tf-back">
                 <div class="tf-tag ok">Resposta</div>
-                <p class="tf-resposta">Qualidade no golden set da tarefa; custo por tarefa (não só por token); latência (TTFT e tokens por segundo); janela de contexto e saída estruturada; onde o dado é processado e o contrato de uso; custo de troca de fornecedor.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
+                <p class="tf-resposta">Com números da <b>sua tarefa</b>: acertos, custo por tarefa resolvida, tempo e onde os dados são processados.<span class="tf-hint">← Toque para voltar à pergunta</span></p>
               </div>
             </div>
           </div>

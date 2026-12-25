@@ -4,7 +4,8 @@
   function explicacao(el) {
     return (el.getAttribute('data-rationale') || '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/`([^`]+)`/g, '<code>$1</code>');
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   }
 
   function getLevels(xp) {

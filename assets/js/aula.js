@@ -11,7 +11,8 @@ document.addEventListener("DOMContentLoaded",function(){
   if(!nav||!side||!main)return;
 
   /* ---------- topo da barra lateral ---------- */
-  var voltar=el("a","al-voltar","← Início");voltar.href="../index.html";
+  var voltar=el("a","al-voltar");voltar.href="../index.html";
+  voltar.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8M10 20v-5.5h4V20"/></svg>Voltar ao início';
   side.insertBefore(voltar,q(".brand",side));
   q(".brand b",side).textContent=q(".brand b",side).textContent.replace(/ completo$/i,"");
   var pct=el("span","al-pct"),barra=el("div","al-barra"),cheia=el("i");
@@ -51,14 +52,15 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 
   /* ---------- partes de cada assunto ---------- */
-  var PARTES=[[".caso>b:first-child","Um caso para começar"],[".p-oque>.pilar-header","O que é?"],[".p-serve>h4","Para que serve?"],[".p-importa>h4","Por que importa?"],
-    [".p-usar>.pilar-header","Como usar?"],[".p-funciona>.pilar-header","Como funciona por dentro?"],[".p-exemplo>.pilar-header","Como fica no código?"],
-    [".gotcha>b:first-child","Onde quebra em produção?"],[".topico-revisao>.tr-header","Recapitulando"],[".topico-exercicio>.te-header","Exercício"],[".topico-flashcard>.tf-card","Teste a memória: toque para virar"]];
+  /* seletor, titulo e funcao da parte: a funcao da a cor (ver .f-* em aula.css) */
+  var PARTES=[[".caso>b:first-child","Um caso para começar","caso"],[".p-oque>.pilar-header","O que é?","entender"],[".p-serve>h4","Para que serve?","entender"],[".p-importa>h4","Por que importa?","entender"],
+    [".p-usar>.pilar-header","Como usar?","fazer"],[".p-funciona>.pilar-header","Como funciona por dentro?","fazer"],[".p-exemplo>.pilar-header","Como fica no código?","fazer"],
+    [".gotcha>b:first-child","Onde quebra em produção?","quebra"],[".topico-revisao>.tr-header","Recapitulando","caso"],[".topico-exercicio>.te-header","Exercício: escolha uma alternativa","exercicio"],[".topico-flashcard>.tf-card","Teste a memória: toque no cartão para virar","memoria"]];
   var assuntos=qa("article.topic").map(function(t){
     var l=[];
     PARTES.forEach(function(p){
       var x=q(p[0],t);if(!x)return;
-      var h=el("h4","al-t",p[1]);h.id=t.id+"-"+(PARTES.indexOf(p)+1);
+      var h=el("h4","al-t f-"+p[2],p[1]);h.dataset.f=p[2];h.id=t.id+"-"+(PARTES.indexOf(p)+1);
       /* revisao, exercicio e cartao mantem o cabecalho original, que o script do exercicio atualiza */
       if(/tr-header|te-header|tf-card/.test(p[0]))x.parentNode.insertBefore(h,x);else x.replaceWith(h);
       l.push(h);
@@ -120,7 +122,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(!s)s=assuntos.filter(function(a){var k=q('a[data-k="'+a.t.id+'"]',nav);return k&&!k.classList.contains("ok")})[0]||assuntos[0];
     if(mostrado!==s){
       mostrado=s;nome.textContent=(q("h3",s.t).dataset.n||"")+" "+s.nome;ol.textContent="";
-      s.partes.forEach(function(h){var li=el("li"),a=el("a","",h.textContent.split(":")[0]);a.href="#"+h.id;li.appendChild(a);ol.appendChild(li)});
+      s.partes.forEach(function(h){var li=el("li"),a=el("a","f-"+h.dataset.f,h.textContent.split(":")[0]);a.href="#"+h.id;li.appendChild(a);ol.appendChild(li)});
     }
     rot.textContent=lendo?"Neste assunto":"Próximo assunto";
     var i=-1;

@@ -21,67 +21,67 @@ var DG={
 
 var T=[
 {g:"01",n:"O método",s:"antes de desenhar caixa, transformar a frase vaga em número",c:"var(--purple)",cs:"var(--purple-soft)",items:[
- {t:"A pergunta vaga não é requisito",x:"'10k RPS' é sintoma, não diagnóstico",dg:"contrato",oq:"A mesma taxa pode ser trivial ou impossível. 10.000 leituras por chave primária num índice em memória é fácil; 10.000 relatórios com junção e ordenação sobre bilhões de linhas não existe.",ps:"Impedir que você comece a desenhar arquitetura em cima de um número que não significa nada sozinho.",cf:"Converta a frase em três coisas, nesta ordem. <b>Contrato:</b> p99, taxa de erro tolerada, consistência exigida. <b>Workload:</b> mistura de leitura e escrita, quantas queries por request, distribuição das chaves, tamanho do payload. <b>Gargalo:</b> qual recurso satura e qual consulta domina. <b>Erro comum:</b> responder à pergunta antes de tê-la.",caso:"O entrevistador diz: 'o banco não aguenta 10 mil requisições por segundo'. A primeira resposta certa não é 'coloco cache' — é: RPS de quê? Requisições HTTP, operações lógicas ou statements SQL? Se cada request dispara três consultas, 10k HTTP já são 30k QPS no banco. O número mudou por três antes de você desenhar qualquer caixa.",ex:"# a frase vira hipótese testável\ncontrato : p99 < 100 ms · erro < 0,5% · lê o que escreveu\nworkload : 95% leitura · pico 10k · 3 queries/req · Zipf 80/20\ngargalo  : query A = 62% do tempo · pool com fila · DB CPU 88%"},
- {t:"As perguntas de carga",x:"seis que mudam tudo",oq:"Um bloco fixo de perguntas sobre a natureza do tráfego, feito antes de qualquer proposta.",ps:"Transformar 'muito acesso' em demanda de recurso mensurável.",cf:"RPS de quê · qual a mistura de leitura e escrita · média ou pico, e por quanto tempo · quantas queries por request · qual a distribuição das chaves (uniforme, Zipf, celebridade, inquilino gigante) · qual o tamanho do payload. <b>Erro comum:</b> assumir distribuição uniforme. Quase nunca é: 20% das chaves levam 80% dos acessos, e é isso que decide se cache funciona."},
- {t:"As perguntas de produto",x:"o que o negócio aceita perder",oq:"O segundo bloco: SLO, consistência exigida, tolerância a dado velho, orçamento e comportamento aceitável na falha.",ps:"Descobrir o grau de liberdade que você tem. Sem ele, toda decisão técnica vira chute.",cf:"Pode ficar stale por 100 ms, 30 s, 5 min ou nunca? Precisa de read-your-writes? Na falha, é melhor degradar, rejeitar, servir dado velho ou bloquear? <b>Erro comum:</b> tratar consistência eventual como detalhe técnico. É decisão de produto — precisa ser aprovada, não descoberta em produção."},
- {t:"Os erros que eliminam",x:"o que faz anotar 'não recomendo'",oq:"Padrões de resposta que derrubam o candidato independentemente do resto.",ps:"Reconhecer e evitar os quatro mais comuns.",cf:"(1) Propor solução antes de entender o problema. (2) Citar tecnologia como se fosse resposta — 'uso Kafka' não explica nada. (3) Não saber o preço do que propôs: todo mecanismo cobra em complexidade operacional. (4) Prometer garantia que o mecanismo não dá, como <i>exactly-once</i> sem escopo. <b>Erro comum:</b> o silêncio — pensar sem narrar. O entrevistador avalia o raciocínio, não só o desenho."}
+ {t:"A pergunta vaga não é requisito",x:"'10k RPS' é sintoma, não diagnóstico",dg:"contrato",oq:"\"Aguentar 10 mil por segundo\" ainda não diz nada.",ps:"Evita desenhar um sistema para o problema errado.",cf:"Ler um item pela chave 10 mil vezes por segundo é fácil. Gerar 10 mil relatórios, não. Pergunte: o que é cada pedido, quanto pode demorar e o que acontece se falhar?",caso:"O entrevistador diz: 'o banco não aguenta 10 mil requisições por segundo'. A primeira resposta certa não é 'coloco cache' — é: RPS de quê? Requisições HTTP, operações lógicas ou statements SQL? Se cada request dispara três consultas, 10k HTTP já são 30k QPS no banco. O número mudou por três antes de você desenhar qualquer caixa.",ex:"# a frase vira hipótese testável\ncontrato : p99 < 100 ms · erro < 0,5% · lê o que escreveu\nworkload : 95% leitura · pico 10k · 3 queries/req · Zipf 80/20\ngargalo  : query A = 62% do tempo · pool com fila · DB CPU 88%"},
+ {t:"As perguntas de carga",x:"seis que mudam tudo",oq:"As perguntas sobre o movimento.",ps:"Trocar \"muito acesso\" por números.",cf:"Quantas leituras e quantas gravações? É a média ou o pico? Quantas consultas cada tela faz? Todos pedem a mesma coisa ou cada um pede uma?"},
+ {t:"As perguntas de produto",x:"o que o negócio aceita perder",oq:"O que o negócio aceita.",ps:"Mostra onde você pode simplificar.",cf:"O dado pode estar 30 segundos atrasado? Se algo cair, é melhor mostrar o antigo ou um erro? Quem responde é o negócio, não o time técnico."},
+ {t:"Os erros que eliminam",x:"o que faz anotar 'não recomendo'",oq:"Os erros que mais pesam em uma entrevista.",ps:"São fáceis de evitar quando você conhece.",cf:"Propor antes de perguntar. Dizer só o nome da ferramenta. Não saber o que ela piora. Prometer o que ela não garante. E pensar em silêncio: fale o seu raciocínio."}
 ]}
 ,
 {g:"02",n:"A conta antes da caixa",s:"estimativa de guardanapo: ordens de grandeza, não previsão",c:"var(--cyan)",cs:"var(--arc-soft)",items:[
- {t:"Lei de Little",x:"L = λ × W",dg:"little",oq:"Concorrência média dentro de um sistema é igual à taxa de chegada multiplicada pelo tempo médio que cada item passa lá dentro.",ps:"É a conta mais útil de System Design: transforma taxa (que você sabe) em ocupação (que decide o dimensionamento).",cf:"Use unidades coerentes: λ em operações por segundo, W em segundos. O resultado é quantas operações estão em voo ao mesmo tempo, em média. <b>Erro comum:</b> ler o resultado como 'configure o pool com esse número'. A conta não autoriza nada — ela revela se o que você quer é possível.",caso:"10k RPS × 3 queries sequenciais de 8 ms = 30.000 QPS e W = 0,008 s. L = 240 execuções concorrentes no banco. O pool tem 20. A conta não diz 'aumente para 240': diz que ou o banco sustenta 240 execuções simultâneas (quase nunca sustenta), ou você precisa reduzir W — menos queries, consulta mais barata, transação mais curta.",ex:"L = λ × W\n30.000 × 0,008 = 240 em voo\n\n# teto ingênuo de um pool\nteto ≈ pool ÷ W\n20 ÷ 0,010 = 2.000 ciclos/s por instância"},
- {t:"A conta do cache",x:"o que sobra para o banco",oq:"Com cache-aside, o que chega ao banco é (leituras × taxa de miss) + todas as escritas.",ps:"Saber de antemão quanto o cache realmente alivia — e que ele não alivia escrita nenhuma.",cf:"Com 9.500 leituras/s e 80% de acerto, sobram 1.900 leituras. Somadas às escritas, dá o QPS real. <b>Erro comum:</b> celebrar 80% de hit rate sem notar que dobrar o tráfego dobra os 20% que passam — o alívio é proporcional, não absoluto.",ex:"leituras/s = RPS × %leitura\nno banco   = leituras × (1 − hit) + escritas\n\n10.000 × 0,95 = 9.500 leituras\n9.500 × 0,20  = 1.900 misses\n+ 500 escritas = 2.400 ops/s no banco"},
- {t:"Os números de latência",x:"as ordens de grandeza que decidem",oq:"Uma tabela mental de custos: memória em nanossegundos, SSD em microssegundos, rede no mesmo datacenter em centenas de microssegundos, entre continentes em centenas de milissegundos.",ps:"Detectar proposta absurda sem benchmark. Se o desenho exige três idas à Europa dentro de um p99 de 100 ms, ele já morreu.",cf:"Guarde as relações, não os valores exatos: RAM é ~100× mais rápida que SSD; rede local é ~100× mais lenta que RAM; travessia intercontinental é ~100× mais lenta que rede local. <b>Erro comum:</b> decorar a tabela e não usá-la — a utilidade é somar o caminho inteiro da requisição e comparar com o SLO."},
- {t:"O limite do modelo",x:"estimativa não é promessa",oq:"Toda conta de guardanapo usa médias estacionárias e ignora p99, locks, filas, variação de chave e contenção.",ps:"Usar a estimativa para o que ela serve — tornar suposições visíveis — e não como garantia de capacidade.",cf:"A conta detecta ordem de grandeza absurda e expõe premissas. Ela não substitui teste de carga com a mesma distribuição, os mesmos dados e a mesma concorrência. <b>Erro comum:</b> apresentar o número da estimativa como resultado. Diga 'essa conta sugere', nunca 'o sistema suporta'."}
+ {t:"Lei de Little",x:"L = λ × W",dg:"little",oq:"Uma conta: quantos chegam por segundo vezes quanto tempo cada um fica.",ps:"Diz quantos estão lá dentro ao mesmo tempo.",cf:"Se chegam 200 por segundo e cada um leva meio segundo, há 100 ao mesmo tempo. Compare com o que você tem, como o número de conexões.",caso:"10k RPS × 3 queries sequenciais de 8 ms = 30.000 QPS e W = 0,008 s. L = 240 execuções concorrentes no banco. O pool tem 20. A conta não diz 'aumente para 240': diz que ou o banco sustenta 240 execuções simultâneas (quase nunca sustenta), ou você precisa reduzir W — menos queries, consulta mais barata, transação mais curta.",ex:"L = λ × W\n30.000 × 0,008 = 240 em voo\n\n# teto ingênuo de um pool\nteto ≈ pool ÷ W\n20 ÷ 0,010 = 2.000 ciclos/s por instância"},
+ {t:"A conta do cache",x:"o que sobra para o banco",oq:"O que ainda chega ao banco depois do cache.",ps:"Mostra o alívio de verdade.",cf:"De 9.500 leituras, com 80% no cache, sobram 1.900. Some todas as gravações, porque o cache não alivia nenhuma.",ex:"leituras/s = RPS × %leitura\nno banco   = leituras × (1 − hit) + escritas\n\n10.000 × 0,95 = 9.500 leituras\n9.500 × 0,20  = 1.900 misses\n+ 500 escritas = 2.400 ops/s no banco"},
+ {t:"Os números de latência",x:"as ordens de grandeza que decidem",oq:"Quanto demora cada tipo de acesso.",ps:"Descobrir no papel que um desenho não vai dar.",cf:"A memória é muito mais rápida que o disco, e o disco, que a rede. Ir e voltar entre continentes passa de 100 ms. Some o caminho inteiro e compare com o prazo."},
+ {t:"O limite do modelo",x:"estimativa não é promessa",oq:"A conta no papel é só uma estimativa.",ps:"Ela mostra o que é absurdo, não o que está garantido.",cf:"Ela usa médias e não enxerga filas nem picos. Diga \"a conta sugere\", nunca \"o sistema aguenta\". Quem confirma é o teste de carga."}
 ]}
 ,
 {g:"03",n:"Escalar leitura",s:"a escada — cada degrau com gate de entrada e prova de saída",c:"var(--green)",cs:"var(--green-soft)",items:[
- {t:"A escada, não o checklist",x:"do mais barato ao mais caro de operar",dg:"escada",oq:"Oito degraus em ordem de custo operacional crescente: proteger e observar, remover trabalho evitável, otimizar consulta e índice, controlar concorrência, escalar vertical, cachear, replicar, particionar.",ps:"Impedir que a resposta pule direto para a solução mais cara — que é o que quase todo mundo faz.",cf:"Cada degrau tem uma <b>condição de entrada</b> (só suba se…) e uma <b>prova de saída</b> (mediu o quê?). A ordem não é rígida: consistência, skew e custo podem trocar dois degraus de lugar. <b>Erro comum:</b> tratar como checklist e executar todos. A escada existe para você parar assim que o SLO for atendido.",caso:"Com 10k RPS, a resposta que impressiona não é 'coloco Redis'. É: primeiro ponho timeout e limite de concorrência para parar de aceitar trabalho ilimitado enquanto investigo; depois olho queries por request — se são três e dá para ser uma, acabei de dividir a carga por três sem infraestrutura nova."},
- {t:"Índice é estrutura de acesso",x:"desenhado para a consulta, não para a coluna",oq:"O índice serve a um padrão de acesso concreto: igualdade, faixa e ordenação — nessa ordem dentro da chave composta.",ps:"Parar de criar um índice por coluna e passar a criar o índice que a consulta real usa.",cf:"A ordem das colunas vem da consulta: primeiro as de igualdade, depois a de faixa, depois a de ordenação. Índice <i>covering</i> responde sem tocar na tabela. <b>Erro comum:</b> criar índice sem antes ler o plano — metade das vezes o problema é outro, e você acabou de deixar a escrita mais lenta de graça.",ex:"-- consulta real\nSELECT id, total FROM pedido\n WHERE cliente_id = ? AND criado_em > ?\n ORDER BY criado_em DESC LIMIT 50;\n\n-- o índice que ela pede\nCREATE INDEX ix ON pedido (cliente_id, criado_em DESC)\n  INCLUDE (total);"},
- {t:"Réplica compra escala com lag",x:"e o lag é visível para o usuário",oq:"Cópias que só respondem leitura, alimentadas por replicação assíncrona a partir do primário.",ps:"Tirar leitura do primário quando ele continua sendo o limite depois dos degraus anteriores.",cf:"A replicação atrasa. Leitura que precisa do dado recém-escrito vai ao primário — é o padrão <i>read-your-writes</i>. Trate também <i>monotonic reads</i>: o mesmo usuário não pode ver o dado sumir ao trocar de réplica. <b>Erro comum:</b> mandar tudo para a réplica e o usuário não encontrar o registro que acabou de criar.",map:[["Conceitos de Backend","O mecanismo da replicação e do pool está detalhado lá — aqui interessa quando pagar por ele."],["Arquitetura","Consistência forte ou eventual: o que o negócio aceita."]]},
- {t:"Cache é contrato de freshness",x:"hit rate não é a métrica difícil",oq:"Guardar resultado caro em memória, com uma promessa explícita de quão velho o dado pode estar.",ps:"O ganho mais barato em sistema de leitura intensa — desde que exista reuso.",cf:"Defina três coisas antes de implementar: fonte da verdade, janela de staleness tolerada e estratégia de invalidação (expiração, deleção ou atualização). Cuide do <i>stampede</i>: quando a chave quente expira, mil requisições vão ao banco juntas — resolva com bloqueio de repopulação ou expiração com jitter. <b>Erro comum:</b> cachear dado por usuário numa chave global."},
- {t:"CDN não é só para arquivo",x:"resposta pública também cacheia",oq:"A borda pode guardar resposta de API pública, não apenas imagem e JavaScript.",ps:"Tirar do seu datacenter o tráfego que é idêntico para todo mundo.",cf:"Precisa de cabeçalho de cache correto, chave de cache bem escolhida (cuidado com query string e cookie) e um jeito de invalidar. <b>Erro comum:</b> cachear na borda uma resposta que varia por usuário e vazar dado de um para outro — a falha mais cara desta lista."},
- {t:"Proteção faz parte da escala",x:"recusar cedo é escalar",oq:"Orçamento de concorrência, isolamento por tipo de trabalho, rejeição útil e interrupção de insistência.",ps:"Um sistema que aceita trabalho ilimitado não fica lento: ele cai, e leva junto o que não tinha relação.",cf:"Limite de concorrência por endpoint, <i>bulkhead</i> separando relatório de leitura simples, 429 com <code class=\"i\">Retry-After</code> em vez de fila infinita, e disjuntor para parar de bater na porta fechada. <b>Erro comum:</b> tratar proteção como assunto de segurança, e não de capacidade."}
+ {t:"A escada, não o checklist",x:"do mais barato ao mais caro de operar",dg:"escada",oq:"Do mais simples ao mais caro, uma ordem para melhorar.",ps:"Não começar pela solução mais complicada.",cf:"Primeiro meça. Depois tire o trabalho à toa, crie o índice, ajuste as conexões, use uma máquina maior, cache, cópias e só no fim divida os dados. Pare assim que resolver.",caso:"Com 10k RPS, a resposta que impressiona não é 'coloco Redis'. É: primeiro ponho timeout e limite de concorrência para parar de aceitar trabalho ilimitado enquanto investigo; depois olho queries por request — se são três e dá para ser uma, acabei de dividir a carga por três sem infraestrutura nova."},
+ {t:"Índice é estrutura de acesso",x:"desenhado para a consulta, não para a coluna",oq:"Um atalho para o banco achar as linhas.",ps:"Troca uma leitura da tabela toda por poucas linhas.",cf:"Monte pela consulta: primeiro as colunas de igualdade, depois a de ordem ou de intervalo. Veja o plano antes de criar, porque cada índice deixa a gravação mais lenta.",ex:"-- consulta real\nSELECT id, total FROM pedido\n WHERE cliente_id = ? AND criado_em > ?\n ORDER BY criado_em DESC LIMIT 50;\n\n-- o índice que ela pede\nCREATE INDEX ix ON pedido (cliente_id, criado_em DESC)\n  INCLUDE (total);"},
+ {t:"Réplica compra escala com lag",x:"e o lag é visível para o usuário",oq:"Uma cópia do banco só para leitura.",ps:"Tirar peso do banco principal.",cf:"Ela fica um pouco atrasada. Quem acabou de gravar deve ler do principal, senão não encontra o que fez.",map:[["Conceitos de Backend","O mecanismo da replicação e do pool está detalhado lá — aqui interessa quando pagar por ele."],["Arquitetura","Consistência forte ou eventual: o que o negócio aceita."]]},
+ {t:"Cache é contrato de freshness",x:"hit rate não é a métrica difícil",oq:"Guardar na memória o que custa caro calcular.",ps:"Resposta rápida e banco mais livre.",cf:"Combine quanto o dado pode atrasar e quando apagar. Se algo muito pedido vence, deixe só um buscar de novo, enquanto os outros esperam."},
+ {t:"CDN não é só para arquivo",x:"resposta pública também cacheia",oq:"Cópias da resposta perto de quem acessa.",ps:"O pedido nem chega ao seu servidor.",cf:"Serve para imagens e também para respostas iguais para todos. Nunca guarde ali algo de uma pessoa, porque outra pode receber."},
+ {t:"Proteção faz parte da escala",x:"recusar cedo é escalar",oq:"Recusar o que passa do limite.",ps:"Aceitar tudo derruba o sistema para todos.",cf:"Limite quantos ao mesmo tempo, separe o relatório pesado do resto e responda \"tente daqui a pouco\" quando encher."}
 ]}
 ,
 {g:"04",n:"Escalar escrita",s:"por que é mais difícil — e as quatro alavancas",c:"var(--orange)",cs:"var(--orange-soft)",items:[
- {t:"Escrita não tem réplica",x:"a assimetria que muda tudo",oq:"Leitura se resolve duplicando: réplica, cache, CDN. Escrita precisa ir ao dono do dado, virar durável e atualizar todo índice.",ps:"Entender por que a escada da leitura não serve aqui, e por que o teto chega muito mais cedo.",cf:"Cada escrita paga log de transação, atualização de índice, e — se houver replicação síncrona — a espera pela confirmação de outro nó. Duplicar o banco não multiplica a capacidade de escrita: multiplica o trabalho. <b>Erro comum:</b> propor réplica de leitura para um problema de escrita."},
- {t:"Sharding e partition key",x:"a chave é tudo",dg:"shard",oq:"Dividir os dados entre N bancos independentes; a partition key decide para qual deles cada escrita vai.",ps:"A única alavanca que realmente multiplica capacidade de escrita — se a chave distribuir bem.",cf:"Chave com valores concentrados (país, status, data de hoje) cria <i>hot shard</i>: um banco sufocado e os outros ociosos. <code class=\"i\">hash(user_id)</code> distribui; <code class=\"i\">país</code> não, quando 90% é Brasil. Bancos que nasceram distribuídos — Cassandra, DynamoDB, ClickHouse — fazem roteamento e rebalanceamento por você. <b>Erro comum:</b> shardar antes de esgotar índice, cache e réplica.",caso:"A pergunta que o entrevistador sempre faz é literalmente esta: 'qual seria a sua partition key, e por quê?'. Para analytics de eventos, <code class=\"i\">hash(user_id)</code> ou <code class=\"i\">hash(session_id)</code> distribuem; <code class=\"i\">timestamp</code> é a pior escolha possível — todo mundo escreve no shard de agora."},
- {t:"A fila é amortecedor",x:"absorve pico, não cria capacidade",dg:"fila",oq:"Um buffer entre quem produz e o banco: a aplicação publica e responde na hora, consumidores drenam no ritmo que o banco aguenta.",ps:"Sobreviver a pico sem dimensionar o sistema inteiro para o pior minuto do mês.",cf:"Funciona só se a <b>vazão média</b> do banco for maior que a <b>taxa média</b> de entrada. Se a média já não cabe, a fila cresce para sempre: o lag vira infinito e você trocou 'cair' por 'atrasar', que às vezes é pior. <b>Erro comum:</b> este exato — é onde mais candidato cai.",map:[["Mensageria","Confirms, ack, prefetch, DLQ e outbox estão detalhados lá — aqui a fila aparece só como alavanca de escala."]]},
- {t:"Batching",x:"troca latência por vazão",oq:"Agrupar N escritas numa transação só, pagando o pedágio de rede, parsing e log uma vez em vez de N.",ps:"A melhor relação custo-benefício em escrita massiva — ganho de ordem de grandeza com pouca complexidade.",cf:"Você espera juntar N registros ou X milissegundos antes de gravar. Para métrica, log e evento isso é irrelevante; para 'o usuário precisa ver agora', não serve. <b>Erro comum:</b> lote sem limite de tempo — em tráfego baixo o dado fica preso no buffer indefinidamente.",ex:"// 1.000 inserts isolados: overhead × 1.000\n// 1 batch de 1.000: overhead × 1\n\njdbc.batchUpdate(SQL, lote);  // flush por tamanho OU por tempo\n// sem o \"ou por tempo\", trafego baixo trava o dado no buffer"},
- {t:"Agregação na borda",x:"não mandar tudo para o centro",oq:"Servidores próximos ao usuário acumulam localmente e enviam apenas totais consolidados ao banco central.",ps:"Derrubar o volume que chega ao centro em ordens de grandeza, quando o evento bruto individual não precisa ser guardado.",cf:"Se a pergunta do negócio é 'quantas visualizações na última hora', não é preciso mandar 1 milhão de linhas — basta mandar o número. <b>Erro comum:</b> usar isso quando o evento bruto é necessário depois (auditoria, reprocessamento, análise nova). A agregação é irreversível: o que você jogou fora não volta.",caso:"1 milhão de eventos/s na entrada, soma local por segundo em cada borda, e o banco central recebe cerca de 100 escritas/s. É a diferença entre um cluster caríssimo e um banco comum."},
- {t:"A montagem do 1M/s",x:"as quatro alavancas juntas",oq:"Clientes → Kafka particionado (buffer e ordem por chave) → consumidores com batching de mil linhas → banco shardado ou colunar.",ps:"Ver que nenhuma alavanca sozinha resolve: cada uma ataca uma parte diferente do problema.",cf:"A fila absorve a irregularidade; o batching reduz o pedágio por linha; o sharding multiplica a capacidade; a agregação, quando aplicável, reduz o volume na origem. <b>Erro comum:</b> apresentar só uma delas e achar que respondeu."}
+ {t:"Escrita não tem réplica",x:"a assimetria que muda tudo",oq:"Gravar é mais difícil de aumentar que ler.",ps:"Uma cópia de leitura não ajuda aqui.",cf:"Cada gravação vai a um lugar só, precisa ficar segura no disco e ainda atualiza os índices. Mais cópias só dão mais trabalho."},
+ {t:"Sharding e partition key",x:"a chave é tudo",dg:"shard",oq:"Dividir os dados entre vários bancos.",ps:"Aumentar de verdade a capacidade de gravar.",cf:"A divisão precisa ser equilibrada. Por cliente, costuma ser. Por país, um banco fica cheio e os outros, vazios. Deixe para o fim, porque voltar atrás é difícil.",caso:"A pergunta que o entrevistador sempre faz é literalmente esta: 'qual seria a sua partition key, e por quê?'. Para analytics de eventos, <code class=\"i\">hash(user_id)</code> ou <code class=\"i\">hash(session_id)</code> distribuem; <code class=\"i\">timestamp</code> é a pior escolha possível — todo mundo escreve no shard de agora."},
+ {t:"A fila é amortecedor",x:"absorve pico, não cria capacidade",dg:"fila",oq:"A fila guarda o que chega a mais e entrega aos poucos.",ps:"Passar por um pico sem cair.",cf:"Só funciona se, na média, você trata mais do que recebe. Se não, ela cresce para sempre, e o cliente espera cada vez mais.",map:[["Mensageria","Confirms, ack, prefetch, DLQ e outbox estão detalhados lá — aqui a fila aparece só como alavanca de escala."]]},
+ {t:"Batching",x:"troca latência por vazão",oq:"Gravar várias linhas de uma vez.",ps:"Muito mais linhas com quase o mesmo esforço.",cf:"Junte até mil linhas ou até meio segundo, o que vier antes. Sem o limite de tempo, as últimas ficam esperando.",ex:"// 1.000 inserts isolados: overhead × 1.000\n// 1 batch de 1.000: overhead × 1\n\njdbc.batchUpdate(SQL, lote);  // flush por tamanho OU por tempo\n// sem o \"ou por tempo\", trafego baixo trava o dado no buffer"},
+ {t:"Agregação na borda",x:"não mandar tudo para o centro",oq:"Somar perto de onde acontece e enviar só o total.",ps:"Muito menos dados para o banco.",cf:"Para contar visualizações, basta mandar o número a cada minuto. Se um dia você precisar de cada uma, já terá perdido.",caso:"1 milhão de eventos/s na entrada, soma local por segundo em cada borda, e o banco central recebe cerca de 100 escritas/s. É a diferença entre um cluster caríssimo e um banco comum."},
+ {t:"A montagem do 1M/s",x:"as quatro alavancas juntas",oq:"Juntar tudo para gravar um milhão por segundo.",ps:"Nenhuma ideia sozinha chega lá.",cf:"O Kafka recebe e divide. Os leitores juntam em lotes de mil. O banco, dividido, grava. Se der, some antes de enviar."}
 ]}
 ,
 {g:"05",n:"Existência em escala",s:"responder 'esse nome está livre?' para dois bilhões",c:"var(--pink)",cs:"var(--pink-soft)",items:[
- {t:"O ingênuo já é quase rápido",x:"o índice muda a ordem de grandeza",oq:"<code class=\"i\">SELECT 1 FROM users WHERE username = ? LIMIT 1</code> num índice único sobre 2 bilhões de linhas custa cerca de cinco saltos de árvore.",ps:"Desfazer a intuição errada de que 'procurar em 2 bilhões é lento'. Sem índice é varredura de minutos; com índice é sub-milissegundo.",cf:"A B-tree tem fan-out alto: 2 bilhões de chaves cabem em cerca de cinco níveis. O tamanho da tabela quase não muda a latência de um lookup por chave — é essa propriedade que sustenta quase todo sistema grande. <b>Erro comum:</b> propor arquitetura exótica para um problema que o índice resolve."},
- {t:"Bloom filter",x:"erra só para um lado",dg:"bloom",oq:"Vetor de bits mais k funções de hash. Responde 'com certeza não existe' ou 'talvez exista', usando uma fração da memória de um índice.",ps:"Evitar a ida ao banco no caso comum — um nome inventado qualquer está livre, e essa é a maioria das consultas.",cf:"Se algum dos k bits for 0, o valor nunca foi inserido: resposta definitiva, sem I/O. Se todos forem 1, pode ser falso positivo — aí sim consulta o índice. Para 2 bilhões de chaves a 1% de falso positivo, cerca de 2 a 3 GB de RAM, contra dezenas ou centenas de GB do índice. <b>Erro comum:</b> tratar o Bloom como fonte da verdade. Ele é barreira de economia; quem garante unicidade é o índice."},
- {t:"A verdade acontece no INSERT",x:"a checagem é só UX",oq:"Duas pessoas podem ver 'disponível' ao mesmo tempo. Quem desempata é a restrição única na gravação.",ps:"Não confundir a consulta otimista que alimenta a interface com a garantia de unicidade.",cf:"O <code class=\"i\">UNIQUE INDEX</code> deixa um passar e devolve violação ao outro, que vira a mensagem 'acabou de ser escolhido'. <b>Erro comum:</b> reservar o nome só pela checagem — a corrida deixa dois donos.",ex:"CREATE UNIQUE INDEX ix_users_username ON users (username);\n\nINSERT INTO users (username) VALUES (?);\n-- dois simultaneos: um passa, o outro leva violacao\n-- traduza a violacao em \"acabou de ser pego\", nao em 500"},
- {t:"Nomes quentes e sharding",x:"as duas camadas restantes",oq:"O cache guarda os usernames muito consultados; o sharding por <code class=\"i\">hash(username)</code> espalha os 2 bilhões entre nós.",ps:"Cobrir a repetição (cache) e o volume (shard) sem tocar na camada de verdade.",cf:"O roteador manda a consulta direto ao shard certo, e a busca continua sendo um lookup pequeno — agora paralelizável. <b>Erro comum:</b> cache sem invalidação no momento do INSERT: alguém registra o nome e o cache continua dizendo 'livre' por mais um TTL."}
+ {t:"O ingênuo já é quase rápido",x:"o índice muda a ordem de grandeza",oq:"Achar um nome entre 2 bilhões com um índice.",ps:"Tabela grande não quer dizer consulta lenta.",cf:"O índice é uma árvore com poucos andares. O banco desce uns cinco e chega. Sem ele, leria a tabela toda."},
+ {t:"Bloom filter",x:"erra só para um lado",dg:"bloom",oq:"Um filtro que responde \"com certeza não\" ou \"talvez\".",ps:"Evitar muitas idas ao banco com pouca memória.",cf:"Se ele diz que não existe, não existe. Se diz talvez, você confere no banco. Quem garante que o nome é único continua sendo o banco."},
+ {t:"A verdade acontece no INSERT",x:"a checagem é só UX",oq:"A garantia está na hora de gravar, não na hora de conferir.",ps:"Duas pessoas podem ver \"disponível\" ao mesmo tempo.",cf:"Uma coluna que não aceita repetido deixa passar a primeira e recusa a segunda. A sua tela mostra: \"alguém acabou de escolher este\".",ex:"CREATE UNIQUE INDEX ix_users_username ON users (username);\n\nINSERT INTO users (username) VALUES (?);\n-- dois simultaneos: um passa, o outro leva violacao\n-- traduza a violacao em \"acabou de ser pego\", nao em 500"},
+ {t:"Nomes quentes e sharding",x:"as duas camadas restantes",oq:"O cache para os nomes mais procurados e a divisão dos dados para o volume.",ps:"Cada um resolve uma parte.",cf:"Quando alguém registra um nome, apague a resposta guardada. Senão, ele continua aparecendo como livre."}
 ]}
 ,
 {g:"06",n:"Listar em escala",s:"paginar um milhão sem o custo crescer com a página",c:"var(--yellow)",cs:"var(--yellow-soft)",items:[
- {t:"OFFSET paga pelo que joga fora",x:"o custo cresce com a profundidade",dg:"keyset",oq:"<code class=\"i\">LIMIT 10 OFFSET 500000</code> faz o banco produzir 500.010 linhas ordenadas e descartar 500.000.",ps:"Entender por que a página 1 responde em milissegundos e a página 5.000 derruba o SLO.",cf:"O banco não tem como 'pular' sem gerar: ele precisa ordenar até chegar lá. O custo é linear na profundidade. <b>Erro comum:</b> medir a paginação só na primeira página e declarar que está rápida."},
- {t:"Keyset: a fronteira vira consulta",x:"custo constante em qualquer página",oq:"Em vez de dizer quantas linhas pular, você diz depois de qual item continuar — e o índice salta direto para lá.",ps:"Paginação com custo constante, independente de quão fundo o usuário está.",cf:"A comparação precisa ser em tupla, com desempate estável: <code class=\"i\">(criado_em, id) &lt; (?, ?)</code>. E o índice precisa ter as mesmas colunas na mesma ordem, senão o salto não acontece. Buscar N+1 linhas informa se existe próxima página sem um COUNT. <b>Erro comum:</b> ordenar só por data, que empata e faz item aparecer duas vezes ou sumir.",ex:"SELECT id, criado_em, total FROM pedido\n WHERE cliente_id = ?\n   AND (criado_em, id) < (?, ?)\n ORDER BY criado_em DESC, id DESC\n LIMIT 51;"},
- {t:"O cursor é contrato",x:"opaco, versionado, com erro nomeado",oq:"O cursor devolvido ao cliente é parte da API pública, com as mesmas obrigações de qualquer contrato.",ps:"Poder mudar a implementação depois sem quebrar quem já está paginando.",cf:"Opaco (base64 de um payload interno) para o cliente não construir cursor à mão; versionado para você evoluir o formato; com erros nomeados — cursor inválido, cursor expirado, ordenação incompatível. <b>Erro comum:</b> expor o valor cru da chave, o que congela a sua escolha de ordenação para sempre."},
- {t:"Enquanto você pagina, o mundo muda",x:"snapshot, watermark e export",oq:"Com inserções concorrentes, offset faz item pular ou repetir; keyset continua depois de uma identidade e não se perde.",ps:"Escolher a estratégia pela intenção: navegar, exportar ou reconciliar.",cf:"Quatro estratégias, quatro intenções: <b>offset</b> para telas com número de página e pouca profundidade; <b>keyset</b> para rolagem infinita e APIs; <b>snapshot ou watermark</b> quando a lista precisa ser estável durante toda a travessia; <b>export assíncrono</b> quando o volume não cabe numa requisição. <b>Erro comum:</b> usar paginação de tela para varrer a base inteira — isso é export, não paginação."}
+ {t:"OFFSET paga pelo que joga fora",x:"o custo cresce com a profundidade",dg:"keyset",oq:"Para ir à página 5.000, o banco lê todas as anteriores e joga fora.",ps:"Explica por que as últimas páginas são lentas.",cf:"LIMIT 10 OFFSET 500000 lê 500.010 linhas para mostrar 10. Teste sempre com uma página lá do fim."},
+ {t:"Keyset: a fronteira vira consulta",x:"custo constante em qualquer página",oq:"Continuar a partir do último item visto.",ps:"Todas as páginas levam o mesmo tempo.",cf:"Em vez de \"pule 500 mil\", diga \"depois deste\". Ordene por data e id, porque duas datas podem ser iguais. O índice precisa da mesma ordem.",ex:"SELECT id, criado_em, total FROM pedido\n WHERE cliente_id = ?\n   AND (criado_em, id) < (?, ?)\n ORDER BY criado_em DESC, id DESC\n LIMIT 51;"},
+ {t:"O cursor é contrato",x:"opaco, versionado, com erro nomeado",oq:"O código que a API devolve para pedir a próxima página.",ps:"Mudar por dentro sem quebrar quem usa.",cf:"Quem chama só devolve o que recebeu, sem montar nada. Ponha uma versão dentro dele e responda com um erro claro se vier errado."},
+ {t:"Enquanto você pagina, o mundo muda",x:"snapshot, watermark e export",oq:"O que acontece se entrarem itens enquanto a pessoa navega.",ps:"Item repetido ou que some da lista.",cf:"Com número de página, isso acontece. Continuando do último visto, não. Para levar tudo, gere um arquivo em segundo plano."}
 ]}
 ,
 {g:"07",n:"Arquivos e tempo real",s:"tirar bytes da sua aplicação e escolher o canal certo",c:"var(--blue)",cs:"var(--blue-soft)",items:[
- {t:"O arquivo não passa pela sua API",x:"URL pré-assinada",oq:"A aplicação gera uma URL temporária e assinada; o cliente envia os bytes direto para o storage.",ps:"Tirar tráfego de arquivo do caminho da sua aplicação — ela deixa de ser gargalo de banda e de memória.",cf:"A aplicação só autoriza (chave gerada no servidor, tamanho máximo, tipo, prazo curto) e depois confirma por HEAD. Os bytes nunca a atravessam. <b>Erro comum:</b> validade longa demais, o que transforma a URL num acesso permanente para quem a copiar.",map:[["Conceitos de Backend","MinIO, multipart e o passo a passo do upload estão detalhados lá."],["Nuvem","Armazenamento de objetos sem depender de um provedor."]]},
- {t:"Multipart e a decisão por tamanho",x:"pedaço a pedaço, com retomada",oq:"O arquivo é dividido em partes enviadas separadamente e remontadas pelo storage no final.",ps:"Enviar arquivo grande com retomada por parte, paralelismo e sem segurar tudo em memória.",cf:"Uma régua honesta por tamanho: até alguns MB, upload direto resolve; acima disso, pré-assinada; acima de centenas de MB, multipart com retomada. Falhou uma parte, reenvia só ela. <b>Erro comum:</b> não abortar upload incompleto — as partes ficam ocupando espaço e sendo cobradas em silêncio."},
- {t:"Quarentena e evento do storage",x:"o que acontece depois do upload",oq:"O objeto chega num bucket de quarentena, dispara um evento, é verificado e só então promovido ao bucket de produção.",ps:"Não servir ao público um arquivo que ninguém olhou — e processar de forma assíncrona sem acoplar ao upload.",cf:"O evento de <i>object created</i> vira mensagem numa fila e o consumidor faz a verificação. <b>Erro comum:</b> supor que o evento chega exatamente uma vez — chega ao menos uma vez, então o consumidor precisa ser idempotente."},
- {t:"A escada do tempo real",x:"escolha pelo sentido do tráfego",dg:"tempo",oq:"Polling pergunta de novo; long polling segura a requisição; SSE é um canal do servidor para o cliente; WebSocket é bidirecional e persistente.",ps:"Escolher pelo sentido e pela frequência, não pela novidade.",cf:"Progresso, feed e notificação são só de ida: SSE resolve, é mais simples e passa em qualquer proxy HTTP. Chat e colaboração precisam de volta: WebSocket, e você herda reconexão, estado de conexão e um balanceador que entenda conexão longa. <b>Erro comum:</b> WebSocket para um caso que era notificação."},
- {t:"SOAP, REST, GraphQL e gRPC",x:"escolher pelo problema",oq:"Quatro estilos com contratos e custos diferentes: envelope XML com contrato rígido, recursos sobre HTTP, consulta moldada pelo cliente, e RPC binário sobre HTTP/2.",ps:"Ter um critério em vez de um gosto.",cf:"REST para API pública e cacheável; gRPC entre serviços internos com contrato forte e latência baixa; GraphQL quando clientes muito diferentes precisam de recortes diferentes do mesmo grafo — ao custo de cache e limite de profundidade. SOAP aparece em integração corporativa e bancária legada. <b>Erro comum:</b> GraphQL como padrão da casa e depois descobrir que perdeu o cache de borda.",map:[["Arquitetura","REST, gRPC e GraphQL pelo problema, e contratos com versionamento."]]}
+ {t:"O arquivo não passa pela sua API",x:"URL pré-assinada",oq:"O navegador envia o arquivo direto para o armazenamento.",ps:"A sua API não carrega o vídeo na memória.",cf:"Ela só cria um link com prazo curto, tamanho e tipo definidos. Depois do envio, confere se o arquivo chegou.",map:[["Conceitos de Backend","MinIO, multipart e o passo a passo do upload estão detalhados lá."],["Nuvem","Armazenamento de objetos sem depender de um provedor."]]},
+ {t:"Multipart e a decisão por tamanho",x:"pedaço a pedaço, com retomada",oq:"Enviar um arquivo grande em partes.",ps:"Se a internet cair, só uma parte vai de novo.",cf:"As partes sobem juntas, e o armazenamento monta no fim. Apague os envios abandonados, porque eles também são cobrados."},
+ {t:"Quarentena e evento do storage",x:"o que acontece depois do upload",oq:"O arquivo passa por uma verificação antes de aparecer.",ps:"Ninguém recebe um arquivo perigoso.",cf:"Ele entra em uma área separada, e um aviso chama quem verifica. Só depois vai para a área pública. O aviso pode vir repetido."},
+ {t:"A escada do tempo real",x:"escolha pelo sentido do tráfego",dg:"tempo",oq:"Quatro jeitos de a tela receber novidades.",ps:"Escolher o mais simples que resolve.",cf:"Perguntar de tempos em tempos basta em muitos casos. Se só o servidor fala, use SSE. Se os dois falam, como em um chat, use WebSocket."},
+ {t:"SOAP, REST, GraphQL e gRPC",x:"escolher pelo problema",oq:"Quatro estilos de API.",ps:"Escolher pelo uso, não pelo gosto.",cf:"REST para o público. gRPC entre serviços internos. GraphQL quando cada tela precisa de campos diferentes. SOAP aparece em bancos e sistemas antigos.",map:[["Arquitetura","REST, gRPC e GraphQL pelo problema, e contratos com versionamento."]]}
 ]}
 ,
 {g:"08",n:"Sobreviver à falha",s:"em rede, a única certeza é que uma parte vai cair",c:"var(--red)",cs:"var(--red-soft)",items:[
- {t:"Falha parcial",x:"os três casos indistinguíveis",dg:"falha",oq:"Quando uma chamada não responde, você não consegue saber se ela não chegou, se chegou e executou, ou se executou e a resposta se perdeu.",ps:"É o modo de falha que não existe em programa local e que define quase todo o resto do design distribuído.",cf:"Como os três são indistinguíveis de fora, o repetir precisa ser seguro — ou seja, idempotente. Sem isso, todo retry é uma aposta. <b>Erro comum:</b> tratar timeout como 'não aconteceu'. Timeout não é resposta: é ausência de resposta.",map:[["Arquitetura","Falha parcial, degradação graciosa e recuperação."],["Conceitos de Backend","Idempotency key: como tornar qualquer operação segura para repetir."]]},
- {t:"Timeout, retry e jitter",x:"e por que retry ingênuo piora",oq:"Todo I/O remoto precisa de prazo. Retry repete o que falhou, com espera crescente e um componente aleatório.",ps:"Absorver falha transitória sem transformar um soluço em avalanche.",cf:"Sem jitter, todos os clientes que falharam juntos voltam juntos — é a tempestade de retry que derruba o serviço que estava se recuperando. Limite o número de tentativas e só repita o que é idempotente. <b>Erro comum:</b> retry em cada camada: três camadas com três tentativas viram 27 chamadas.",ex:"espera = base × 2^tentativa × (0,5 + random()/2)\n// 100ms → ~200ms → ~400ms  (com jitter, espalhado)\n// teto de tentativas SEMPRE\n// e so repita operacao idempotente"},
- {t:"Disjuntor",x:"parar de bater na porta fechada",oq:"Depois de N falhas seguidas, o disjuntor abre e as chamadas falham imediatamente, sem nem tentar.",ps:"Impedir que uma dependência lenta consuma todas as suas threads e derrube o que não tinha relação com ela.",cf:"Três estados: fechado, aberto e meio-aberto — este último deixa uma chamada testar se o outro lado voltou. <b>Erro comum:</b> disjuntor sem timeout na chamada. Sem prazo, ele nunca conta falha: só acumula thread presa, que é exatamente o que ele deveria evitar."},
- {t:"Backpressure e degradação",x:"recusar cedo, responder pior",oq:"Backpressure é recusar trabalho quando não há capacidade. Degradação graciosa é entregar uma resposta pior em vez de nenhuma.",ps:"Escolher conscientemente o que sacrificar quando não dá para atender tudo.",cf:"Aceitar tudo e cair atende zero pessoas; recusar 10% atende 90%. Degradar é servir o dado do cache mesmo velho, esconder a seção de recomendações, desligar o relatório pesado. <b>Erro comum:</b> fila interna sem teto, que troca uma falha rápida e clara por uma lenta e confusa."},
- {t:"Balanceador e health check",x:"quem sai da rotação e quando",oq:"O balanceador distribui e, por saúde, tira de rotação quem não responde.",ps:"Entender que a saúde que importa é 'posso receber tráfego agora', não 'o processo está vivo'.",cf:"Separe as duas perguntas: <i>readiness</i> decide rotação e pode falhar temporariamente sem reiniciar nada; <i>liveness</i> decide reinício e deve testar só o próprio processo. <b>Erro comum:</b> liveness que testa o banco — o banco pisca, todas as instâncias reiniciam ao mesmo tempo e você derruba o sistema inteiro por conta própria.",map:[["Docker e Kubernetes","Probes, rollout e graceful shutdown no detalhe."]]},
- {t:"Descoberta de serviços",x:"nome, não IP",oq:"Catálogo em que cada instância se registra ao subir e sai ao cair; quem chama pergunta pelo nome do serviço.",ps:"Permitir autoscaling e deploy sem editar configuração de endereços.",cf:"Do lado do cliente (Eureka, Consul + balanceamento no cliente) ou do servidor (Service e DNS do Kubernetes). O registro usa lease renovado por heartbeat. <b>Erro comum:</b> cache longo de DNS no cliente, que continua chamando IPs de instâncias que já saíram.",map:[["Docker e Kubernetes","Service, DNS do cluster e probes."]]},
- {t:"Consenso e eleição de líder",x:"a maioria decide",oq:"Fazer vários nós concordarem sobre um valor (líder, próxima escrita) mesmo com falhas; Raft resolve com maioria.",ps:"Ter um único líder e metadados consistentes sem split brain: etcd, ZooKeeper, KRaft, jobs que rodam em uma instância só.",cf:"Eleição por timeout aleatório e votos; escrita confirmada quando a maioria grava; termos invalidam líderes antigos. 3 nós toleram 1 falha, 5 toleram 2. <b>Erro comum:</b> duas instâncias ativas sem árbitro, que viram dois líderes na primeira partição de rede.",ex:"maioria = N/2 + 1 (arredondado para baixo)\n3 nós → tolera 1 · 4 nós → tolera 1 · 5 nós → tolera 2\n// job único em Spring: ShedLock com lockAtMostFor + idempotência",map:[["Mensageria","KRaft e réplicas de partição no Kafka."]]}
+ {t:"Falha parcial",x:"os três casos indistinguíveis",dg:"falha",oq:"Sem resposta, você não sabe o que houve.",ps:"É a dúvida que mais causa cobrança em dobro.",cf:"O pedido pode não ter chegado, ou ter sido feito e a resposta se perdeu. Por isso, repetir precisa ser seguro.",map:[["Arquitetura","Falha parcial, degradação graciosa e recuperação."],["Conceitos de Backend","Idempotency key: como tornar qualquer operação segura para repetir."]]},
+ {t:"Timeout, retry e jitter",x:"e por que retry ingênuo piora",oq:"Um prazo para cada chamada e novas tentativas com espera.",ps:"Passar por uma falha rápida sem piorar as coisas.",cf:"Some um tempo aleatório, para que todos não voltem juntos. Tente em um lugar só: três níveis com três tentativas viram 27 chamadas.",ex:"espera = base × 2^tentativa × (0,5 + random()/2)\n// 100ms → ~200ms → ~400ms  (com jitter, espalhado)\n// teto de tentativas SEMPRE\n// e so repita operacao idempotente"},
+ {t:"Disjuntor",x:"parar de bater na porta fechada",oq:"Parar de chamar quem não responde.",ps:"Um parceiro fora do ar não prende o seu sistema.",cf:"Depois de muitas falhas, a resposta é imediata. Em seguida, uma chamada testa se ele voltou. Sem prazo na chamada, isso não funciona."},
+ {t:"Backpressure e degradação",x:"recusar cedo, responder pior",oq:"Recusar cedo ou responder com menos.",ps:"Atender bem a maioria.",cf:"Mostre o dado antigo, esconda as recomendações, desligue o relatório. Não deixe uma fila crescer sem limite."},
+ {t:"Balanceador e health check",x:"quem sai da rotação e quando",oq:"O balanceador só manda gente para quem está pronto.",ps:"Uma cópia com problema sai sem ninguém notar.",cf:"São duas perguntas: pode receber agora? Precisa reiniciar? Não ponha o banco na segunda, ou todas reiniciam juntas quando ele falhar.",map:[["Docker e Kubernetes","Probes, rollout e graceful shutdown no detalhe."]]},
+ {t:"Descoberta de serviços",x:"nome, não IP",oq:"Achar um serviço pelo nome.",ps:"As cópias mudam de endereço o tempo todo.",cf:"No Kubernetes, isso já vem pronto. Cuidado com quem guarda o endereço por muito tempo, porque ele continua chamando quem já saiu.",map:[["Docker e Kubernetes","Service, DNS do cluster e probes."]]},
+ {t:"Consenso e eleição de líder",x:"a maioria decide",oq:"Várias máquinas concordam sobre quem manda.",ps:"Não haver dois chefes ao mesmo tempo.",cf:"Vale o que a maioria aceitar. Com três, uma pode cair. Com cinco, duas. Você raramente escreve isso, usa pronto, como o etcd.",ex:"maioria = N/2 + 1 (arredondado para baixo)\n3 nós → tolera 1 · 4 nós → tolera 1 · 5 nós → tolera 2\n// job único em Spring: ShedLock com lockAtMostFor + idempotência",map:[["Mensageria","KRaft e réplicas de partição no Kafka."]]}
 ]}
 ,
 {
@@ -94,30 +94,30 @@ var T=[
       {
         t: "Os 8 passos da entrevista",
         x: "o roteiro metódico completo",
-        oq: "Roteiro sequencial de condução de System Design: escopo, estimativas, arquitetura HLD, trade-offs, dados, APIs, resiliência e observabilidade.",
-        ps: "Garantir que a solução ataque os requisitos reais e não caia na armadilha de desenhar caixas cedo demais.",
-        cf: "Gaste os primeiros 10 minutos exclusivamente em requisitos funcionais/não-funcionais e estimativas antes de desenhar qualquer componente."
+        oq: "Uma ordem para conduzir a conversa.",
+        ps: "Não se perder nem desenhar cedo demais.",
+        cf: "Pergunte, faça as contas, desenhe por alto, cuide dos dados e da API, fale do que pode falhar e de como acompanhar. Use os primeiros minutos só com perguntas."
       },
       {
         t: "Teorema PACELC",
         x: "latência vs consistência no dia a dia",
-        oq: "Extensão moderna do Teorema CAP: Se há Partição (P), escolha entre Disponibilidade (A) ou Consistência (C); Senão (Else), escolha entre Latência (L) ou Consistência (C).",
-        ps: "Decidir o comportamento do sistema durante 99.9% do tempo de operação normal sem partição de rede.",
-        cf: "Bancos como DynamoDB e Cassandra optam por PA/EL (baixa latência sob operação normal); MongoDB e Spanner priorizam consistência PC/EC."
+        oq: "Uma escolha: responder rápido ou garantir o dado mais novo.",
+        ps: "Ela aparece todo dia, não só quando a rede falha.",
+        cf: "Esperar todas as cópias garante o valor, mas demora. Responder com uma só é rápido e pode vir antigo. Muitos bancos deixam escolher a cada consulta."
       },
       {
         t: "Latências de Jeff Dean",
         x: "as ordens de grandeza da física",
-        oq: "Tabela referencial de latências: L1 (0.5ns), RAM (100ns), SSD (100µs), LAN Datacenter (0.5ms), HDD (10ms), WAN (120ms).",
-        ps: "Validar em segundos se um desenho arquitetural é fisicamente viável para o SLO exigido.",
-        cf: "RAM é ~1000x mais rápida que SSD e ~100.000x mais rápida que disco mecânico. Toda proposta arquitetural deve somar os saltos de rede e I/O."
+        oq: "Os tempos que vale guardar na cabeça.",
+        ps: "Conferir um desenho em segundos.",
+        cf: "Memória: 100 nanossegundos. Disco SSD: cerca de 100 microssegundos. Rede no mesmo prédio: meio milissegundo. Entre continentes: mais de 100 milissegundos."
       },
       {
         t: "Fórmulas de guardanapo",
         x: "o truque dos 100k segundos",
-        oq: "Regras de conversão rápida: 1 dia ≈ 100.000 segundos; QPS = requisições/dia ÷ 100.000; regra 80/20 de RAM para cache de dados diários.",
-        ps: "Calcular capacidade de tráfego, armazenamento de 5 anos e tamanho de cluster sem calculadora.",
-        cf: "100 milhões de requisições/dia equivalem a 1.000 QPS médios e 2.000 a 3.000 QPS de pico."
+        oq: "Atalhos para fazer a conta de cabeça.",
+        ps: "Chegar a um número sem calculadora.",
+        cf: "Um dia tem quase 100 mil segundos. Então, 100 milhões por dia são cerca de 1.000 por segundo. No pico, conte duas ou três vezes isso."
       }
     ]
   }
@@ -132,121 +132,121 @@ var T=[
       {
         t: "URL Shortener & KGS",
         x: "Base62 e pré-geração de chaves",
-        oq: "Encurtar URLs com chaves Base62 de 7 caracteres (3.5 trilhões de combinações) e Key Generation Service (KGS).",
-        ps: "Evitar colisões de hash e locks de escrita em alta concorrência.",
-        cf: "HTTP 301 cacheia no browser (alivia servidor); HTTP 302/307 força passagem pelo servidor (permite métricas e analytics)."
+        oq: "Encurtador de links.",
+        ps: "Um endereço longo vira um código curto e único.",
+        cf: "Com 7 letras e números, há 3,5 trilhões de combinações. Gere os códigos antes, para não haver repetido. Use o redirecionamento 302 se quiser contar os cliques."
       },
       {
         t: "WhatsApp & Presence",
         x: "WebSockets e Heartbeat no Redis",
-        oq: "Mensageria bidirecional via WebSockets com roteamento entre servidores via Kafka/Redis e presença por heartbeat TTL.",
-        ps: "Manter milhões de conexões abertas com entrega sub-segundo e indicação de online/offline.",
-        cf: "Armazenamento local no SQLite do aparelho para fluidez imediata e Cassandra particionado por chat_id na nuvem."
+        oq: "Aplicativo de mensagens, como o WhatsApp.",
+        ps: "Entregar na hora para quem está ligado.",
+        cf: "Cada aparelho mantém uma conexão aberta. O sistema guarda em qual servidor cada um está. Quem está desligado recebe depois. \"Online\" é só um sinal que vence se não for renovado."
       },
       {
         t: "Uber & Geohash",
         x: "telemetria e matching geoespacial",
-        oq: "Ingestão de GPS a cada 4s indexada via Geohash, QuadTree ou Google S2/H3 com Redis Geospatial.",
-        ps: "Localizar motoristas livres em raio de 3km em milissegundos sem esgotar banco relacional.",
-        cf: "Matching engine aplica lock distribuído temporário de 15 segundos para evitar corrida entre motoristas."
+        oq: "Aplicativo de corrida, como o Uber.",
+        ps: "Achar um motorista perto em instantes.",
+        cf: "O mapa é dividido em quadrados, e você procura no seu e nos vizinhos. O motorista fica reservado por alguns segundos, para não receber dois chamados."
       },
       {
         t: "Netflix & ABR Video",
         x: "chunking e CDN descentralizada",
-        oq: "Transcoding em chunks de 4 a 10s em múltiplos formatos (HLS/DASH) servidos via Open Connect CDN nos ISPs.",
-        ps: "Evitar buffering em redes instáveis adaptando a resolução dinamicamente.",
-        cf: "Adaptive Bitrate (ABR) no player do usuário reduz de 1080p para 720p se a banda oscilar sem pausar a reprodução."
+        oq: "Vídeo sob demanda, como a Netflix.",
+        ps: "Assistir sem travar, até com internet ruim.",
+        cf: "Cada filme é cortado em pedaços de poucos segundos, em várias qualidades. O aplicativo escolhe a qualidade de cada pedaço. Eles vêm de um servidor perto de você."
       },
       {
         t: "Google Maps & Contraction",
         x: "map tiles e grafos rodoviários",
-        oq: "Renderização por azulejos vetoriais (Map Tiles) em CDN e roteamento por Contraction Hierarchies em grafos de transporte.",
-        ps: "Calcular rotas de milhares de quilômetros em menos de 5 milissegundos.",
-        cf: "Contraction Hierarchies pré-calcula atalhos em rodovias principais; Flink ajusta pesos com tráfego em tempo real."
+        oq: "Mapa com rotas, como o Google Maps.",
+        ps: "Calcular um caminho longo em instantes.",
+        cf: "O mapa vem em quadradinhos prontos. Para a rota, os atalhos pelas estradas principais já estão calculados, e o trânsito ajusta os tempos."
       },
       {
         t: "Search & Inverted Index",
         x: "URL frontier e busca invertida",
-        oq: "Crawler com filas de prioridade e politeness delay, deduplicação SimHash e Índice Invertido distribuído.",
-        ps: "Varrer a web sem derrubar alvos e buscar termos em milissegundos.",
-        cf: "BM25 avalia frequência de termos; PageRank avalia autoridade; busca por interseção de posting lists."
+        oq: "Um buscador de páginas.",
+        ps: "Achar uma palavra entre bilhões de textos.",
+        cf: "Em vez de ler tudo, ele guarda, para cada palavra, a lista de páginas em que ela aparece. Ao visitar os sites, espera entre um pedido e outro para não derrubá-los."
       },
       {
         t: "Flash Sale & Redlock",
         x: "estoque atômico e padrão Saga",
-        oq: "Prevenção de sobrevenda com scripts Lua atômicos no Redis, Redlock e filas virtuais de espera na borda.",
-        ps: "Vender 1.000 ingressos para 100.000 compradores simultâneos com zero inconsistência.",
-        cf: "Padrão Saga orquestrado com chaves de idempotência garante reserva temporária, cobrança e baixa segura."
+        oq: "Venda de ingressos com muita gente ao mesmo tempo.",
+        ps: "Não vender o mesmo lugar duas vezes.",
+        cf: "Uma fila na entrada controla quantos passam. O estoque diminui em um passo só. A reserva tem prazo e volta se a pessoa não pagar."
       },
       {
         t: "Twitter & Hybrid Fanout",
         x: "push para comuns, pull para celebridades",
-        oq: "Arquitetura híbrida de feed: Fanout-on-Write (Push) para usuários normais e Fanout-on-Read (Pull) para perfis com mais de 25k seguidores.",
-        ps: "Evitar o Fanout Bomb de 100 milhões de escritas quando celebridades postam.",
-        cf: "Timeline cacheada em Redis Sorted Sets (ZSet) ordenada por timestamp do post."
+        oq: "A lista de postagens, como a do X.",
+        ps: "Abrir a tela rápido para milhões de pessoas.",
+        cf: "Quando alguém comum posta, a postagem já vai para a lista de cada seguidor. Quem tem milhões de seguidores fica de fora, e a postagem entra na hora da leitura."
       },
       {
         t: "Notificações & Multi-Canal",
         x: "prioridade e deduplicação",
-        oq: "Gateway multi-canal (APNs, FCM, SMS, Email) com filas de prioridade e deduplicação por sliding window.",
-        ps: "Garantir envio prioritário de 2FA sem que mensagens promocionais travem o sistema.",
-        cf: "Redis sliding window impede envio repetido do mesmo alerta em caso de retries."
+        oq: "Envio de avisos por celular, SMS e e-mail.",
+        ps: "O código de acesso não pode esperar atrás de uma promoção.",
+        cf: "Filas separadas por urgência. Cada aviso tem um identificador, para não sair duas vezes. Respeite o que a pessoa escolheu receber."
       },
       {
         t: "Drive & Block Deduplication",
         x: "chunks de 4MB e delta-sync",
-        oq: "Divisão de arquivos em blocos de 4MB com hash SHA-256 e sincronização apenas de blocos modificados (Delta-Sync).",
-        ps: "Economizar petabytes de storage em arquivos compartilhados e gigabytes de tráfego de rede.",
-        cf: "Metadados (permissões, pastas) no banco relacional/Spanner; blocos brutos imutáveis no S3/Object Storage."
+        oq: "Guardar e sincronizar arquivos, como o Google Drive.",
+        ps: "Mudar uma linha não envia o arquivo todo.",
+        cf: "O arquivo é cortado em blocos, e só os que mudaram sobem. Blocos iguais são guardados uma vez. Os nomes e as permissões ficam em um banco."
       },
       {
         t: "Rate Limiter Distribuído",
         x: "Token Bucket e Sliding Window",
-        oq: "Controle de taxa de requisições usando Token Bucket ou Sliding Window Counter implementado com scripts Lua no Redis.",
-        ps: "Proteger serviços contra abuso e sobrecarga com execução atômica sem race conditions.",
-        cf: "Retorna cabeçalhos padronizados X-RateLimit e código HTTP 429 Too Many Requests com Retry-After."
+        oq: "Limitar quantos pedidos cada pessoa faz.",
+        ps: "Um só não atrapalha todos.",
+        cf: "Imagine um balde de fichas que se enche aos poucos. Cada pedido gasta uma. Acabou, a resposta é 429, dizendo quando voltar."
       },
       {
         t: "Cache Distribuído & Anticatástrofe",
         x: "consistent hashing e stampede",
-        oq: "Cluster de cache com Consistent Hashing (Vnodes) e proteção contra Cache Stampede, Avalanche e Penetration.",
-        ps: "Garantir resiliência máxima na camada de cache em memória.",
-        cf: "XFetch / Mutex lock impede thundering herd; Jitter no TTL previne avalanche; Bloom Filter barra penetration."
+        oq: "Um cache dividido em várias máquinas.",
+        ps: "Aguentar mais dados e a queda de uma delas.",
+        cf: "As chaves são espalhadas de um jeito que perder uma máquina muda só uma parte. Varie os prazos, para que tudo não vença junto."
       },
       {
         t: "Autocomplete & Trie Top-K",
         x: "árvore de prefixos com Top-5 pré-salvo",
-        oq: "Estrutura Trie onde cada nó armazena pré-calculada a lista dos Top-5 termos mais frequentes, com consulta O(p).",
-        ps: "Devolver sugestões de pesquisa em menos de 30 milissegundos enquanto o usuário digita.",
-        cf: "Pipeline offline em Apache Spark/MapReduce recalcula as frequências e reconstrói o Trie periodicamente."
+        oq: "As sugestões que aparecem enquanto você digita.",
+        ps: "Responder antes da próxima letra.",
+        cf: "Para cada começo de palavra, as cinco melhores sugestões já estão prontas. Elas são recalculadas de tempos em tempos, não a cada letra."
       },
       {
         t: "Métricas & Gorilla TSDB",
         x: "compressão delta-of-delta e rollup",
-        oq: "Ingestão massiva de telemetria em Time-Series Database com compressão Gorilla (1.37 bytes/amostra) e downsampling.",
-        ps: "Monitorar milhares de microsserviços sem explodir custos de armazenamento.",
-        cf: "Dados de 1s guardados por 7 dias; agregados de 5m por 30 dias; médias de 1h retidas por 1 ano."
+        oq: "Guardar números de milhares de serviços a cada segundo.",
+        ps: "Ver o que aconteceu sem gastar uma fortuna.",
+        cf: "Números próximos ocupam pouco espaço quando se guarda só a diferença. Os recentes ficam detalhados, e os antigos viram médias."
       },
       {
         t: "Stripe & Double-Entry Ledger",
         x: "partida dobrada e idempotência",
-        oq: "Contabilidade de partida dobrada (débito + crédito = 0) em ledger append-only imutável com chaves de idempotência.",
-        ps: "Garantir integridade financeira absoluta: nenhum centavo duplicado ou perdido em quedas de rede.",
-        cf: "Chave de idempotência no header HTTP e reconciliação diária assíncrona com adquirentes e bancos."
+        oq: "Um sistema de pagamento, como o Stripe.",
+        ps: "Nenhum centavo some ou aparece.",
+        cf: "Todo dinheiro que sai de um lugar entra em outro, em duas linhas que somam zero. As linhas nunca são alteradas. Um código por operação evita cobrar duas vezes."
       },
       {
         t: "YouTube & Transcoding DAG",
         x: "upload resumível, GOP slicing e Vitess",
-        oq: "Ingestão massiva de vídeo UGC com upload resumível HTTP PATCH, pipeline de transcodificação DAG em chunks GOP e sharding Vitess.",
-        ps: "Processar 500 horas de vídeo enviadas por minuto sem gargalo de transcodificação e tolerando instabilidades de rede.",
-        cf: "Fatiamento por GOP permite transcodificar centenas de chunks em paralelo; contagem de views via Redis HyperLogLog com flush em lote."
+        oq: "Site em que as pessoas enviam vídeos, como o YouTube.",
+        ps: "Receber muito vídeo e deixar pronto logo.",
+        cf: "O envio pode continuar de onde parou. O vídeo é cortado em trechos, e muitas máquinas convertem ao mesmo tempo. As visualizações são somadas em lotes."
       },
       {
         t: "Spotify & Audio Prefetch",
         x: "start sub-200ms e Spotify Connect",
-        oq: "Streaming de música com prefetch dos primeiros 10s, cache local criptografado DRM, Cassandra para playlists e Spotify Connect via WebSockets.",
-        ps: "Iniciar áudio instantaneamente ao clicar e controlar playback sincronizado entre múltiplos dispositivos (celular, desktop, TV).",
-        cf: "Prefetching de 10 segundos mascara a latência de rede; WebSockets com backend de eventos garantem troca de dispositivo sem corte."
+        oq: "Música pela internet, como o Spotify.",
+        ps: "A música começa assim que você toca.",
+        cf: "O aplicativo baixa antes o começo das próximas. O que você já ouviu fica no aparelho. Um serviço à parte sabe qual aparelho está tocando."
       }
     ]
   }
@@ -261,39 +261,39 @@ var T=[
       {
         t: "Inference Serving & PagedAttention",
         x: "continuous batching e gestão de VRAM",
-        oq: "Arquitetura de model serving para LLMs dominando o desbalanço entre fase Prefill (compute-bound) e Decode (memory-bound).",
-        ps: "Maximizar throughput de tokens e minimizar TTFT em clusters de GPU de alto custo.",
-        cf: "Continuous batching inclui novas requisições a cada token; PagedAttention divide KV-Cache em páginas virtuais não contíguas."
+        oq: "Servir um modelo de linguagem para muita gente.",
+        ps: "A placa de vídeo é cara e precisa trabalhar cheia.",
+        cf: "Primeiro o modelo lê a pergunta, depois escreve palavra por palavra. Novas perguntas entram no meio, sem esperar as outras acabarem. A memória é dividida em pedaços."
       },
       {
         t: "Enterprise RAG & Hybrid Search",
         x: "BM25 + Dense Vectors + Reranking",
-        oq: "Pipeline RAG combinando busca léxica exata (BM25) com busca vetorial densa (HNSW) via RRF e Cross-Encoder Reranking.",
-        ps: "Eliminar alucinações e permitir busca precisa de termos exatos (códigos, IDs, datas) e semântica.",
-        cf: "Reranker avalia os 100 melhores chunks e seleciona os 5 mais relevantes para o prompt final da LLM."
+        oq: "O modelo responde com base nos documentos da empresa.",
+        ps: "Reduz respostas inventadas e mostra a fonte.",
+        cf: "Você busca por palavra exata e por significado, junta os resultados e escolhe os melhores trechos. Eles vão na pergunta. O modelo ainda pode errar."
       },
       {
         t: "Protocolo MCP (Model Context Protocol)",
         x: "o padrão aberto de conexão com IA",
-        oq: "Protocolo aberto Client-Host-Server para conectar modelos de linguagem a ferramentas, dados corporativos e prompts.",
-        ps: "Desacoplar os modelos e agentes das integrações de sistemas de produção com schemas JSON padronizados.",
-        cf: "MCP Servers expõem recursos, ferramentas e prompts de forma segura com controle estrito de permissões pelo Host."
+        oq: "Um padrão para ligar modelos de IA a ferramentas e dados.",
+        ps: "Escrever a ligação uma vez e usar em vários aplicativos.",
+        cf: "O seu servidor diz o que oferece. O aplicativo mostra ao modelo e controla o que ele pode usar. Confira as permissões também no servidor."
       },
       {
         t: "Semantic Cache & AI Agents",
         x: "ReAct loop e economia radical de tokens",
-        oq: "Agentes autônomos com loop ReAct e guardrails, acelerados por Prompt Caching na GPU e Semantic Caching no Redis Vector.",
-        ps: "Reduzir custos de API em 40% a 80% e responder perguntas repetidas com latência instantânea.",
-        cf: "Se uma pergunta tem similaridade de cosseno > 0.95 com uma anterior, responde direto do cache sem chamar a LLM."
+        oq: "Reaproveitar respostas e controlar um agente de IA.",
+        ps: "Gastar menos e responder mais rápido.",
+        cf: "Se a pergunta é quase igual a outra, use a resposta guardada, com cuidado, porque parecida não é igual. Limite quantos passos o agente pode dar."
       }
     ]
   }
 ,
 {g:"12",n:"Como aprender de verdade",s:"vídeo dá o mapa, doc dá a precisão, lab fixa",c:"var(--amber)",cs:"var(--amber-soft)",items:[
- {t:"O ciclo",x:"e a volta que quase ninguém faz",dg:"ciclo",oq:"Ler aqui → ver vídeo → ler a documentação oficial → fazer o laboratório → escrever a nota do que quebrou → repetir.",ps:"System Design é a área em que é mais fácil confundir reconhecer com saber: o desenho parece claro, e você não conseguiria defendê-lo sob pergunta.",cf:"A volta do ciclo é a parte que fixa: escrever, com as suas palavras, o que quebrou e por quê. <b>Erro comum:</b> parar no vídeo. Vídeo mostra o desenho pronto e esconde as dez decisões que levaram até ele."},
- {t:"Canais e cursos em português",x:"para este assunto",oq:"Fontes em PT-BR que tratam de escala, dados e sistemas distribuídos com profundidade.",ps:"Ter um mapa em português antes de atravessar a documentação em inglês.",cf:"<b>Rodrigo Branas</b> e <b>Fabio Akita</b> cobrem arquitetura e sistemas com profundidade incomum em português. <b>Full Cycle</b> e <b>Código Fonte TV</b> têm material de sistemas distribuídos e mensageria. Em inglês, o canal <b>ByteByteGo</b> (do autor do System Design Interview) é o complemento visual mais direto. <b>Regra:</b> nunca cite um número de vídeo sem conferir na documentação — a metade dos números que circulam está desatualizada."},
- {t:"Como pesquisar",x:"o nome exato, na fonte certa",oq:"Buscar pelo nome do mecanismo, restrito à documentação oficial, em vez de pelo sintoma.",ps:"Metade da competência é saber o nome da coisa. Com ele, a resposta vem em minutos.",cf:"Para banco, rode <code class=\"i\">EXPLAIN ANALYZE</code> antes de pesquisar — o plano diz o nome do problema. Para escala, procure pelo mecanismo (<i>keyset pagination</i>, <i>hot partition</i>, <i>cache stampede</i>), não pelo sintoma ('API lenta').",ex:"site:postgresql.org index-only scan covering\n\"keyset pagination\" tuple comparison postgres\n\"hot partition\" dynamodb partition key design\ncache stampede thundering herd mitigation"},
- {t:"Praticar: os quatro casos",x:"o laboratório que fecha o documento",oq:"Reproduzir localmente os quatro problemas deste documento, com dados sintéticos e medição.",ps:"Você não precisa de 10k RPS reais para aprender: precisa de uma curva que mude quando você muda o desenho.",cf:"(1) Gere 1 milhão de pedidos e compare OFFSET 500000 com keyset, medindo a diferença; (2) dispare carga concorrente e observe a fila do pool antes e depois de reduzir queries por request; (3) implemente o Bloom filter na frente de um índice único e meça quantas idas ao banco desapareceram; (4) monte o consumidor com batching e compare a vazão com inserts isolados. Todos rodam num PostgreSQL em container.",ex:"# a curva que prova a paginacao\nfor p in 1 10 100 1000 5000; do\n  psql -c \"EXPLAIN ANALYZE SELECT * FROM pedido\n           ORDER BY criado_em DESC, id DESC\n           LIMIT 10 OFFSET $((p*10));\"\ndone\n# offset: o tempo cresce. keyset: o tempo nao muda.",star:true}
+ {t:"O ciclo",x:"e a volta que quase ninguém faz",dg:"ciclo",oq:"Uma sequência para estudar cada assunto.",ps:"Reconhecer um desenho não é saber explicar.",cf:"Leia, feche a página e desenhe de memória. Monte uma parte pequena, veja o que quebra e escreva o motivo."},
+ {t:"Canais e cursos em português",x:"para este assunto",oq:"Canais sobre sistemas grandes.",ps:"Ver outra pessoa pensando em voz alta ajuda.",cf:"Em português: Rodrigo Branas, Fabio Akita, Full Cycle e Código Fonte TV. Em inglês, com desenhos: ByteByteGo. Confira os números na documentação."},
+ {t:"Como pesquisar",x:"o nome exato, na fonte certa",oq:"Como procurar a resposta.",ps:"O nome certo leva à página certa.",cf:"No banco, rode EXPLAIN ANALYZE antes de tudo. Depois procure pelo nome do problema, como \"keyset pagination\", e não por \"API lenta\".",ex:"site:postgresql.org index-only scan covering\n\"keyset pagination\" tuple comparison postgres\n\"hot partition\" dynamodb partition key design\ncache stampede thundering herd mitigation"},
+ {t:"Praticar: os quatro casos",x:"o laboratório que fecha o documento",oq:"Quatro experiências para fazer na sua máquina.",ps:"Ver o tempo mudar convence mais do que ler.",cf:"Compare a página do fim com os dois jeitos de paginar. Encha o conjunto de conexões. Ponha o filtro antes do índice. Grave linha por linha e depois em lotes.",ex:"# a curva que prova a paginacao\nfor p in 1 10 100 1000 5000; do\n  psql -c \"EXPLAIN ANALYZE SELECT * FROM pedido\n           ORDER BY criado_em DESC, id DESC\n           LIMIT 10 OFFSET $((p*10));\"\ndone\n# offset: o tempo cresce. keyset: o tempo nao muda.",star:true}
 ]}
 ];
 

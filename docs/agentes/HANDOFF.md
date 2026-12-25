@@ -37,7 +37,8 @@ Em 2026-12-06 tudo está commitado e publicado no `main` (último commit: `8555b
 
 ## 2. Onde paramos
 
-- **2026-12-24 — Java com leitura por tópico, texto direto e correções técnicas.** Detalhes em `Context.md`. Próxima trilha: Spring, no mesmo formato, depois que o Thallys aprovar Java. O PR é aberto por ele: envie o branch e entregue o link.
+- **2026-12-25 — Spring com texto direto, correções técnicas e exercícios refeitos.** Detalhes em `Context.md`. Próxima trilha: Arquitetura, no mesmo formato. Entrega por commit direto na `main` (decisão do Thallys, por enquanto), sem PR.
+- **2026-12-24 — Java com leitura por tópico, texto direto e correções técnicas.** Detalhes em `Context.md`.
 - **2026-12-24 — simplificação: correções prontas e piloto de leitura em Mensageria.** Detalhes em `Context.md`. Se o Thallys aprovar o piloto, o próximo passo é levar `leitura.js` às outras trilhas, uma por vez.
 - **2026-12-06 — trilha de Mensageria convertida ao chassi da IA e concluída.** Detalhes em `Context.md`, seção "Trilha de Mensageria no chassi da IA". Nada em andamento. Atenção: migrar outra trilha exige ajustar o teste 10 dos contratos (lista `docsComPilares` e piso).
 - **2026-12-05 — trilha de IA reescrita (fases 1 a 3) e concluída.** Detalhes, padrão de tópico e decisões em `Context.md`, seção "Trilha de IA reescrita em três fases". Nada em andamento. Possíveis próximos passos, só se o Thallys pedir: aplicar o mesmo padrão a outras trilhas (Mensageria já feita em 2026-12-06); baixar o viés de tamanho dos quizzes de `ia.html` (29%); reescrever em Java os labs de IA que não dependem de Python, o que hoje está decidido contra.

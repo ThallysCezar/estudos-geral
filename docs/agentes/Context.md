@@ -1,6 +1,15 @@
 # Context.md — o que existe no site e em que ponto estamos
 
-Última atualização: 2026-12-24. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+Última atualização: 2026-12-25. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
+
+## Spring: texto e correções (2026-12-25)
+
+- Mesmo tratamento de Java: abertura curta, rótulos sem número nem emoji, tom direto. Ids, gabaritos (`data-correct`), `data-k` e títulos dos nós não mudaram.
+- **Onze exercícios tinham alternativas de outra pergunta** (b5, b6, c1, c2, f6, g1 a g5) ou repetidas (b3). As opções e explicações foram reescritas mantendo a letra correta. Procurar o mesmo problema em Arquitetura, Docker/Kubernetes e Nuvem.
+- **Correções técnicas** em cerca de 150 trechos, entre eles: `ContentCachingRequestWrapper` só serve depois do `doFilter`; readiness não reinicia pod nem checa banco por padrão; `@Async` no Boot usa pool de 8 threads com fila sem limite; fallback do Resilience4j vai no `@Retry`; `requestMatchers` depois de `anyRequest()` impede a subida; `graceful` é padrão desde o Boot 3.4; `@MockitoBean` no lugar de `@MockBean`; RFC 9457.
+- O simulador de proxy saiu de b6 (starters) e foi para c3 (autoinvocação).
+- Selos dos grupos c, e, f, g e z estavam trocados e foram corrigidos.
+- Contrato 10: Spring saiu de `docsComPilares` (piso 141).
 
 ## Java: leitura por tópico, texto e correções (2026-12-24)
 
@@ -8,7 +17,7 @@
 - **Correções técnicas** em cerca de 60 trechos, entre eles: `computeIfAbsent` só é atômico no `ConcurrentHashMap`; `interrupt()` não acorda thread em `BLOCKED`; `volatile` não grava na RAM; `normalize()` sozinho não impede path traversal; BCrypt não é memory-hard; o Hibernate atualiza todas as colunas por padrão; RFC 9457 no lugar da 7807; as distâncias do exercício `ex-java-a4` agora combinam com o gabarito.
 - **No site todo:** `List<Item>`, `<pid>` e parecidos sumiam da tela por falta de escape (também dentro dos exemplos de código); crases literais viraram `<code>`. O contrato 14 falha se voltar a acontecer. A explicação dos exercícios (`data-rationale`) é texto puro, e o `quiz-engine.js` escapa e converte as crases.
 - Contrato 10: Java saiu de `docsComPilares` (piso 195).
-- Falta: Spring, Arquitetura, Docker/Kubernetes e Nuvem, uma por vez, com leitura técnica junto.
+- Falta: Arquitetura, Docker/Kubernetes e Nuvem, uma por vez, com leitura técnica junto.
 - Os comentários dentro dos blocos de código de Java não foram revistos.
 
 ## Simplificação: correções e piloto (2026-12-24)

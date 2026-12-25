@@ -707,7 +707,7 @@ var DATA = [
       {
         id: "lab-rag-hib",
         t: "Lab 3 · RAG Híbrido com pgvector e RRF",
-        x: "fusão de busca densa e esparsa",
+        x: "juntar busca por sentido e por palavra",
         oq: "Juntar duas buscas em uma lista só.",
         ps: "Não perder códigos e nomes exatos.",
         sub: "Substitui somar notas que não têm a mesma medida.",
@@ -718,7 +718,7 @@ var DATA = [
       {
         id: "lab-busca",
         t: "Lab 4 · Busca Vetorial em NumPy",
-        x: "álgebra linear e cosseno sem framework",
+        x: "a conta da busca, sem framework",
         oq: "Fazer uma busca por significado só com contas.",
         ps: "Ver que não há mágica por trás de um banco vetorial.",
         sub: "Substitui um banco inteiro quando você tem poucos documentos.",
@@ -729,11 +729,11 @@ var DATA = [
       {
         id: "lab-mcp-srv",
         t: "Lab 5 · Servidor MCP Corporativo",
-        x: "FastMCP, tools e resources tipados",
+        x: "uma ferramenta e um recurso para o assistente",
         oq: "Criar um servidor MCP pequeno em Python.",
         ps: "Oferecer uma ferramenta sua a um aplicativo de IA.",
         sub: "Substitui um script diferente para cada aplicativo.",
-        pq: "O FastMCP lê os tipos da função e gera a descrição da ferramenta sozinho.",
+        pq: "A biblioteca lê os tipos da função e gera a descrição da ferramenta sozinho.",
         ex: "Uma ferramenta calcular_imposto e uma tabela para consulta.",
         alem: "Se ele conversa pela saída padrão, mande os logs para o stderr. Um print quebra a conversa."
       },

@@ -1579,7 +1579,7 @@ CREATE TABLE pedidos_por_cliente (
             </ul>
         </div>
 
-        <div class="cs"><b>O critério de uma boa partition key:</b> alta cardinalidade (muitos valores distintos), distribuição uniforme na prática — não na teoria —, e alinhamento com o padrão de consulta, para que a leitura mais comum caia num shard só. Quando esses três brigam, o terceiro costuma ser o que vale sacrificar primeiro.</div>
+        <div class="cs"><b>O critério de uma boa partition key:</b> ela tem muitos valores diferentes, espalha bem os dados de verdade, e não só no papel, e aparece na consulta mais comum. Assim, essa consulta vai a um shard só. Quando esses três brigam, o terceiro costuma ser o que vale sacrificar primeiro.</div>
 
         <div class="estante"><b class="et">Na estante</b><p><i>System Design Interview</i> repete o sharding em vários sistemas do livro e mostra o mesmo problema de chave quente que aparece aqui. <a href="../cadernos/biblioteca.html#d2">Biblioteca · os padrões que se repetem →</a></p></div>
 
@@ -2063,7 +2063,7 @@ contas.save(new Conta(nome));</code></pre></div>
             </ul>
         </div>
 
-        <div class="cs"><b>O princípio geral, que vale muito além deste caso:</b> a checagem prévia serve à experiência do usuário — avisar cedo, evitar o formulário inteiro em vão. A <b>garantia</b> tem que morar na camada que não pode ser contornada por concorrência, e essa camada é sempre a mais próxima do dado. Consulta informa; restrição garante.</div>
+        <div class="cs"><b>O princípio geral, que vale muito além deste caso:</b> a checagem prévia serve para avisar a pessoa cedo, antes de ela preencher o formulário inteiro à toa. A <b>garantia</b> tem que morar na camada que não pode ser contornada por concorrência, e essa camada é sempre a mais próxima do dado. Consulta informa; restrição garante.</div>
 
         <div class="topico-fechamento">
 
@@ -3803,7 +3803,7 @@ lifecycle:
         <details class="alem">
           <summary><span class="alem-tag">Para ir além</span><span class="alem-opt">o registro também é um sistema distribuído</span></summary>
           <div class="alem-body">
-            <p>Consul e o etcd (que guarda o estado do Kubernetes) usam consenso Raft para manter o catálogo consistente entre réplicas; o Eureka, da Netflix, escolheu o contrário: prefere responder com uma lista talvez desatualizada a ficar indisponível (AP no teorema CAP), com "modo de autopreservação" quando muitas instâncias somem de uma vez. Service mesh (Istio, Linkerd) leva a descoberta e o balanceamento para um proxy ao lado de cada serviço, junto com mTLS e retry.</p>
+            <p>Consul e o etcd (que guarda o estado do Kubernetes) usam consenso Raft para manter o catálogo consistente entre réplicas; o Eureka, da Netflix, escolheu o contrário: prefere responder com uma lista talvez desatualizada a não responder (AP no teorema CAP). Quando muitas instâncias somem de uma vez, ele desconfia da rede e não apaga nenhuma: é o "modo de autopreservação". Service mesh (Istio, Linkerd) leva a descoberta e o balanceamento para um proxy ao lado de cada serviço, junto com mTLS e retry.</p>
             <span class="alem-src">Fontes: documentação do Kubernetes (Services e DNS), do Consul e do Spring Cloud Netflix Eureka.</span>
           </div>
         </details>
@@ -3960,7 +3960,7 @@ void cobrarUmaVez(Assinatura a) {
         <details class="alem">
           <summary><span class="alem-tag">Para ir além</span><span class="alem-opt">fencing token: o líder zumbi</span></summary>
           <div class="alem-body">
-            <p>Um líder pode parar por 40 segundos numa pausa de GC, perder o lock, outro nó assumir, e o primeiro acordar e gravar como se nada tivesse acontecido. A defesa é o <i>fencing token</i>: cada concessão do lock traz um número crescente (o termo, no Raft), e o recurso protegido recusa escrita com número menor que o último visto. Sem isso, lock distribuído com prazo é só uma probabilidade alta de exclusão, não uma garantia.</p>
+            <p>Um líder pode parar por 40 segundos em uma pausa de GC e perder o lock. Outro nó assume. Aí o primeiro acorda e grava como se nada tivesse acontecido. A defesa é o <i>fencing token</i>: cada concessão do lock traz um número crescente (o termo, no Raft), e o recurso protegido recusa escrita com número menor que o último visto. Sem isso, lock distribuído com prazo é só uma probabilidade alta de exclusão, não uma garantia.</p>
             <span class="alem-src">Fontes: Diego Ongaro e John Ousterhout, "In Search of an Understandable Consensus Algorithm" (Raft, 2014); Martin Kleppmann, <i>Designing Data-Intensive Applications</i>, cap. 8 e 9; documentação do etcd e do ShedLock.</span>
           </div>
         </details>
@@ -4608,7 +4608,7 @@ p ≈ 1 − e^(−k² / 2N)
 k = 6 bilhões (5 anos):
 k² / 2N = (3,6 × 10^19) / (7,04 × 10^12) ≈ 5,1 milhoes
 p ≈ 1</code>
-            <p>A leitura correta é esta: com chave aleatória de 7 caracteres e 6 bilhões de registros, a colisão não é improvável — é <b>certa</b>, e muitas vezes. Por isso o desenho sério não sorteia e reza: ou usa contador (chave sequencial codificada em Base62, colisão impossível por construção), ou sorteia e aceita uma checagem de unicidade no banco, que é a ida ao disco que o serviço de chaves existe para evitar.</p>
+            <p>A leitura correta é esta: com chave aleatória de 7 caracteres e 6 bilhões de registros, a colisão não é improvável — é <b>certa</b>, e muitas vezes. Por isso o desenho sério não sorteia e reza: ou usa um contador, e duas chaves nunca são iguais, ou sorteia e confere no banco se a chave já existe. Essa conferência é justamente a ida ao disco que o serviço de chaves quer evitar.</p>
             <p>Sequencial resolve a colisão e cria outro problema: a chave fica adivinhável e enumerável — <code class="i">aB3xK9z</code> e o próximo vizinho revelam links de outras pessoas. A saída usual é embaralhar o contador com uma permutação reversível antes de codificar, mantendo unicidade sem deixar a ordem à vista.</p>
             <small class="alem-src">A aproximação do aniversário vale para distribuição uniforme; qualquer viés no gerador piora o resultado, nunca melhora.</small>
           </div>
@@ -7692,7 +7692,7 @@ site:postgresql.org index-only scan</code></pre>
             </ul>
         </div>
 
-        <div class="cs"><b>Para banco, o atalho é outro:</b> rode <code class="i">EXPLAIN ANALYZE</code> antes de pesquisar. O plano de execução costuma dizer o nome do problema — <i>Seq Scan</i>, <i>Sort</i>, <i>rows removed by filter</i> — e aí a busca já começa certa.</div>
+        <div class="cs"><b>Para banco, o atalho é outro:</b> rode <code class="i">EXPLAIN ANALYZE</code> antes de pesquisar. O plano de execução costuma dizer o nome do problema, como <i>Seq Scan</i>, <i>Sort</i> ou <i>rows removed by filter</i>. Com o nome, a busca já começa certa.</div>
 
         <button class="done" type="button" data-k="i1">marcar dominado</button>
       </article>
@@ -7788,7 +7788,7 @@ ORDER BY criado_em DESC, id DESC LIMIT 10;</code></pre>
             </ul>
         </div>
 
-        <div class="cs"><b>O que registrar em cada experimento:</b> o número antes, o número depois, e — a parte que quase todo mundo pula — <b>a hipótese que você tinha antes de medir</b>. Quando a medição contraria a hipótese, é exatamente ali que existe aprendizado; quando confirma, você ganhou confiança calibrada. Sem escrever a hipótese antes, os dois casos viram a mesma coisa.</div>
+        <div class="cs"><b>O que registrar em cada experimento:</b> o número antes, o número depois e <b>a hipótese que você tinha antes de medir</b>. Quase todo mundo pula essa última parte. Quando a medição contraria a hipótese, é exatamente ali que existe aprendizado; quando confirma, você ganhou confiança calibrada. Sem escrever a hipótese antes, os dois casos viram a mesma coisa.</div>
 
         <button class="done" type="button" data-k="i2">marcar dominado</button>
       </article>

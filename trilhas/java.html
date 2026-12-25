@@ -4104,61 +4104,67 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
         <div class="th"><h3>Exceções: checked, unchecked e a causa raiz</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um bloco <code>catch (Exception e) {}</code> silencioso sem log engoliu uma <code>SQLException</code> de chave duplicada em um microsserviço de checkout. O sistema retornou código HTTP 200 para o cliente enquanto nenhuma linha foi gravada no banco, gerando 1.200 reclamações de clientes que pagaram mas não receberam seus pedidos.</p>
-        </div>
+            <p>Clientes do OrderFlow pagaram e não receberam o pedido. A tela dizia "compra concluída". No log, só havia uma linha: "Deu erro". O código tinha um <code>catch</code> que imprimia essa mensagem e seguia em frente. O erro aconteceu, o Java avisou, e o aviso foi jogado fora. O que deveria ter sido feito?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O modelo de tratamento de erros do Java é dividido em duas grandes categorias sob a classe <code>Throwable</code>: <b>Checked Exceptions</b> (subclasses de <code>Exception</code> que não descendem de <code>RuntimeException</code>, onde o compilador <i>obriga</i> o método a tratar com <code>try-catch</code> ou declarar no <code>throws</code>) e <b>Unchecked Exceptions</b> (subclasses de <code>RuntimeException</code> e <code>Error</code>, onde o compilador não exige declaração explícita).</p>
-        </div>
+            <p>Deixar o erro chegar a quem sabe o que fazer com ele. Quando algo dá errado, o Java cria um objeto chamado <b>exceção</b>. Ele diz o que houve e em que linha, e interrompe o caminho normal.</p>
+            <p>A exceção sobe de método em método até alguém tratá-la com <code>catch</code>. Se ninguém tratar, o pedido para ali.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A previsão de chuva vs o terremoto súbito.</b> Uma <i>Checked Exception</i> é como a previsão de chuva no dia do piquenique da empresa: é uma condição esperada do mundo externo que pode acontecer (a rede caiu, o arquivo não existe, o banco recusou a conexão). O desenvolvedor é obrigado a levar um guarda-chuva (tratar ou declarar). Uma <i>Unchecked Exception</i> (como <code>NullPointerException</code> ou <code>IndexOutOfBoundsException</code>) é como o chão abrir em um terremoto por falha estrutural do prédio: é um <b>bug de programação</b>. O código está errado e tentar colocar try/catch em volta de um NPE é como colocar um band-aid na viga quebrada em vez de consertar o concreto.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É um alarme de incêndio. Ele interrompe o que todos estavam fazendo e diz onde é o fogo. Um <code>catch</code> que só imprime "deu erro" é tirar a pilha do alarme: o barulho para, e o fogo continua.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Com exceções, você pode:</p>
             <ul>
-              <li><b>Separação entre Fluxo Feliz e Tratamento de Erros:</b> O código de negócio não precisa ficar checando códigos de retorno numéricos (como <code>return -1</code> do C) após cada chamada.</li>
-              <li><b>Tradução de Camadas (Exception Translation):</b> Capturar uma <code>SQLException</code> de baixo nível na camada de dados e encapsulá-la em uma <code>UsuarioNaoEncontradoException</code> na camada de serviço.</li>
-              <li><b>Preservação da Causa Raiz (Exception Chaining):</b> Passar a exceção original no construtor da nova exceção (<code>new MinhaException("falha", causaOriginal)</code>) para que o stack trace mostre a linha exata onde tudo começou.</li>
+              <li><b>Parar antes de piorar,</b> em vez de confirmar uma compra que não foi gravada.</li>
+              <li><b>Separar os caminhos:</b> o código que faz o trabalho não se mistura com o que trata a falha.</li>
+              <li><b>Saber a causa,</b> com a linha exata onde começou.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
+            <p>Porque existem dois tipos, e o Java os trata de modo diferente:</p>
             <ul>
-              <li><b>A Filosofia do Java Moderno:</b> O ecossistema moderno (Spring, JPA, bibliotecas recentes) praticamente abandonou Checked Exceptions no dia a dia. Elas poluem assinaturas de métodos e quebram pipelines de Lambdas e Streams (que não aceitam métodos que lançam checked exceptions).</li>
-              <li><b>Prevenção do Anti-Pattern "Catch and Swallow":</b> Silenciar exceções com um bloco catch vazio destrói o diagnóstico e mascara erros críticos em produção.</li>
+              <li><b>Checked,</b> como <code>IOException</code>: o compilador obriga você a tratar ou a declarar com <code>throws</code>. São problemas de fora, como um arquivo que não existe.</li>
+              <li><b>Unchecked,</b> como <code>NullPointerException</code>: o compilador não obriga. Muitas são erros no código, e a correção é no código.</li>
             </ul>
+            <p>Hoje, a maioria dos projetos Java, inclusive o Spring, usa quase só as do segundo tipo.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Tradução de exceções e preservação rigorosa da causa raiz:</p>
-          <pre><code>public class ClienteService {
-    private final ClienteRepository repository;
-
-    public Cliente buscarCliente(Long id) {
-        try {
-            return repository.carregarDoBanco(id);
-        } catch (SQLException e) {
-            // ✅ CORRETO: Traduz para exceção de negócio E preserva a causa raiz 'e'!
-            throw new IntegracaoBancoException("Falha de I/O ao carregar cliente ID=" + id, e);
-        }
-    }
-}
-
-// Em handlers globais de Controller (ex: @RestControllerAdvice do Spring):
-// Apenas na borda da aplicação o erro é interceptado e convertido em JSON HTTP (ProblemDetails / RFC 7807)</code></pre>
-        </div>
+            <p>Ao tratar uma exceção, faça uma destas três coisas:</p>
+            <ol>
+              <li><b>Resolva,</b> se houver o que fazer, como usar outro caminho.</li>
+              <li><b>Deixe passar,</b> se você não sabe resolver. Não escreva <code>catch</code>.</li>
+              <li><b>Troque por uma mais clara e leve a original junto:</b></li>
+            </ol>
+            <pre><code class="language-java">try {
+    return banco.carregar(id);
+} catch (SQLException e) {
+    throw new FalhaNoBanco("Não foi possível carregar o pedido " + id, e);
+}</code></pre>
+            <p>O <code>e</code> no fim é a parte mais importante. Sem ele, a causa se perde.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O que acontece na JVM quando um <code>new MinhaException()</code> é instanciado:</p>
-          <p>O construtor de <code>Throwable</code> invoca o método nativo <b><code>fillInStackTrace()</code></b>. Este método faz um dump completo de todos os stack frames da thread naquele instante, lendo a tabela de linhas do bytecode para registrar cada classe, método e linha de execução. <b>Essa é a operação mais custosa de uma exceção.</b> Lançar exceções dentro de loops quentes de controle de fluxo (ex: usar exceção para saber se um número é válido) custa muito mais que um <code>if</code>. Use exceções só para situações excepcionais.</p>
-        </div>
+            <p>O banco recusou a gravação de um pedido:</p>
+            <ol>
+              <li>O driver do banco cria uma <code>SQLException</code> e anota a sequência de chamadas até ali. É o <b>stack trace</b>.</li>
+              <li>A exceção sobe para o repositório, que a troca por <code>FalhaNoBanco</code> e guarda a original dentro.</li>
+              <li>Ela passa pelo serviço, que não tem o que fazer e não a segura.</li>
+              <li>Chega à entrada do sistema, que responde "não foi possível concluir" e grava tudo no log.</li>
+            </ol>
+            <p>No log, a causa original aparece depois de <code>Caused by:</code>. É por ali que se começa a ler.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -4168,38 +4174,34 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Catch and Swallow (não faça)</div>
-              <pre><code>try {
-    processarPagamento();
+            <p>O código do caso, e como ele deveria ser:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Esconde o erro</div><pre><code class="language-java">try {
+    gravar(pedido);
 } catch (Exception e) {
-    // ❌ Silenciou a exceção e perdeu a causa!
-    // O pagamento falhou, mas ninguém sabe
-    // e o log registra zero evidências!
-    System.out.println("Deu erro"); 
-}</code></pre>
+    System.out.println("Deu erro");
+}
+return "Compra concluída";</code></pre></div>
+              <div class="depois"><div class="lab">Deixa o erro aparecer</div><pre><code class="language-java">gravar(pedido);
+return "Compra concluída";
+
+// em um lugar só, na entrada:
+catch (FalhaNoBanco e) {
+    log.error("Pedido {}", id, e);
+    responderErro(500);
+}</code></pre></div>
             </div>
-            <div class="depois">
-              <div class="lab">Tratamento e Log Idiomático</div>
-              <pre><code>try {
-    processarPagamento();
-} catch (PagamentoException e) {
-    // ✅ Log estruturado passando a exceção 'e'
-    // O SLF4J imprime todo o stack trace com causa!
-    log.error("Falha no pagamento transacao={}", id, e);
-    throw e; // ou propaga para o handler global
-}</code></pre>
-            </div>
+            <p>No Spring, esse lugar único é uma classe com <code>@RestControllerAdvice</code>.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>Perda da Causa Raiz (Lost Root Cause):</b> Fazer <code>catch (IOException e) { throw new ServiceException("Erro no arquivo"); }</code> sem passar o <code>e</code> no construtor. Quando a aplicação quebrar no servidor, o log mostrará apenas "Erro no arquivo", sem dizer se foi disco cheio, permissão negada ou timeout de rede. <b>Sempre passe a causa original: <code>new ServiceException("...", e)</code></b>.</li>
-            <li><b>Capturar <code>Throwable</code> ou <code>Error</code> indiscriminadamente:</b> Fazer <code>catch (Throwable t)</code>. Isso intercepta erros fatais da JVM como <code>OutOfMemoryError</code>, <code>StackOverflowError</code> e <code>VirtualMachineError</code>. A JVM está morrendo por falta de memória e o seu código tenta continuar rodando em um estado de corrupção total de heap. <i>Regra:</i> Capture apenas <code>Exception</code> ou suas subclasses específicas.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b><code>catch</code> vazio.</b> O sistema continua como se nada tivesse acontecido, e ninguém descobre.</li>
+              <li><b>Passar só a mensagem.</b> <code>new FalhaNoBanco(e.getMessage())</code> perde a linha do erro. Passe o <code>e</code> inteiro.</li>
+              <li><b>Capturar <code>Throwable</code>.</b> Isso inclui falhas da própria JVM, como a falta de memória, das quais o programa não se recupera.</li>
+              <li><b>Usar exceção no lugar de um <code>if</code>.</b> Criar uma custa caro, e o código fica confuso.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -4207,46 +4209,29 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Hierarquia de Exceções e Encadeamento de Causa Raiz</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Checked vs Unchecked (RuntimeException)</b>
-                    <p>Checked Exceptions forçam o chamador a tratar ou propagar (para falhas recuperáveis externas). Unchecked indicam bugs de programação ou falhas irrecuperáveis do sistema.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>O problema do 'Catch e Swallow'</b>
-                    <p>Capturar Exception e deixar o bloco vazio (catch(Exception e){}) apaga o stacktrace e mantém o sistema operando em estado corrompido sem nenhum alerta.</p>
+                    <b>Exceção</b>
+                    <p>Um objeto que interrompe o caminho e diz o que houve e onde.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Preservação da Causa Raiz (Exception Chaining)</b>
-                    <p>Sempre repasse a exceção original ao encapsulá-la: throw new NegocioException('Falha no pagamento', e). Omitir 'e' destrói o rastro da falha nos APMs.</p>
+                    <b>Tratar</b>
+                    <p>Resolva, deixe passar ou troque por outra levando a original.</p>
                   </div>
                 </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Armadilha de Investigação em Produção:</b>
-                    <p>Fazer <code>throw new MinhaException(e.getMessage())</code> descarta todo o stacktrace da causa raiz. O desenvolvedor verá apenas a mensagem sem saber qual linha do JDBC ou socket falhou. Passe sempre o objeto <code>e</code> como segundo parâmetro do construtor.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Em APIs modernas (Spring/Quarkus), prefira Unchecked Exceptions no domínio combinadas com um <code>@RestControllerAdvice</code> global que mapeia as exceções em respostas RFC 9457 (Problem Details).</p>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Nunca</b>
+                    <p>Um <code>catch</code> que esconde o erro e segue em frente.</p>
                   </div>
                 </div>
               </div>
@@ -4266,25 +4251,23 @@ quantidades.forEach(q -&gt; total += q);</code></pre>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Durante uma pane em produção, o log do Kibana exibiu apenas a seguinte mensagem vaga a cada 2 segundos, sem nenhum stacktrace anexado:</p>
-                <pre class="te-code"><code>// Código encontrado no repositório
-try {
-    processarTransacao(transacao);
+                <p class="te-pergunta">O sistema de pagamentos falha às vezes. O log só diz "Falha no pagamento", sem nenhuma pista do banco:</p>
+                <pre class="te-code"><code class="language-java">try {
+    gravar(pagamento);
 } catch (SQLException e) {
-    logger.error("Erro ao processar transação: " + e.getMessage());
-    throw new PagamentoException("Falha no pagamento"); // Sem repassar 'e'!
+    throw new FalhaNoPagamento("Falha no pagamento");
 }</code></pre>
-                <p class="te-instrucao">Por que a equipe de engenharia não conseguiu identificar em qual tabela ou query o banco travou?</p>
+                <p class="te-instrucao">Por que a causa não aparece?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="SQLException retém o stacktrace e o SQLState intactos; o apagamento ocorreu pelo mau uso no código da aplicação.">
-                    <span class="te-letter">A</span> O driver JDBC limpa as informações de stacktrace após capturar a exceção para evitar vazamento de credenciais nos logs.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ela informa. Costuma trazer a mensagem do banco e um código do erro. Foi o programa que não a passou adiante.">
+                    <span class="te-letter">A</span> O <code>SQLException</code> não informa a causa, e é preciso consultar o banco.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Para manter o histórico da falha em exceções customizadas, é obrigatória repassar a causa: throw new PagamentoException('mensagem', e). Instanciar apenas com a mensagem descarta o stacktrace original do banco.">
-                    <span class="te-letter">B</span> A exceção foi instanciada sem repassar a SQLException 'e' no construtor, destruindo a cadeia de causas (caused-by) original.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Com `new FalhaNoPagamento(&quot;...&quot;, e)`, o log mostraria `Caused by:` com o erro do banco.">
+                    <span class="te-letter">B</span> A exceção nova foi criada sem o <code>e</code>, e a original se perdeu ali.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Logger.error('msg', e) imprime o stacktrace completo independentemente do nível de log estar em DEBUG ou INFO.">
-                    <span class="te-letter">C</span> O logger só imprime o stacktrace completo de exceções no Kibana caso o log esteja explicitamente configurado no nível DEBUG.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O log mostra a causa de qualquer tipo, desde que ela tenha sido passada.">
+                    <span class="te-letter">C</span> O log só mostra a causa de exceções do tipo unchecked, e não das checked.
                   </button>
                 </div>
 
@@ -4297,12 +4280,12 @@ try {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Qual a diferença conceitual entre 'Error' e 'Exception' na hierarquia da classe Throwable?</p>
-                  <span class="tf-hint">Dica: Pense em falhas de infraestrutura da JVM vs falhas da lógica da aplicação →</span>
+                  <p class="tf-pergunta">O que não pode faltar ao trocar uma exceção por outra?</p>
+                  <span class="tf-hint">Dica: pense em onde o fogo começou →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta"><strong>Error:</strong> representa condições anormais graves do ambiente de execução e da própria JVM (ex: <code>OutOfMemoryError</code>, <code>StackOverflowError</code>). Aplicações razoáveis não devem tentar capturá-las.<br><strong>Exception:</strong> representa condições excepcionais que um programa pode razoavelmente querer tratar ou mitigar (ex: <code>IOException</code>, <code>IllegalArgumentException</code>).</p>
+                  <p class="tf-resposta">A <b>exceção original</b>, passada no construtor. É ela que diz <b>a causa e a linha</b> onde o problema começou.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -4318,77 +4301,68 @@ try {
         <div class="th"><h3>try-with-resources e a posse dos recursos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Java 7+</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um serviço de exportação de notas fiscais abria conexões JDBC e fluxos de arquivos sem <code>try-with-resources</code>. Após 6 horas de operação contínua, o servidor Linux esgotou o limite de descritores de arquivos por processo (<code>Too many open files - errno 24</code>), impedindo novas conexões de rede e forçando um reinício emergencial de toda a infraestrutura.</p>
-        </div>
+            <p>O OrderFlow exporta relatórios. Toda manhã funciona, e no fim da tarde para, com "Too many open files". Reiniciar resolve até o dia seguinte. Nenhum arquivo é grande, e nenhum erro aparece antes. O que vai se acumulando durante o dia?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b><code>try-with-resources</code></b> (introduzido no Java 7) é a estrutura de controle da linguagem que garante o <b>fechamento determinístico e automático</b> de qualquer recurso do sistema operacional (arquivos, conexões de banco de dados JDBC, sockets de rede, streams de I/O) que implemente a interface <b><code>java.lang.AutoCloseable</code></b> (ou <code>java.io.Closeable</code>).</p>
-        </div>
+            <p>Arquivos que o programa abriu e <b>não fechou</b>. O sistema operacional permite um número limitado de cada vez, e cada relatório deixava um para trás.</p>
+            <p>Arquivos, conexões com o banco e com a rede precisam ser devolvidos. O Java faz isso por você com o <b>try-with-resources</b>: o que você abre entre os parênteses do <code>try</code> é fechado no fim, sempre.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A chave do quarto de hotel devolvida na catraca de saída.</b> Antes do try-with-resources, você pegava a chave do quarto e precisava lembrar de passar na recepção no final para devolver (o bloco <code>finally</code> manual). Se houvesse um incêndio ou emergência no hotel (uma exceção no meio do caminho), você saía correndo e esquecia a chave no bolso. O hotel ficava com o quarto trancado para sempre (leak de conexão). Com o try-with-resources, a porta do hotel possui uma catraca automática: não importa se você saiu com calma ou fugindo do fogo, a catraca recolhe a chave automaticamente assim que você passa pela porta.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como uma biblioteca com poucas chaves de sala. Se cada um que sai esquece a chave no bolso, uma hora não sobra nenhuma. O <code>try</code> com parênteses é uma porta que recolhe a chave na saída, mesmo de quem sai correndo.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Use com tudo o que abre algo fora do Java:</p>
             <ul>
-              <li><b>Prevenção de Esgotamento de Recursos (Leak Prevention):</b> Impede vazamento de <i>File Descriptors</i> do Sistema Operacional e de Conexões do Pool HikariCP.</li>
-              <li><b>Fechamento em Ordem Reversa:</b> Se você abre múltiplos recursos (ex: Conexão, PreparedStatement e ResultSet), o try-with-resources fecha na ordem inversa da abertura (LIFO), respeitando as dependências do driver JDBC.</li>
-              <li><b>Gerenciamento de Exceções Suprimidas (Suppressed Exceptions):</b> Se o código de negócio lança uma exceção e o <code>close()</code> também falha e lança outra, nenhuma exceção é engolida. A exceção do close é anexada como "suprimida" à exceção principal.</li>
+              <li><b>Arquivos</b> para ler ou gravar.</li>
+              <li><b>Conexões com o banco,</b> consultas e resultados.</li>
+              <li><b>Conexões de rede.</b></li>
             </ul>
+            <p>A regra é simples: se a classe tem um método <code>close()</code>, ela vai entre os parênteses.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Estabilidade de Servidores em Produção:</b> Um único método que esquece de fechar uma conexão JDBC em caso de erro derruba o pool inteiro da aplicação em 5 minutos de tráfego intenso.</li>
-              <li><b>Elimina 20 linhas de código boilerplate sujo:</b> O bloco <code>finally { if (res != null) try { res.close(); } catch... }</code> foi completamente extinto do Java.</li>
-            </ul>
+            <p>Porque a memória tem quem a limpe, e esses recursos, não. O <a href="#j2">Garbage Collector</a> libera objetos quando quer, e um arquivo aberto pode ficar horas esperando. O mesmo erro com <a href="#g2">conexões do banco</a> derruba o sistema mais rápido, porque elas costumam ser dez ou vinte.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Declare os recursos dentro dos parênteses do <code>try (...)</code>:</p>
-          <pre><code>// Múltiplos recursos declarados: fechamento automático em ordem inversa!
-try (Connection conn = dataSource.getConnection();
-     PreparedStatement ps = conn.prepareStatement("SELECT * FROM pedidos WHERE id = ?");
-     ResultSet rs = ps.executeQuery()) {
-    
-    if (rs.next()) {
-        System.out.println("Pedido encontrado: " + rs.getString("codigo"));
+            <p>Abra dentro dos parênteses. Se forem vários, separe com ponto e vírgula:</p>
+            <pre><code class="language-java">try (var entrada = Files.newBufferedReader(origem);
+     var saida = Files.newBufferedWriter(destino)) {
+
+    String linha;
+    while ((linha = entrada.readLine()) != null) {
+        saida.write(linha.toUpperCase());
+        saida.newLine();
     }
-} // rs.close(), ps.close() e conn.close() são invocados AQUI, mesmo se estourar erro!
-
-// Criando seu próprio recurso AutoCloseable:
-public record MedidorTempo(String operacao, long inicio) implements AutoCloseable {
-    public MedidorTempo(String operacao) { this(operacao, System.currentTimeMillis()); }
-
-    @Override
-    public void close() {
-        long tempo = System.currentTimeMillis() - inicio;
-        System.out.printf("Operação [%s] finalizada em %d ms%n", operacao, tempo);
-    }
-}
-
-// Uso elegante como bloco cronometrado:
-try (var timer = new MedidorTempo("Exportação de Relatório")) {
-    gerarRelatorioPesado();
-} // Imprime o tempo decorrido automaticamente ao sair do bloco!</code></pre>
-        </div>
+}</code></pre>
+            <p>Não é preciso chamar <code>close()</code>.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O compilador <code>javac</code> transforma o <code>try-with-resources</code> em uma estrutura complexa de bytecode com blocos de proteção (exception table):</p>
-          <p>Se o corpo do try lança a <i>Exceção A</i>, a JVM entra na rotina de fechamento do recurso. Se o método <code>close()</code> lançar a <i>Exceção B</i>, o compilador invoca <code>A.addSuppressed(B)</code>. A <i>Exceção A</i> é propagada para quem chamou, e o stack trace imprime a <i>Exceção B</i> logo abaixo com a tag <code>[Suppressed: ...]</code>. No antigo bloco <code>finally</code> manual, a exceção do close simplesmente sobrescrevia a exceção de negócio, apagando para sempre a causa real do problema.</p>
-          <figure class="dg"><svg viewBox="0 0 340 84" xmlns="http://www.w3.org/2000/svg">
+            <figure class="dg"><svg viewBox="0 0 340 84" xmlns="http://www.w3.org/2000/svg">
             <rect x="8" y="24" width="140" height="40" rx="8" class="sf"/><text x="78" y="42" class="bt">try (var r = open())</text><text x="78" y="56" class="bs">usa o recurso</text>
             <path d="M148,44 L176,44" class="ln"/><path d="M176,44 L170,41 L170,47 Z" class="hd"/>
             <rect x="178" y="24" width="154" height="40" rx="8" class="sf"/><text x="255" y="42" class="bt">close() automático</text><text x="255" y="56" class="bs">mesmo com exceção</text>
-            <text x="170" y="76" class="bs">sem finally manual, sem vazar recurso</text>
-          </svg><figcaption>fechamento garantido pela JVM em qualquer saída de escopo</figcaption></figure>
-        </div>
+            <text x="170" y="76" class="bs">nada fica aberto para trás</text>
+          </svg><figcaption>o fechamento acontece em qualquer saída: no fim normal, no return ou no erro</figcaption></figure>
+            <p>No código acima:</p>
+            <ol>
+              <li>O Java abre <code>entrada</code> e depois <code>saida</code>.</li>
+              <li>Executa o que está entre as chaves.</li>
+              <li>Termine como terminar, ele fecha na ordem inversa: <code>saida</code> e depois <code>entrada</code>.</li>
+              <li>Se houve um erro, a exceção continua subindo depois do fechamento.</li>
+            </ol>
+            <p>E se o fechamento também falhar? A exceção principal é a do trabalho. A do fechamento vai anexada a ela e aparece no log como <code>Suppressed</code>.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -4398,36 +4372,32 @@ try (var timer = new MedidorTempo("Exportação de Relatório")) {
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Finally Manual Antigo (frágil)</div>
-              <pre><code>InputStream in = null;
+            <p>Antes do Java 7, era preciso escrever tudo:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Fechar na mão</div><pre><code class="language-java">BufferedReader r = null;
 try {
-    in = new FileInputStream(arquivo);
-    in.read();
+    r = Files.newBufferedReader(arq);
+    ler(r);
 } finally {
-    // Se o close falhar, apaga a exceção do read!
-    // Código verboso e sujeito a vazamento se in for null
-    if (in != null) in.close(); 
-}</code></pre>
+    if (r != null) {
+        r.close();
+    }
+}</code></pre></div>
+              <div class="depois"><div class="lab">O Java fecha</div><pre><code class="language-java">try (var r =
+        Files.newBufferedReader(arq)) {
+    ler(r);
+}</code></pre></div>
             </div>
-            <div class="depois">
-              <div class="lab">Try-with-resources Moderno </div>
-              <pre><code>// Limpo, seguro, fecha mesmo com erro
-// e preserva exceções suprimidas
-try (InputStream in = new FileInputStream(arquivo)) {
-    in.read();
-}</code></pre>
-            </div>
+            <p>Suas classes também podem participar. Basta implementar <code>AutoCloseable</code> e escrever o método <code>close()</code>.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>Streams que Envolvem Recursos Externos (Unwrapped Streams):</b> Criar um <code>BufferedReader</code> em volta de um <code>FileReader</code> fora do try: <code>FileReader fr = new FileReader(f); try (BufferedReader br = new BufferedReader(fr)) ...</code>. Se a instanciação do <code>BufferedReader</code> falhar, o <code>FileReader</code> fica aberto vazando o descritor de arquivo do SO. <i>Solução:</i> Instancie o recurso diretamente dentro dos parênteses do try: <code>try (BufferedReader br = Files.newBufferedReader(path))</code>.</li>
-            <li><b>AutoCloseable que lança Exception Genérica:</b> Criar sua classe implementando <code>AutoCloseable</code> e manter a assinatura <code>void close() throws Exception</code>. Isso obriga quem chama a capturar <code>Exception</code> genérica. <i>Regra:</i> Ao implementar <code>AutoCloseable</code>, especifique a exceção exata (ex: <code>throws IOException</code>) ou remova o <code>throws</code> se o fechamento for garantido e não lançar exceções.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Abrir antes do <code>try</code>.</b> Se algo falhar entre abrir e entrar no <code>try</code>, o recurso fica aberto. Abra dentro dos parênteses.</li>
+              <li><b>Esquecer de <code>Files.lines</code>.</b> Ele devolve um <a href="#d5">stream</a> que segura o arquivo. Esse stream também vai no <code>try</code>.</li>
+              <li><b>Devolver o recurso já fechado.</b> Se o método faz <code>return</code> de uma conexão aberta no <code>try</code>, quem recebe não consegue usá-la.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -4435,46 +4405,29 @@ try (InputStream in = new FileInputStream(arquivo)) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">try-with-resources e AutoCloseable</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Fechamento Garantido de Recursos</b>
-                    <p>Qualquer classe que implemente java.lang.AutoCloseable pode ser declarada no cabeçalho do try(...). O Java garante a invocação do .close() mesmo em caso de erro abrupto.</p>
+                    <b>Recursos de fora</b>
+                    <p>Arquivos e conexões precisam ser devolvidos.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Ordem Inversa de Desalocação</b>
-                    <p>Recursos declarados no try são fechados na ordem inversa de sua abertura: o último recurso aberto é o primeiro a ser desalocado com segurança.</p>
+                    <b>try com parênteses</b>
+                    <p>Fecha tudo no fim, até quando dá erro.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Exceções Suprimidas (Suppressed)</b>
-                    <p>Se o bloco try lançar uma exceção e o fechamento do recurso também falhar, a exceção do try tem prioridade e a do close() é anexada como suprimida (e.getSuppressed()).</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Vazamento de Conexões de Pool (Connection Leak):</b>
-                    <p>Abrir uma <code>Connection</code> JDBC fora de um try-with-resources e depender de <code>finally { conn.close(); }</code> manual: se uma exceção ocorrer antes do close ou no meio do finally, a conexão fica presa para sempre. O pool HikariCP esgota em poucos minutos, derrubando toda a aplicação.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Nunca chame <code>.close()</code> manualmente. Se a classe manipula arquivos, sockets, streams ou conexões SQL e implementa <code>AutoCloseable</code>, coloque-a imediatamente dentro dos parênteses do <code>try (...)</code>.</p>
+                    <b>Ordem</b>
+                    <p>O último a abrir é o primeiro a fechar.</p>
                   </div>
                 </div>
               </div>
@@ -4494,28 +4447,26 @@ try (InputStream in = new FileInputStream(arquivo)) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Considere a execução do seguinte código onde tanto a leitura quanto o fechamento do recurso disparam exceções:</p>
-                <pre class="te-code"><code>class RecursoCritico implements AutoCloseable {
-    public void executar() { throw new RuntimeException("Falha na execução"); }
-    public void close() { throw new RuntimeException("Falha no fechamento"); }
+                <p class="te-pergunta">No sistema de estoque, a leitura do arquivo falha, e o fechamento dele falha também:</p>
+                <pre class="te-code"><code class="language-java">class Arquivo implements AutoCloseable {
+    void ler() { throw new RuntimeException("falha ao ler"); }
+    public void close() { throw new RuntimeException("falha ao fechar"); }
 }
 
-public static void testar() {
-    try (RecursoCritico r = new RecursoCritico()) {
-        r.executar();
-    }
+try (Arquivo a = new Arquivo()) {
+    a.ler();
 }</code></pre>
-                <p class="te-instrucao">O que acontece com a exceção 'Falha no fechamento' quando o método é chamado?</p>
+                <p class="te-instrucao">Qual exceção chega a quem chamou?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Esse problema ocorria no bloco finally legado de versões antigas do Java, mas foi sanado no try-with-resources.">
-                    <span class="te-letter">A</span> A falha do método close() sobrescreve a primeira exceção capturada, fazendo com que o chamador receba apenas a mensagem de erro do fechamento de recursos.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Era o que acontecia com o `finally` escrito na mão. O try-with-resources evita isso.">
+                    <span class="te-letter">A</span> "falha ao fechar", porque foi a última e tomou o lugar da outra.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O try-with-resources nunca descarta exceções; ele as anexa estruturadamente como suprimidas.">
-                    <span class="te-letter">B</span> A JVM descarta silenciosamente o erro gerado na fase de fechamento de recursos para evitar encerramento de threads ativas.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Uma exceção não cancela a outra. O erro continua subindo.">
+                    <span class="te-letter">B</span> Nenhuma, porque a segunda falha cancela a primeira ao fechar tudo.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="No try-with-resources a exceção primária da lógica de negócio nunca é mascarada; qualquer exceção lançada durante o fechamento do recurso é registrada como suprimida (Suppressed Exception).">
-                    <span class="te-letter">C</span> A exceção do bloco try é propagada e a falha de close() é anexada como Suppressed Exception, acessível via getSuppressed().
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O Java mantém a do trabalho como principal, e a outra fica disponível em `getSuppressed()`.">
+                    <span class="te-letter">C</span> "falha ao ler", com a do fechamento anexada como <code>Suppressed</code>.
                   </button>
                 </div>
 
@@ -4528,12 +4479,12 @@ public static void testar() {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Qual a diferença entre a interface 'java.io.Closeable' e a interface 'java.lang.AutoCloseable'?</p>
-                  <span class="tf-hint">Dica: Pense na compatibilidade reversa com I/O clássico e no tipo de exceção declarada →</span>
+                  <p class="tf-pergunta">O que o try-with-resources garante?</p>
+                  <span class="tf-hint">Dica: pense na porta que recolhe a chave →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta"><code>Closeable</code> é a interface antiga do pacote de I/O cujo método declara <code>throws IOException</code>. <code>AutoCloseable</code> (criada no Java 7 para o try-with-resources) é a superinterface genérica cujo método declara <code>throws Exception</code>, permitindo fechar qualquer recurso além de fluxos de arquivos (como conexões de banco e transações).</p>
+                  <p class="tf-resposta">Que o recurso aberto entre os parênteses será <b>fechado no fim</b>, com ou sem erro.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -4549,74 +4500,60 @@ public static void testar() {
         <div class="th"><h3>Testes: comportamento, integração e determinismo</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma suíte de testes de integração continha 25 testes com chamadas a <code>Thread.sleep(200)</code> para aguardar eventos assíncronos. Em máquinas com CPU sobrecarregada na esteira de CI, os testes falhavam intermitentemente em 35% das execuções, atrasando o pipeline de deploy em mais de 4 horas por dia até a substituição dos sleeps por asserções reativas com Awaitility.</p>
-        </div>
+            <p>Alguém melhorou o cálculo do frete do OrderFlow, e o desconto para compras acima de R$ 200 parou de funcionar. Só descobriram quando os clientes reclamaram, três dias depois. A mudança levou uma hora. Como saber no mesmo minuto que algo quebrou?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>A estratégia de testes moderna no Java se baseia na <b>Pirâmide de Testes</b> construída com <b>JUnit 5 (Jupiter)</b>, <b>AssertJ</b> e bibliotecas de isolamento e integração: <b>Testes Unitários</b> (testam a regra de negócio pura em memória com velocidade de milissegundos usando mocks pontuais com Mockito) e <b>Testes de Integração</b> (testam o acoplamento real com banco de dados e mensageria usando instâncias reais descartáveis em containers Docker via <b>Testcontainers</b>).</p>
-        </div>
+            <p>Com um <b>teste automático</b>: um código que chama o seu e confere o resultado. Ele roda em segundos, quantas vezes você quiser, e avisa quando algo que funcionava deixa de funcionar.</p>
+            <p>Um bom teste confere <b>o que</b> o código faz, e não como. Se você reescrever o frete por dentro e o resultado for o mesmo, o teste continua passando.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O teste da vela de ignição na bancada vs o test-drive do carro na pista.</b> O teste unitário é você colocar a vela de ignição em uma bancada de testes de laboratório com uma bateria controlada: você testa se a faísca pula no tempo certo de forma isolada. Roda em 2 milissegundos. O teste de integração é você colocar a vela no motor, abastecer o tanque com combustível de verdade e acelerar o carro na pista de testes. O teste com <b>H2 em memória</b> é como fingir que o combustível é água com açúcar: funciona no laboratório, mas quebra quando você coloca a gasolina real do PostgreSQL em produção.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como a lista de conferência antes de um avião decolar. O piloto já sabe pilotar, mas confere os mesmos itens toda vez, porque basta esquecer um. O teste é a lista, e o computador a confere por você.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Há dois tipos principais:</p>
             <ul>
-              <li><b>Refatoração com Rede de Proteção:</b> Reescrever a arquitetura interna ou otimizar algoritmos sem medo de introduzir regressões de negócio.</li>
-              <li><b>Documentação Viva Executável:</b> Nomes expressivos com <code>@DisplayName</code> e padrão <i>Given-When-Then</i> que ensinam qualquer novo membro do time como a regra de negócio funciona.</li>
-              <li><b>Eliminação de Mocks Mentirosos com Testcontainers:</b> Testar queries nativas de SQL, triggers e índices diretamente em uma instância real de PostgreSQL, Redis ou Kafka rodando em Docker durante o build do Maven.</li>
+              <li><b>Teste de unidade:</b> confere uma regra sozinha, na memória. É rápido, e você terá muitos.</li>
+              <li><b>Teste de integração:</b> confere se as peças funcionam juntas, como a consulta e o banco de verdade. É mais lento, e você terá menos.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Fim dos Testes Intermitentes (Flaky Tests):</b> Testes que passam no seu computador e falham no CI da esteira custam centenas de horas de produtividade do time. Testes modernos são 100% determinísticos e isolados.</li>
-              <li><b>Testes que testam comportamento, não implementação:</b> Se você refatorar o nome de uma variável privada e o teste quebrar, o teste é ruim. Testes devem validar apenas as entradas e os resultados observáveis.</li>
-            </ul>
+            <p>Porque sem testes ninguém tem coragem de melhorar o código. Toda mudança vira um risco, e o sistema envelhece. Com eles, você muda, roda e sabe. Eles também mostram a quem chega o que o sistema deveria fazer.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Estrutura limpa de teste unitário com JUnit 5 e AssertJ fluente:</p>
-          <pre><code>@ExtendWith(MockitoExtension.class)
-class PedidoServiceTest {
-
-    @Mock private PedidoRepository repository;
-    @Mock private GatewayPagamento gateway;
-    @InjectMocks private PedidoService service;
+            <p>Com o <b>JUnit</b>, cada teste é um método. Ele tem três partes: preparar, executar e conferir.</p>
+            <pre><code class="language-java">class FreteTest {
 
     @Test
-    @DisplayName("Deve autorizar pagamento com sucesso e alterar status para PAGO")
-    void devePagarPedidoComSucesso() {
-        // GIVEN (Dado que...)
-        Pedido pedido = new Pedido(1L, new BigDecimal("100.00"));
-        when(repository.buscarPorId(1L)).thenReturn(Optional.of(pedido));
-        when(gateway.autorizar(any())).thenReturn(new RespostaGateway(true, "AUTH-123"));
+    void naoCobraFreteAcimaDe200Reais() {
+        Frete frete = new Frete();                                   // prepara
 
-        // WHEN (Quando...)
-        service.processarPagamento(1L);
+        BigDecimal valor = frete.calcular(new BigDecimal("250.00")); // executa
 
-        // THEN (Então...)
-        assertThat(pedido.getStatus()).isEqualTo(StatusPedido.PAGO);
-        verify(repository).salvar(pedido);
+        assertThat(valor).isEqualByComparingTo("0");                 // confere
     }
 }</code></pre>
-        </div>
+            <p>O nome do método diz a regra. Quando ele falhar, você saberá o que quebrou só de ler.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>A arquitetura do <b>JUnit 5</b> é dividida em 3 camadas desacopladas:</p>
-          <ul>
-            <li><b>JUnit Platform:</b> O motor de lançamento que orquestra a execução na JVM e se integra com IDEs (IntelliJ, VS Code) e ferramentas de build (Maven Surefire).</li>
-            <li><b>JUnit Jupiter:</b> O modelo de programação e extensão com anotações modernas (<code>@Test</code>, <code>@Nested</code>, <code>@ParameterizedTest</code>).</li>
-            <li><b>JUnit Vintage:</b> O motor de compatibilidade retroativa para rodar testes antigos escritos em JUnit 3 e 4.</li>
-          </ul>
-          <p>Por padrão, o JUnit 5 cria <b>uma nova instância da classe de teste para cada método <code>@Test</code></b> (ciclo de vida <code>PER_METHOD</code>). Isso garante que o estado de uma variável de teste nunca vaze para o método seguinte.</p>
-        </div>
+            <p>Se a regra depende de algo de fora, como um serviço de pagamento, há dois caminhos:</p>
+            <ol>
+              <li><b>No teste de unidade,</b> passe uma <a href="#c2">classe de mentira</a> que responde o que você quiser. O <b>Mockito</b> cria essas classes.</li>
+              <li><b>No teste de integração,</b> use a coisa de verdade. O <b>Testcontainers</b> sobe um PostgreSQL em um container só para o teste e o apaga no fim.</li>
+            </ol>
+            <p>O segundo mostra problemas que o primeiro não vê, como um erro no texto da consulta.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -4626,26 +4563,28 @@ class PedidoServiceTest {
        <div class="cs-title"><b>Exemplos práticos: Testes Parametrizados</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <p>Como testar 10 cenários de uma regra de validação com um único método limpo:</p>
-          <pre><code>@ParameterizedTest(name = "CPF [{0}] deve ser considerado válido = {1}")
+            <p>Para conferir a mesma regra com vários valores, escreva um teste só:</p>
+            <pre><code class="language-java">@ParameterizedTest
 @CsvSource({
-    "12345678909, true",
-    "11111111111, false",
-    "123,         false",
-    "98765432100, true"
+    "199.99, 15.00",
+    "200.00, 15.00",
+    "200.01, 0"
 })
-void validarCpf(String cpf, boolean resultadoEsperado) {
-    ValidadorCpf validador = new ValidadorCpf();
-    assertThat(validador.isValido(cpf)).isEqualTo(resultadoEsperado);
+void calculaFretePeloValorDaCompra(BigDecimal compra, BigDecimal esperado) {
+    BigDecimal valor = new Frete().calcular(compra);
+
+    assertThat(valor).isEqualByComparingTo(esperado);
 }</code></pre>
-        </div>
+            <p>Repare nos valores: um pouco abaixo, exatamente no limite e um pouco acima. É na fronteira que as regras mais quebram.</p>
+          </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>O mito do Banco H2 em Testes de Integração:</b> Usar banco em memória H2 nos testes achando que ele se comporta igual ao PostgreSQL ou Oracle de produção. O H2 aceita tipos de dados diferentes, não possui as mesmas funções de data, não valida locks pessimistas da mesma forma e aceita sintaxes que falham em produção com erro de SQL. <i>Solução:</i> Use <b>Testcontainers</b> para rodar o mesmo banco de dados real em Docker nos testes de integração.</li>
-            <li><b>Testes que dependem do Relógio da Máquina ou Ordem de Execução:</b> Testes que usam <code>Thread.sleep()</code> para esperar operações assíncronas. Em uma máquina potente o sleep de 100ms passa; no servidor de CI sob carga pesada o sleep termina antes da thread concluir e o teste falha aleatoriamente. <i>Solução:</i> Use a biblioteca <b>Awaitility</b> para aguardar condições com polling inteligente ou injete um <code>Clock</code> fixo.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Esperar com <code>Thread.sleep</code>.</b> Passa no seu computador e falha no servidor lento. Use o <b>Awaitility</b>, que confere várias vezes até dar certo.</li>
+              <li><b>Depender da hora atual.</b> O teste passa hoje e falha na virada do mês. Passe um <a href="#b4">Clock</a>.</li>
+              <li><b>Usar classes de mentira para tudo.</b> O teste passa, mas só confere as próprias mentiras.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -4653,46 +4592,29 @@ void validarCpf(String cpf, boolean resultadoEsperado) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Pirâmide de Testes e Testcontainers</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Pirâmide de Testes Equilibrada</b>
-                    <p>Base larga de Testes Unitários rápidos (foco em regras de negócio puras), camada média de Testes de Integração com infraestrutura real, e topo fino de E2E.</p>
+                    <b>Teste</b>
+                    <p>Um código que chama o seu e confere o resultado.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Testcontainers para Paridade com Produção</b>
-                    <p>Elimine o banco em memória H2 nos testes de integração. Use Testcontainers para subir instâncias reais do PostgreSQL/Kafka em Docker descartável gerenciado pelo JUnit.</p>
+                    <b>Unidade e integração</b>
+                    <p>Muitos rápidos para as regras e alguns com o banco real.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Determinismo e Zero Thread.sleep</b>
-                    <p>Testes que usam sleep para esperar eventos assíncronos são frágeis e deixam o build lento. Use bibliotecas de polling inteligente como Awaitility (await().until(...)).</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>A Falácia dos Bancos em Memória (H2 vs Postgres Real):</b>
-                    <p>Seus testes passam com 100% de sucesso usando H2 em memória. No primeiro deploy em produção, sua aplicação quebra porque o H2 ignora locks pessimistas (<code>FOR UPDATE</code>), aceita tipos JSON incompatíveis e lida com case-sensitivity de forma totalmente diferente do PostgreSQL de produção.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Teste comportamentos e contratos, não detalhes de implementação. Mocks excessivos (verificar se o método private X foi chamado com argumento Y) engessam o código e impedem refatorações seguras.</p>
+                    <b>Nos limites</b>
+                    <p>Teste abaixo, no limite e acima.</p>
                   </div>
                 </div>
               </div>
@@ -4712,26 +4634,18 @@ void validarCpf(String cpf, boolean resultadoEsperado) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Uma equipe mantinha 500 testes de integração usando banco H2 em memória. Ao migrar a aplicação para PostgreSQL em produção, uma consulta com cláusula JSONB ('WHERE dados->>'status' = 'PAGO'') e paginação quebrou com erro de sintaxe SQL:</p>
-                <pre class="te-code"><code>@SpringBootTest
-@AutoConfigureTestDatabase // Usando H2 em memória nos testes
-class PedidoRepositoryTest {
-    @Test
-    void deveBuscarPedidosPagos() {
-        // Passava no H2 porque o H2 emulava a função de forma simplista
-    }
-}</code></pre>
-                <p class="te-instrucao">Qual a solução moderna de engenharia para evitar divergências entre ambiente de teste e produção?</p>
+                <p class="te-pergunta">O sistema de pagamentos usa PostgreSQL. Os testes usam o H2, um banco que roda na memória. Todos passam, mas uma consulta com um recurso próprio do PostgreSQL falhou em produção.</p>
+                <p class="te-instrucao">Como fazer os testes pegarem esse tipo de erro?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Testcontainers garante a paridade de ambientes (12-Factor App). Testar contra uma instância real da mesma versão do PostgreSQL valida JSONB, locks e funções nativas sem divergências de dialeto causadas por bancos em memória como H2.">
-                    <span class="te-letter">A</span> Adotar Testcontainers com JUnit 5 para instanciar um container Docker real do PostgreSQL durante os testes, garantindo paridade com produção.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O teste passa a usar o mesmo banco da produção, e um erro na consulta aparece antes.">
+                    <span class="te-letter">A</span> Rodar esses testes em um PostgreSQL de verdade, com o Testcontainers.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Mockar JDBC oculta incompatibilidades de SQL e não garante que as consultas funcionarão contra o banco real.">
-                    <span class="te-letter">B</span> Substituir as consultas nativas com JSONB por mocks manuais do driver JDBC injetados via reflexão profunda nos testes.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="A consulta nem seria executada. O erro ficaria ainda mais escondido.">
+                    <span class="te-letter">B</span> Trocar o banco por uma classe de mentira que devolve os pagamentos.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Desativar verificações apenas transfere falhas de sintaxe e de esquema para o ambiente produtivo.">
-                    <span class="te-letter">C</span> Desativar a validação de sintaxe SQL no pipeline de integração contínua para priorizar velocidade de entrega de artefatos.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O H2 continua sendo outro banco. Ele pode aceitar o que o PostgreSQL recusa, e o contrário.">
+                    <span class="te-letter">C</span> Escrever mais testes com o H2, para cobrir todas as consultas dele.
                   </button>
                 </div>
 
@@ -4744,12 +4658,12 @@ class PedidoRepositoryTest {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Por que o uso de 'Thread.sleep()' em testes de integração de mensageria assíncrona (Kafka/RabbitMQ) é considerado uma má prática?</p>
-                  <span class="tf-hint">Dica: Pense na lentidão do pipeline de CI/CD e em falsos negativos de concorrência →</span>
+                  <p class="tf-pergunta">O que um bom teste confere?</p>
+                  <span class="tf-hint">Dica: pense em reescrever o frete por dentro →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Porque introduz atrasos arbitrários desnecessários (tornando o build lento) e gera <strong>flaky tests</strong> (testes instáveis): se o servidor de CI estiver sob alta carga de CPU, o tempo fixado no <code>sleep</code> pode não ser suficiente e o teste falhará falsamente. A solução idiomática é usar <code>Awaitility</code> para aguardar a condição com polling dinâmico.</p>
+                  <p class="tf-resposta"><b>O que</b> o código faz, e não como. Se o resultado continua certo, o teste continua passando.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -4765,68 +4679,61 @@ class PedidoRepositoryTest {
         <div class="th"><h3>Troubleshooting: sintoma, hipótese, evidência</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">habilidade-mãe</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma aplicação bancária congelou em produção sem emitir uma única linha de log de erro. O time gastou 4 horas reiniciando instâncias até que um engenheiro sênior executou <code>jcmd &lt;pid> Thread.print</code>: a saída revelou que 180 threads estavam travadas em Deadlock disputando os mesmos monitores de sincronização em ordens inversas.</p>
-        </div>
+            <p>Sexta, 18h. O OrderFlow parou de responder. Uma pessoa quer reiniciar, outra quer aumentar a memória, e uma terceira aposta no banco. Cada uma tem um palpite, e nenhuma olhou nada ainda. Por onde começar?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p><b>Troubleshooting</b> é o método científico aplicado à engenharia de software para diagnosticar e resolver incidentes de produção. Ele rejeita a adivinhação e se apoia no ciclo rigoroso de 4 etapas: <b>1. Sintoma observável</b> (o que quebrou e para quem), <b>2. Hipótese falseável</b> (o que poderia causar esse sintoma), <b>3. Evidência irrefutável</b> (logs, métricas, thread dumps que comprovam ou refutam a hipótese) e <b>4. Ação corretiva direcionada</b>.</p>
-        </div>
+            <p>Pelo que dá para ver, e não pelo palpite. Investigar um problema é repetir um ciclo:</p>
+            <ol>
+              <li><b>Sintoma:</b> o que exatamente está errado, desde quando e para quem?</li>
+              <li><b>Hipótese:</b> o que poderia causar isso?</li>
+              <li><b>Evidência:</b> que dado confirma ou derruba essa ideia?</li>
+              <li><b>Ação:</b> uma mudança por vez, conferindo o resultado.</li>
+            </ol>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O médico socorrista na sala de trauma vs o curandeiro.</b> Quando um paciente chega desmaiado, o médico não sai aplicando injeções aleatórias na esperança de que uma funcione (reiniciar o servidor ou alterar código às cegas). O médico mede a pressão arterial, checa a oxigenação no sangue e faz um eletrocardiograma (evidências instrumentadas). Ele formula a hipótese: "é uma parada cardíaca ou hipoglicemia?". Os exames confirmam a hipoglicemia e ele aplica a glicose exata. Troubleshooting profissional é medicina baseada em evidências para sistemas distribuídos.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o que um médico faz. Ele não receita pelo primeiro sintoma. Pergunta, suspeita, pede um exame e só então trata. Reiniciar sem olhar é tomar um analgésico: a dor passa, e a causa fica.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>O sintoma já aponta para onde olhar:</p>
             <ul>
-              <li><b>Resolução de Incidentes sob Alta Pressão:</b> Restaurar o serviço rapidamente durante quedas de produção sem entrar em pânico nem cometer erros colaterais que piorem o problema.</li>
-              <li><b>Corte Rápido do Espaço de Busca:</b> Saber se o gargalo é de CPU (processamento, GC loop), Memória (OOM, vazamento), Rede (timeout de socket), Banco de Dados (pool esgotado, lock de tabela) ou Aplicação (deadlock).</li>
-              <li><b>Elaboração de Post-Mortem e Prevenção:</b> Descobrir a causa-raiz sistêmica para garantir que o mesmo incidente nunca mais se repita.</li>
+              <li><b>Lento, com o processador no máximo:</b> alguma conta pesada, ou falta de memória.</li>
+              <li><b>Lento, com o processador parado:</b> todos estão <b>esperando</b> alguma coisa, como o banco ou outro serviço.</li>
+              <li><b>Só um endereço falha:</b> o problema está nele, e não no servidor.</li>
+              <li><b>Começou às 17h30:</b> o que mudou às 17h30?</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>A marca registrada do Engenheiro Sênior / Staff:</b> Em vez de reiniciar logo, colete um Thread Dump e um Heap Dump antes de reiniciar para preservar as evidências forenses do incidente.</li>
-              <li><b>Economia de Milhões em Disponibilidade (SLA):</b> Isolar a falha em 10 minutos em vez de passar 8 horas lendo código sem rumo.</li>
-            </ul>
+            <p>Porque a pressa apaga as provas. Ao reiniciar, some tudo o que mostrava o que o programa estava fazendo. O sistema volta, e o problema também, na próxima sexta. Se for preciso reiniciar logo, guarde as provas antes. Leva menos de um minuto.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar (Protocolo de Triagem em 5 Passos)</b></div>
-          <ol>
-            <li><b>Defina o Sintoma com Precisão:</b> "A API está com latência no endpoint /checkout" é diferente de "o sistema caiu". Qual é a taxa de erro? 500, 504 Gateway Timeout ou 400?</li>
-            <li><b>Olhe as Métricas do Sistema Operacional (Os 4 Sinais de Ouro):</b>
-              <ul>
-                <li><b>Latência:</b> Quanto tempo leva para responder?</li>
-                <li><b>Tráfego:</b> O volume de requisições por segundo aumentou repentinamente?</li>
-                <li><b>Erros:</b> Qual é a porcentagem de falhas?</li>
-                <li><b>Saturação:</b> CPU em 100%? Memória esgotada? Disco cheio?</li>
-              </ul>
-            </li>
-            <li><b>Colete Evidências Imediatas com ferramentas da JVM:</b>
-              <pre><code># 1. Thread Dump: O que todas as threads estão fazendo agora? Estão travadas em deadlock?
-jcmd &lt;PID&gt; Thread.print &gt; threads.tdump
-
-# 2. Diagnóstico de Memória: Como está o consumo do Heap e Metaspace?
-jcmd &lt;PID&gt; GC.heap_info
-
-# 3. Heap Dump forense antes de matar o container:
-jcmd &lt;PID&gt; GC.heap_dump /tmp/heap.hprof</code></pre>
-            </li>
-            <li><b>Isole a Variável:</b> O que mudou recentemente? Teve deploy novo? Mudou configuração de banco? Uma API de terceiros começou a oscilar?</li>
-            <li><b>Aplique a Mitigação:</b> Rollback imediato se houve deploy recente, ou ampliação do pool se for saturação de carga, e só então investigue o fix definitivo.</li>
-          </ol>
-        </div>
+            <p>Dois comandos registram o estado de um programa Java:</p>
+            <pre><code class="language-bash">jcmd                                  # lista os programas Java e o número de cada um
+jcmd 4821 Thread.print &gt; threads.txt  # o que cada thread está fazendo agora
+jcmd 4821 GC.heap_info                # quanta memória está em uso</code></pre>
+            <p>O primeiro arquivo, chamado <b>thread dump</b>, costuma bastar quando o sistema trava. Tire dois ou três, com alguns segundos entre eles: o que aparece parado em todos é o suspeito.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O que as ferramentas de diagnóstico nativas da JVM fazem:</p>
-          <p>O comando <code>jcmd</code> se comunica com a JVM através de um socket de domínio Unix local (ou Named Pipe no Windows) localizado no diretório temporário <code>/tmp/.java_pid&lt;PID&gt;</code>. Ao solicitar um Thread Dump, a JVM pausa as threads em um <b>SafePoint</b> por microssegundos, lê os registradores de ponteiro de instrução (IP) e os stack frames de cada thread e imprime a lista completa de chamadas. Se houver um Deadlock clássico de sincronização (Thread 1 esperando Lock A segurando Lock B, e Thread 2 esperando Lock B segurando Lock A), o analisador interno da HotSpot detecta o ciclo no grafo e imprime uma seção explícita: <code>Found one Java-level deadlock: ...</code>.</p>
-        </div>
+            <p>A sexta-feira do OrderFlow, seguindo o ciclo:</p>
+            <ol>
+              <li><b>Sintoma:</b> todas as páginas travam desde as 17h30, com o processador quase parado.</li>
+              <li><b>Hipótese:</b> se ninguém trabalha, todos esperam algo. O banco?</li>
+              <li><b>Evidência:</b> o thread dump mostra 200 threads paradas em <code>HikariPool.getConnection</code>. Todas esperam uma <a href="#g2">conexão</a>.</li>
+              <li><b>O que mudou?</b> Às 17h25, foi ao ar um relatório novo. Ele abre a conexão e <a href="#e2">não a fecha</a>.</li>
+              <li><b>Ação:</b> voltar para a versão anterior. O sistema responde, e a correção pode ser feita com calma.</li>
+            </ol>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -4836,34 +4743,29 @@ jcmd &lt;PID&gt; GC.heap_dump /tmp/heap.hprof</code></pre>
        <div class="cs-title"><b>Exemplos práticos de evidência em logs</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <p>Como estruturar logs com correlação (MDC - Mapped Diagnostic Context) para rastreabilidade de ponta a ponta:</p>
-          <pre><code>// No filtro HTTP na entrada da requisição:
-try {
-    String traceId = request.getHeader("X-Trace-Id");
-    if (traceId == null) traceId = UUID.randomUUID().toString();
-    
-    // Injeta o TraceId no contexto da thread corrente
-    MDC.put("traceId", traceId);
-    MDC.put("userId", request.getHeader("X-User-Id"));
-
-    filterChain.doFilter(request, response);
-} finally {
-    // SEMPRE limpe o MDC no finally para não vazar contexto em pools de threads!
-    MDC.clear();
-}
-
-// Em qualquer service ou repositório:
-log.info("Processando pedido total={}", valor);
-// Saída no log JSON automático:
-// {"timestamp":"2026-09-20T10:30:00Z","traceId":"a91f-4b","userId":"123","message":"Processando..."}</code></pre>
-        </div>
+            <p>Fica mais fácil achar o caminho de um pedido se todas as linhas do log tiverem o mesmo código. No Java, isso se faz com o <b>MDC</b>:</p>
+            <pre><code class="language-java">public class CodigoNoLog implements Filter {
+    @Override
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
+            throws IOException, ServletException {
+        MDC.put("codigo", UUID.randomUUID().toString());
+        try {
+            chain.doFilter(req, res);
+        } finally {
+            MDC.remove("codigo"); // a thread será usada por outro cliente
+        }
+    }
+}</code></pre>
+            <p>Com <code>%X{codigo}</code> no formato do log, todas as linhas daquela requisição saem com o código.</p>
+          </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>O Mito do "Reinicia que Resolve" sem Coleta de Dumps:</b> O container trava com 100% de CPU ou esgotamento de memória. O desenvolvedor dá <code>docker restart</code> imediatamente. A aplicação volta temporariamente, mas <b>todas as evidências foram destruídas</b>. Duas horas depois ela trava novamente no pico de tráfego. <i>Regra:</i> Configure a flag da JVM <code>-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps/oom.hprof</code> para que a JVM tire o dump automaticamente antes de morrer.</li>
-            <li><b>A armadilha da Causa Sintomática vs Causa Raiz:</b> A métrica mostra 100% de CPU. A conclusão precipitada é: "precisamos de mais pods/máquinas maiores". Ao coletar o Thread Dump, descobre-se que a CPU estava em 100% porque o Garbage Collector estava em Full GC contínuo tentando desesperadamente liberar 20 MB de heap que estavam bloqueados por um memory leak de coleção estática. Aumentar a CPU não resolveria nada; a causa era memória.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Mudar três coisas de uma vez.</b> Se melhorar, você não sabe qual resolveu.</li>
+              <li><b>Parar no sintoma.</b> "Processador no máximo" ainda não é a causa. O que o está ocupando?</li>
+              <li><b>Não se preparar.</b> Ligue antes a opção que grava a memória quando ela acaba: <code>-XX:+HeapDumpOnOutOfMemoryError</code>. Depois da queda, é tarde.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -4871,46 +4773,29 @@ log.info("Processando pedido total={}", valor);
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Troubleshooting, Post-Mortem e Evidências</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>O Ciclo Investigativo Científico</b>
-                    <p>Sintoma (latência alta, erro 500) → Hipótese (vazamento de conexões, GC pause, lock contention) → Evidência (Thread Dump, logs com traceId, métricas APM) → Ação.</p>
+                    <b>O ciclo</b>
+                    <p>Sintoma, hipótese, evidência e uma ação por vez.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Thread Dumps e Estados de Threads</b>
-                    <p>Identifique threads em BLOCKED disputando o mesmo monitor lock (synchronized/ReentrantLock) ou centenas de threads em WAITING aguardando retorno de pool de conexões saturado.</p>
+                    <b>Provas primeiro</b>
+                    <p>Tire um thread dump antes de reiniciar.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Coleta Automática em Incidentes Fatais</b>
-                    <p>Sempre configure as flags -XX:+HeapDumpOnOutOfMemoryError e -XX:HeapDumpPath=/dumps/ no runtime para que a JVM salve a memória no momento exato do colapso.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>O Erro comum do 'Reinicia o Pod que Resolve':</b>
-                    <p>Reiniciar um container ou serviço sem antes extrair uma evidência (thread dump via <code>jcmd</code> ou métricas de conexão) destrói o estado da memória e o rastro do incidente. O problema reaparecerá no dia seguinte sob pico de tráfego sem que você saiba a causa raiz.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Em arquiteturas distribuídas, todo log deve conter um <code>CorrelationId</code> ou <code>traceId</code> propagado no MDC (Mapped Diagnostic Context) do SLF4J, permitindo rastrear uma requisição completa entre múltiplos microsserviços.</p>
+                    <b>Pergunta útil</b>
+                    <p>O que mudou pouco antes de começar?</p>
                   </div>
                 </div>
               </div>
@@ -4930,24 +4815,21 @@ log.info("Processando pedido total={}", valor);
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Uma API Java parou de responder requisições em produção. A CPU está em 0% e o consumo de memória está estável em 600MB. Ao executar 'jcmd &lt;pid> Thread.print', você encontra 150 threads no seguinte estado:</p>
-                <pre class="te-code"><code>"http-nio-8080-exec-12" #45 daemon prio=5 os_prio=0 tid=0x00007f nid=0x2b waiting on condition
-   java.lang.Thread.State: WAITING (parking)
-    at jdk.internal.misc.Unsafe.park(Native Method)
-    at java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:252)
-    at com.zaxxer.hikari.util.ConcurrentBag.borrow(ConcurrentBag.java:143)
-    at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:181)</code></pre>
-                <p class="te-instrucao">Qual é o diagnóstico exato baseado nessa evidência do thread dump?</p>
+                <p class="te-pergunta">O sistema de entregas parou de responder. O processador está em 2%, e a memória, normal. O thread dump mostra 150 threads assim:</p>
+                <pre class="te-code"><code class="language-text">"http-nio-8080-exec-12" WAITING (parking)
+    at com.zaxxer.hikari.util.ConcurrentBag.borrow
+    at com.zaxxer.hikari.pool.HikariPool.getConnection</code></pre>
+                <p class="te-instrucao">O que essa evidência indica?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O thread dump apontaria estado BLOCKED com 'waiting for monitor entry', e não estacionamento em HikariPool.">
-                    <span class="te-letter">A</span> As threads sofreram deadlock mútuo em monitores da classe String aguardando desbloqueio de memória pelo Garbage Collector.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O processador está em 2%. As threads não estão trabalhando, estão esperando.">
+                    <span class="te-letter">A</span> O servidor recebeu gente demais, e falta processador para atender.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="O estado 'parking' dentro de HikariPool.getConnection() / ConcurrentBag.borrow() evidencia esgotamento do pool. Conexões obtidas não foram devidamente devolvidas, paralisando novas requisições até o timeout.">
-                    <span class="te-letter">B</span> Exaustão do pool HikariCP: todas as threads de requisição estão bloqueadas aguardando conexões presas por vazamento na aplicação.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O `getConnection` mostra a espera. O próximo passo é descobrir quem pegou as conexões e não devolveu.">
+                    <span class="te-letter">B</span> Todas esperam uma conexão com o banco, e nenhuma está disponível.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Falha de Metaspace geraria OutOfMemoryError: Metaspace, sem relação com esperas ativas no pool de conexões.">
-                    <span class="te-letter">C</span> Ocorreu estouro de Metaspace na JVM, fazendo o ClassLoader pausar todas as threads de trabalho para descarregar classes obsoletas.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="A memória está normal, e a falta dela deixaria outros sinais, como erros no log.">
+                    <span class="te-letter">C</span> A memória acabou, e o Java parou as threads até liberar espaço.
                   </button>
                 </div>
 
@@ -4960,12 +4842,12 @@ log.info("Processando pedido total={}", valor);
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que a flag JVM '-XX:+HeapDumpOnOutOfMemoryError' faz e por que ela é indispensável em produção?</p>
-                  <span class="tf-hint">Dica: Pense na dificuldade de reproduzir um vazamento de memória em ambiente local →</span>
+                  <p class="tf-pergunta">O que fazer antes de reiniciar um sistema travado?</p>
+                  <span class="tf-hint">Dica: pense nas provas →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Ela instrui a JVM a <strong>gravar automaticamente uma imagem completa da memória Heap em um arquivo binário (.hprof)</strong> no momento exato em que um <code>OutOfMemoryError</code> for lançado. Isso é indispensável porque permite abrir o arquivo no Eclipse MAT ou VisualVM e identificar com precisão quais objetos causaram o vazamento de memória.</p>
+                  <p class="tf-resposta"><b>Guardar as evidências</b>, como um thread dump com <code>jcmd &lt;número&gt; Thread.print</code>. Ao reiniciar, elas se perdem.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -4987,62 +4869,63 @@ log.info("Processando pedido total={}", valor);
         <div class="th"><h3>Arquivos: Path, charset e leitura em fluxo</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma rotina de conciliação bancária tentou ler um arquivo de extrato de 3.8GB usando <code>Files.readAllLines(path)</code>. A JVM tentou alocar todas as linhas simultaneamente em objetos <code>String</code> na memória Heap, gerando <code>java.lang.OutOfMemoryError: Java heap space</code> imediato. A reescrita com <code>Files.lines()</code> processou o arquivo em streaming mantendo o consumo de memória estável em apenas 32MB de RAM.</p>
-        </div>
+            <p>O banco envia ao OrderFlow um arquivo com todos os recebimentos do mês. Durante um ano, o programa leu sem problemas. Em dezembro, o arquivo veio com 4 GB, e o servidor, que tem 1 GB para o Java, caiu com <code>OutOfMemoryError</code>. É preciso um servidor maior para ler um arquivo maior?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b>Java NIO.2 (New I/O)</b>, introduzido no pacote <code>java.nio.file</code> (com as classes <b><code>Path</code></b> e <b><code>Files</code></b>), é a API moderna de manipulação de sistemas de arquivos que substituiu a antiga e problemática <code>java.io.File</code>. Ela estabelece a distinção clara entre <b>I/O de Bytes</b> (binários puros como imagens e PDFs: <code>InputStream</code>/<code>OutputStream</code>) e <b>I/O de Caracteres</b> (textos como CSV, JSON e logs: <code>Reader</code>/<code>Writer</code>), mediada obrigatoriamente por um <b>Charset explícito (UTF-8)</b>.</p>
-        </div>
+            <p>Não, se você ler <b>aos poucos</b>. O programa carregava o arquivo inteiro na memória antes de começar. Para somar valores, basta ter uma linha por vez: lê, soma, esquece e passa à próxima.</p>
+            <p>No Java, <code>Files.readAllLines</code> traz tudo de uma vez. <code>Files.lines</code> entrega linha por linha.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O canudo de refrigerante vs o balde de água.</b> Para ler um arquivo grande, carregar tudo com <code>readAllBytes()</code> ou <code>readAllLines()</code> pode exigir memória proporcional ao arquivo e causar pressão de heap. <code>Files.lines()</code> permite processar linhas em fluxo; o consumo não é necessariamente constante: depende do tamanho da maior linha, do processamento e de buffers. Feche o stream (por exemplo, com try-with-resources) e teste com dados representativos.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Para contar as páginas de um livro, você não precisa decorá-lo. Vira uma por uma e vai contando. O tamanho do livro muda quanto tempo leva, mas não quanto você precisa guardar na cabeça.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>As classes <code>Path</code> e <code>Files</code> cobrem quase tudo:</p>
             <ul>
-              <li><b>Processamento de arquivos grandes em fluxo:</b> percorrer linhas com <code>Files.lines(path)</code> evita materializar o arquivo inteiro, mas o consumo depende da maior linha, dos buffers e da lógica que processa cada registro.</li>
-              <li><b>Operações Atômicas de Arquivos no SO:</b> Mover ou renomear arquivos de forma atômica com <code>StandardCopyOption.ATOMIC_MOVE</code> (essencial para evitar que outros processos leiam arquivos incompletos pela metade).</li>
-              <li><b>Navegação e Busca Recursiva Eficiente:</b> Percorrer diretórios com <code>Files.walk()</code> e <code>Files.find()</code> sem carregar listas pesadas de metadados em memória.</li>
+              <li><b><code>Path</code>:</b> o caminho de um arquivo ou pasta.</li>
+              <li><b><code>Files.readString</code> e <code>writeString</code>:</b> arquivos pequenos, de uma vez.</li>
+              <li><b><code>Files.lines</code>:</b> arquivos grandes, linha por linha.</li>
+              <li><b><code>Files.copy</code> e <code>move</code>:</b> copiar e mover.</li>
             </ul>
-            <p class="repl"><b>Veio substituir:</b> A classe <code>java.io.File</code> (que não lançava exceções úteis, retornava booleanos falsos silenciosos em falhas e não suportava links simbólicos ou operações atômicas).</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Eliminação de Corrupção de Caracteres (Mojibake):</b> No Java 18+, o UTF-8 virou o charset padrão universal da JVM. Mas no código corporativo, nunca confie no default do SO: passe sempre <code>StandardCharsets.UTF_8</code> explicitamente.</li>
-              <li><b>Performance com Buffers:</b> Ler byte a byte sem buffer faz uma chamada de sistema (<i>syscall</i>) por byte. Usar <code>BufferedReader</code> ou canais NIO reduz as chamadas ao SO em milhares de vezes.</li>
-            </ul>
+            <p>Porque arquivos crescem sem avisar. O código que funciona com o arquivo de teste, de dez linhas, é o mesmo que cai com o de dezembro. Lendo em partes, o uso de memória depende do tamanho de uma linha, e não do arquivo.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Operações de arquivo modernas e idiomáticas com NIO.2:</p>
-          <pre><code>Path caminho = Path.of("/var/log/aplicacao", "transacoes.log");
+            <p>A soma dos recebimentos, sem carregar tudo:</p>
+            <pre><code class="language-java">Path arquivo = Path.of("/dados", "recebimentos.csv");
 
-// 1. Processamento em Fluxo (Streaming) - Seguro para arquivos de qualquer tamanho!
-// O Stream de Files.lines() DEVE estar dentro de um try-with-resources para fechar o arquivo!
-try (Stream&lt;String&gt; linhas = Files.lines(caminho, StandardCharsets.UTF_8)) {
-    long totalErros = linhas
-        .filter(linha -> linha.contains("[ERROR]"))
-        .count();
-    System.out.println("Total de erros no log: " + totalErros);
-}
-
-// 2. Gravação Atômica e Segura: Escreva em arquivo temporário e mova atomicamente
-Path temp = Files.createTempFile("transacao-", ".tmp");
-Files.writeString(temp, "dados confidenciais", StandardCharsets.UTF_8);
-Files.move(temp, caminho, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);</code></pre>
-        </div>
+try (Stream&lt;String&gt; linhas = Files.lines(arquivo, StandardCharsets.UTF_8)) {
+    BigDecimal total = linhas
+            .skip(1)                                   // pula o cabeçalho
+            .map(linha -&gt; linha.split(";")[2])
+            .map(BigDecimal::new)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    System.out.println(total);
+}</code></pre>
+            <p>O <a href="#e2"><code>try</code> com parênteses</a> é necessário, porque o stream mantém o arquivo aberto. E dizer <a href="#b3">a codificação</a> evita acentos estragados.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>A diferença entre I/O bloqueante tradicional e canais <b>NIO FileChannel</b>:</p>
-          <p>O <code>FileChannel</code> do Java NIO permite transferir bytes diretamente entre o cache de páginas do kernel do Sistema Operacional e o canal de rede (a chamada de sistema nativa <code>sendfile</code> no Linux) usando <b>Zero-Copy Transfer</b>: <code>channel.transferTo(0, tamanho, socketChannel)</code>. Os dados saem do disco para a placa de rede sem sequer passarem pelo espaço de memória da JVM. Isso é a base do altíssimo throughput de ferramentas como Apache Kafka.</p>
-        </div>
+            <p>Pedir ao sistema operacional uma letra por vez seria muito lento. Por isso, há um <b>buffer</b> no meio do caminho:</p>
+            <ol>
+              <li>O Java pede um pedaço do arquivo, de alguns milhares de bytes.</li>
+              <li>Guarda esse pedaço no buffer.</li>
+              <li>Vai entregando as linhas a partir dali.</li>
+              <li>Quando o buffer esvazia, pede o próximo pedaço.</li>
+            </ol>
+            <p>Cada linha usada é descartada, e a memória se mantém estável.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -5052,34 +4935,23 @@ Files.move(temp, caminho, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REP
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Causa Raiz de OOM em Produção</div>
-              <pre><code>// ❌ Carrega o arquivo INTEIRO de 2GB na memória RAM!
-// Cria 10.000.000 de objetos String no Heap!
-List&lt;String&gt; linhas = Files.readAllLines(path);
-for (String l : linhas) {
-    processar(l);
-}
-// Crash imediato: OutOfMemoryError!</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Streaming sem materializar o arquivo</div>
-              <pre><code>// ✅ Consome linha por linha sob demanda
-// Memória RAM utilizada: menos de 2 MB constantes!
-try (Stream&lt;String&gt; stream = Files.lines(path)) {
-    stream.forEach(this::processar);
-}</code></pre>
-            </div>
+            <p>Para gravar, há outro cuidado: ninguém deve ler o arquivo pela metade. Escreva com outro nome e troque no fim:</p>
+            <pre><code class="language-java">Path pronto = Path.of("/dados/relatorio.csv");
+Path rascunho = Path.of("/dados/relatorio.csv.tmp");
+
+Files.writeString(rascunho, conteudo, StandardCharsets.UTF_8);
+Files.move(rascunho, pronto,
+        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);</code></pre>
+            <p>O <code>ATOMIC_MOVE</code> faz a troca de uma vez só. Quem abrir vê o arquivo antigo ou o novo, e nunca a metade. Os dois precisam estar no mesmo disco.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>Esquecer de Fechar o <code>Files.lines()</code> (File Descriptor Leak):</b> <code>Files.lines()</code> retorna um <code>Stream&lt;String&gt;</code> que mantém o arquivo aberto no Sistema Operacional. Diferente dos streams de coleções que não precisam de fechamento, <b>o Stream retornado por Files.lines() implementa AutoCloseable</b>. Se você usá-lo sem <code>try-with-resources</code>, o descritor de arquivo fica aberto até o próximo GC. Em um servidor Linux, ao atingir o limite <code>ulimit -n</code> (ex: 1024 arquivos abertos), o servidor rejeita todas as novas conexões HTTP com <code>IOException: Too many open files</code>.</li>
-            <li><b>Manipulação de Strings de Caminho na Mão:</b> Concatenar caminhos com barras manuais: <code>"/pasta/" + subpasta + "/" + nome</code>. No Windows isso gera separadores invertidos e abre brechas de segurança graves de <b>Path Traversal (CWE-22)</b> se o nome do arquivo vier de um input de usuário (ex: <code>../../etc/passwd</code>). <b>Solução:</b> monte com <code>base.resolve(nome).normalize()</code> e confira se o resultado ainda começa dentro da pasta permitida: <code>caminho.startsWith(base)</code>. O <code>normalize()</code> sozinho não impede o ataque, só resolve os <code>..</code>.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Usar um nome de arquivo que veio do cliente.</b> Com <code>../../senhas.txt</code>, ele sai da pasta. Confira antes: <code>base.resolve(nome).normalize().startsWith(base)</code>.</li>
+              <li><b>Juntar as linhas em uma lista.</b> Ler aos poucos e guardar tudo dá no mesmo que ler de uma vez.</li>
+              <li><b>Esquecer o <code>try</code> com <code>Files.lines</code>.</b> Os arquivos vão ficando abertos até o sistema recusar novos.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -5087,46 +4959,29 @@ try (Stream&lt;String&gt; stream = Files.lines(path)) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">NIO.2, Leitura em Fluxo e File Descriptors</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Streaming com Files.lines()</b>
-                    <p><code>Files.lines(path)</code> permite percorrer as linhas sem materializar o arquivo inteiro, mas ainda há buffers, objetos e o custo da maior linha. Um arquivo de 50 GB não cabe automaticamente em qualquer container de 512 MB: processe em fluxo, limite acumulação, feche o stream e valide o caso real.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>try-with-resources obrigatório em Files.lines()</b>
-                    <p>O Stream retornado por Files.lines() mantém um descritor de arquivo aberto no SO. O Stream deve ser aberto dentro de um try-with-resources para evitar 'Too many open files'.</p>
+                    <b>Aos poucos</b>
+                    <p><code>Files.lines</code> lê linha por linha, com pouca memória.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>O Perigo de Files.readAllBytes()</b>
-                    <p>Métodos que carregam o arquivo inteiro de uma só vez para o Heap devem ser restritos a arquivos minúsculos (ex: configs de poucos KB). Usar em uploads de usuários causa OutOfMemoryError instantâneo.</p>
+                    <b>De uma vez</b>
+                    <p><code>readString</code> e <code>readAllLines</code>, só para arquivos pequenos.</p>
                   </div>
                 </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Vazamento de Descritores no Linux (Too many open files):</b>
-                    <p>Escrever <code>Files.lines(path).filter(...).forEach(...)</code> sem o bloco <code>try (...)</code> deixa o descritor de arquivo (file descriptor) preso no kernel do SO. Ao processar milhares de arquivos, o limite do container estoura e o Linux bloqueia até a abertura de novos sockets de rede.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Sempre passe o charset explicitamente na leitura e escrita: <code>Files.newBufferedReader(path, StandardCharsets.UTF_8)</code>. Omitir o charset causa corrupção silenciosa de caracteres em diferentes distribuições Linux.</p>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Ao gravar</b>
+                    <p>Escreva em um rascunho e troque no fim.</p>
                   </div>
                 </div>
               </div>
@@ -5146,23 +5001,22 @@ try (Stream&lt;String&gt; stream = Files.lines(path)) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um microsserviço de conciliação financeira processa arquivos CSV de 4 GB enviados diariamente pelos bancos parceiros. O código foi escrito da seguinte forma:</p>
-                <pre class="te-code"><code>Path arquivo = Paths.get("/dados/extrato_gigante.csv");
-List&lt;String> linhas = Files.readAllLines(arquivo); // Leitura completa para memória!
-for (String linha : linhas) {
-    processar(linha);
+                <p class="te-pergunta">O sistema de entregas lê um arquivo de 3 GB com rotas, em um servidor com 1 GB para o Java, e cai:</p>
+                <pre class="te-code"><code class="language-java">List&lt;String&gt; rotas = Files.readAllLines(arquivo);
+for (String rota : rotas) {
+    enviar(rota);
 }</code></pre>
-                <p class="te-instrucao">No container Docker com limite de 1 GB de RAM, qual erro ocorre e qual a substituição correta?</p>
+                <p class="te-instrucao">O que muda para funcionar no mesmo servidor?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O sistema de arquivos suporta arquivos grandes; o erro é de esgotamento de memória Heap na JVM.">
-                    <span class="te-letter">A</span> Ocorre FileNotFoundException porque o sistema operacional Linux proíbe acesso síncrono por processos da JVM a arquivos com mais de 2GB de tamanho no disco.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ainda seriam 3 GB na memória. E um texto único tem limite de tamanho.">
+                    <span class="te-letter">A</span> Usar <code>Files.readString</code>, que carrega o texto todo em um objeto só.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A ausência de BOM não impede leitura de texto e não causa erros fatais de memória na JVM.">
-                    <span class="te-letter">B</span> Ocorre IllegalCharsetNameException por ausência de marcação BOM no início do arquivo CSV de conciliação bancária.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Evita algumas cópias, mas as linhas todas continuariam na memória.">
+                    <span class="te-letter">B</span> Criar a lista com espaço reservado, para ela não precisar crescer.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Correto para o cenário: readAllLines materializa a lista de linhas e pode exigir muita memória. Files.lines permite processar em fluxo sem carregar a lista completa; o consumo ainda depende de buffers, maior linha e lógica do consumidor.">
-                    <span class="te-letter">C</span> Ocorre OutOfMemoryError por alocação total da lista na Heap; use Files.lines() dentro de try-with-resources para leitura em fluxo.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Só o pedaço atual fica na memória. O tamanho do arquivo deixa de importar.">
+                    <span class="te-letter">C</span> Usar <code>Files.lines</code> em um <code>try</code>, enviando cada rota assim que é lida.
                   </button>
                 </div>
 
@@ -5175,12 +5029,12 @@ for (String linha : linhas) {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Por que 'Files.lines(path)' implementa AutoCloseable e como isso deve ser tratado?</p>
-                  <span class="tf-hint">Dica: Pense nos recursos do Kernel do sistema operacional além da memória RAM →</span>
+                  <p class="tf-pergunta">Como ler um arquivo maior que a memória?</p>
+                  <span class="tf-hint">Dica: pense em contar as páginas do livro →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Porque ele abre internamente um fluxo de leitura no sistema de arquivos do SO. Para fechar esse <strong>File Descriptor no Kernel</strong>, o <code>Stream&lt;String&gt;</code> retornado implementa <code>AutoCloseable</code> e <strong>deve ser instanciado dentro de um bloco try-with-resources</strong> (<code>try (Stream&lt;String&gt; lines = Files.lines(path)) { ... }</code>).</p>
+                  <p class="tf-resposta"><b>Aos poucos</b>, com <code>Files.lines</code> dentro de um <code>try</code>. Cada linha é usada e descartada.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -5196,71 +5050,64 @@ for (String linha : linhas) {
         <div class="th"><h3>HttpClient: timeout, retry, backoff e idempotência</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">Java 11+</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um cliente HTTP interno consumia uma API de cotação de moedas sem configurar <code>connectTimeout</code> e <code>readTimeout</code>. Durante uma instabilidade na operadora de telecomunicações, o gateway remoto parou de responder sem fechar a conexão TCP. Todas as 200 threads do pool de requisições ficaram bloqueadas indefinidamente, travando o microsserviço inteiro.</p>
-        </div>
+            <p>O OrderFlow consulta o preço do frete no site da transportadora. Um dia, o site ficou lento: aceitava a chamada e não respondia. Em poucos minutos, o OrderFlow inteiro parou, até nas páginas sem frete. Como a lentidão de um serviço derrubou outro?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b><code>java.net.http.HttpClient</code></b> (introduzido no Java 11) é o cliente HTTP moderno e nativo da plataforma Java. Ele oferece suporte completo a <b>HTTP/1.1, HTTP/2 (com multiplexação de streams) e WebSockets</b>, suportando tanto chamadas bloqueantes síncronas quanto assíncronas não-bloqueantes via <code>CompletableFuture</code> e reatividade (Flow API), eliminando a necessidade de bibliotecas externas pesadas como Apache HttpClient.</p>
-        </div>
+            <p>O programa esperou <b>para sempre</b>. Cada cliente que pedia o frete prendia uma thread do servidor. Quando todas ficaram presas, não sobrou nenhuma para as outras páginas.</p>
+            <p>A saída é um <b>timeout</b>: o tempo máximo que você aceita esperar. Passou, o Java desiste, e a thread volta ao trabalho.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A chamada telefônica com viva-voz e protocolo de rediscagem.</b> Se você liga para um fornecedor e o telefone toca eternamente sem ninguém atender, você não fica com o fone no ouvido até o final do dia (requisição sem timeout que trava a thread do servidor para sempre). Você desliga após 3 segundos. Se a linha estiver ocupada, você não redisca loucamente a cada milissegundo como uma metralhadora (o que derrubaria de vez o fornecedor). Você espera 1 segundo, depois 2 segundos, depois 4 segundos (Exponential Backoff) e adiciona alguns milissegundos aleatórios de variação (Jitter) para que 1.000 clientes não façam a chamada de retry no mesmo instante.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Você liga para uma loja, e ninguém atende. Depois de um minuto, desliga. Sem esse limite, passaria o dia com o telefone no ouvido, e ninguém mais conseguiria falar com você.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>O <b><code>HttpClient</code></b> vem com o Java desde a versão 11 e serve para chamar qualquer serviço pela rede. Ele tem dois limites, e você deve definir os dois:</p>
             <ul>
-              <li><b>Comunicação Resiliente entre Microsserviços:</b> Chamadas REST com os dois timeouts que o <code>HttpClient</code> do JDK oferece: <b>Connect Timeout</b> (tempo para estabelecer a conexão), definido no cliente, e <b>Request Timeout</b> (tempo até a resposta), definido em cada requisição. Outros clientes, como o Apache HttpClient, têm também um timeout de leitura por socket.</li>
-              <li><b>Consumo Assíncrono Paralelo:</b> Disparar 10 chamadas HTTP concorrentes para fornecedores diferentes e esperar a resposta com <code>CompletableFuture.allOf()</code> sem bloquear threads da aplicação.</li>
-              <li><b>Multiplexação com HTTP/2:</b> Enviar centenas de requisições simultâneas para o mesmo domínio reaproveitando uma única conexão TCP física, eliminando a sobrecarga de negociação TLS/SSL contínua.</li>
+              <li><b>Tempo para conectar:</b> o serviço está no ar?</li>
+              <li><b>Tempo para responder:</b> ele está demorando demais?</li>
             </ul>
-            <p class="repl"><b>Veio substituir:</b> A arcaica e desajeitada <code>HttpURLConnection</code> do Java 1.1 e dependências externas monolíticas de terceiros.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>A Regra nº 1 de Sistemas Distribuídos:</b> <i>Toda chamada de rede vai falhar ou demorar para sempre.</i> Uma aplicação sem timeouts configurados trava por completo no primeiro pico de lentidão de uma API de pagamento externa.</li>
-              <li><b>Idempotência em Retries:</b> Retentar uma requisição que falhou com timeout em um método <code>POST</code> pode cobrar o cartão do cliente duas vezes se a operação não for protegida por uma chave de idempotência (Idempotency Key).</li>
-            </ul>
+            <p>Porque toda chamada pela rede vai falhar algum dia. Quando falhar, a dúvida é: tentar de novo? Para uma consulta, pode. Para uma cobrança, é arriscado: talvez ela tenha funcionado, e só a resposta tenha se perdido. Repetir cobraria duas vezes.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Configuração resiliente completa do HttpClient com timeouts estritos:</p>
-          <pre><code>// 1. Cliente HTTP singleton (reutilize a mesma instância para aproveitar o pool de conexões!)
-HttpClient client = HttpClient.newBuilder()
-    .version(HttpClient.Version.HTTP_2)
-    .connectTimeout(Duration.ofSeconds(3)) // Timeout para handshake TCP/TLS
-    .followRedirects(HttpClient.Redirect.NORMAL)
-    .build();
+            <p>Crie um cliente só e use-o em todo o sistema. Ele reaproveita as conexões:</p>
+            <pre><code class="language-java">HttpClient cliente = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(2))
+        .build();
 
-// 2. Requisição com Request Timeout e Chave de Idempotência
-HttpRequest request = HttpRequest.newBuilder()
-    .uri(URI.create("https://api.pagamentos.com/v1/cobrancas"))
-    .timeout(Duration.ofSeconds(5)) // Timeout máximo para resposta completa
-    .header("Content-Type", "application/json")
-    .header("Idempotency-Key", UUID.randomUUID().toString()) // Garante cobrança única!
-    .POST(HttpRequest.BodyPublishers.ofString(payloadJson))
-    .build();
+HttpRequest pedido = HttpRequest.newBuilder(URI.create("https://frete.exemplo.com/cotacao?cep=01001000"))
+        .timeout(Duration.ofSeconds(3))
+        .GET()
+        .build();
 
-// 3. Execução síncrona com tratamento de BodyHandler
-HttpResponse&lt;String&gt; response = client.send(request, HttpResponse.BodyHandlers.ofString());
+HttpResponse&lt;String&gt; resposta = cliente.send(pedido, HttpResponse.BodyHandlers.ofString());
 
-if (response.statusCode() == 200) {
-    System.out.println("Sucesso: " + response.body());
-} else if (response.statusCode() >= 500) {
-    // Dispara lógica de retry com backoff exponencial
+if (resposta.statusCode() != 200) {
+    throw new FreteIndisponivel("Resposta " + resposta.statusCode());
 }</code></pre>
-        </div>
+            <p>Um erro 404 ou 500 não gera exceção. Confira o <code>statusCode</code>.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>Como o <code>HttpClient</code> gerencia conexões e threads:</p>
-          <p>Internamente, o <code>HttpClient</code> mantém um <b>Connection Pool</b> que reutiliza conexões TCP persistentes (HTTP Keep-Alive). Se você instancia um novo <code>HttpClient.newHttpClient()</code> para cada requisição dentro de um loop, você destrói o pool, força um novo handshake TLS (que custa 3 idas e vindas de rede e computação de chaves RSA/ECDSA) e satura as portas efêmeras do Sistema Operacional. <b>O HttpClient deve ser um Singleton injetado</b>. Ele utiliza seletores de I/O não bloqueantes (NIO <code>Selector</code>) em threads de segundo plano, o que o torna ideal para uso em conjunto com as Virtual Threads do Java 21.</p>
-        </div>
+            <p>Ao tentar de novo, a espera deve crescer:</p>
+            <ol>
+              <li>A primeira tentativa falha. O programa espera perto de 1 segundo.</li>
+              <li>A segunda falha. Espera perto de 2.</li>
+              <li>A terceira falha. Ele desiste e avisa quem chamou.</li>
+            </ol>
+            <p>Dois detalhes importam. A espera <b>cresce</b>, para dar tempo ao serviço de se recuperar. E ela tem um <b>pouco de sorteio</b>, para mil clientes não voltarem no mesmo instante e derrubá-lo de novo.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -5270,23 +5117,25 @@ if (response.statusCode() == 200) {
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <p>Consumo Assíncrono Não-Bloqueante com CompletableFuture:</p>
-          <pre><code>client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-    .thenApply(HttpResponse::body)
-    .thenApply(this::parseJson)
-    .thenAccept(dados -> log.info("Dados recebidos com sucesso: {}", dados))
-    .exceptionally(ex -> {
-        log.error("Falha na chamada assíncrona", ex);
-        return null;
-    });</code></pre>
-        </div>
+            <p>Para repetir uma cobrança com segurança, envie um código que a identifica. Se o serviço já o viu, devolve o resultado anterior em vez de cobrar de novo:</p>
+            <pre><code class="language-java">String chave = "pedido-" + pedidoId; // a mesma em todas as tentativas
+
+HttpRequest cobranca = HttpRequest.newBuilder(URI.create("https://pagamento.exemplo.com/cobrancas"))
+        .timeout(Duration.ofSeconds(5))
+        .header("Content-Type", "application/json")
+        .header("Idempotency-Key", chave)
+        .POST(HttpRequest.BodyPublishers.ofString(json))
+        .build();</code></pre>
+            <p>Uma operação que pode ser repetida sem mudar o resultado é chamada de <b>idempotente</b>. O serviço do outro lado precisa oferecer esse recurso. Confira na documentação dele.</p>
+          </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>O Efeito Manada (Thundering Herd) por Retries Imediatos:</b> Quando o serviço B fica lento, 100 instâncias do serviço A recebem timeout e disparam retries no mesmo milissegundo. O serviço B, que estava apenas oscilando, é bombardeado com o triplo de tráfego de retries e cai de vez. <i>Solução:</i> Use sempre <b>Exponential Backoff com Jitter</b> (adicionando um atraso randômico entre as tentativas) e limite o número máximo de retries para 2 ou 3.</li>
-            <li><b>Retries em Operações Não-Idempotentes:</b> Um <code>POST /pedidos</code> dá timeout após 5 segundos. O cliente assume que a requisição falhou e retenta. Mas o servidor <i>já havia processado o pedido</i>; apenas a resposta HTTP de volta para o cliente se perdeu na rede. O cliente acaba com 2 pedidos gerados e cobrados no cartão. <i>Solução:</i> Só aplique retry automático em métodos naturalmente idempotentes (<code>GET</code>, <code>PUT</code>, <code>DELETE</code>), ou exija <code>Idempotency-Key</code> em requisições POST.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Sem o tempo de resposta.</b> O <code>HttpClient</code> não tem limite por padrão. Só o de conexão não resolve o caso.</li>
+              <li><b>Gerar uma chave nova em cada tentativa.</b> Para o serviço, seriam cobranças diferentes. A chave é a mesma.</li>
+              <li><b>Criar um <code>HttpClient</code> por chamada.</b> Cada um abre conexões e threads próprias.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -5294,46 +5143,29 @@ if (response.statusCode() == 200) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">HttpClient Moderno, Timeouts e Idempotência</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>HttpClient Nativo (Java 11+)</b>
-                    <p>Substitui bibliotecas externas pesadas e o arcaico HttpURLConnection. Suporta HTTP/1.1, HTTP/2, WebSockets e execuções síncronas e assíncronas (CompletableFuture).</p>
-                  </div>
-                </div>
-                <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>A Regra: sempre com timeout</b>
-                    <p>Configure sempre dois timeouts: ConnectTimeout (no cliente) e RequestTimeout (na requisição). Uma chamada sem timeout pode prender threads da aplicação indefinidamente.</p>
+                    <b>Timeout</b>
+                    <p>Um limite para conectar e outro para responder. Sempre os dois.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Idempotência e Retries Seguros</b>
-                    <p>Métodos GET, PUT e DELETE são idempotentes (podem ser reenviados com segurança em falhas de rede). POST não é idempotente; retries de POST exigem Idempotency-Key no cabeçalho para evitar cobranças duplicadas.</p>
+                    <b>Tentar de novo</b>
+                    <p>Poucas vezes, com espera que cresce e um pouco de sorteio.</p>
                   </div>
                 </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Efeito Dominó por Falta de Timeout em Produção:</b>
-                    <p>Um serviço parceiro de terceiros começou a travar e demorar 60 segundos para responder. Como o cliente HTTP da sua aplicação não tinha timeout configurado, as 200 threads do seu servidor ficaram presas aguardando a resposta, derrubando sua própria API por completo.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Em retries de rede, utilize sempre <strong>Exponential Backoff com Jitter</strong> (variação aleatória). Se centenas de instâncias tentarem o retry no mesmo milissegundo exato, provocarão o 'Thundering Herd' no servidor de destino.</p>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Cobranças</b>
+                    <p>Só repita com a mesma chave de idempotência.</p>
                   </div>
                 </div>
               </div>
@@ -5353,25 +5185,27 @@ if (response.statusCode() == 200) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um gateway de pagamento dispara uma requisição POST de cobrança de R$ 500,00 para o adquirente. Após 5 segundos, a conexão TCP sofre timeout de leitura sem que a resposta HTTP chegue. A transação foi efetuada pelo adquirente, mas o cliente Java não sabe disso.</p>
-                <pre class="te-code"><code>// Código do desenvolvedor júnior
-try {
-    httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+                <p class="te-pergunta">O sistema de pagamentos envia uma cobrança de R$ 500, e o tempo de resposta acaba. O código faz isto:
+
+
+
+A cobrança não leva nenhuma chave.</p>
+                <pre class="te-code"><code class="language-java">try {
+    cliente.send(cobranca, BodyHandlers.ofString());
 } catch (HttpTimeoutException e) {
-    // Retry imediato de POST sem identificador único!
-    httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    cliente.send(cobranca, BodyHandlers.ofString());
 }</code></pre>
-                <p class="te-instrucao">O que ocorreu na conta do cliente final e como essa falha arquitetural deve ser prevenida?</p>
+                <p class="te-instrucao">Qual é o risco?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Timeouts de leitura indicam que a mensagem pode ter sido processada pelo servidor sem confirmação recebida. Reenviar POST sem chave de idempotência duplica cobranças. Com Idempotency-Key, o backend identifica a repetição.">
-                    <span class="te-letter">A</span> O cliente foi cobrado em duplicidade; para retries seguros em métodos POST não idempotentes, deve-se enviar uma Idempotency-Key única.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O tempo acabou para quem esperava, e não para quem processava. Com uma chave igual nas duas, a segunda não cobraria.">
+                    <span class="te-letter">A</span> O cliente ser cobrado duas vezes, se a primeira tiver funcionado.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A camada de rede HTTP/2 não possui semântica transacional sobre regras financeiras do servidor.">
-                    <span class="te-letter">B</span> O protocolo HTTP/2 cancela automaticamente operações financeiras não concluídas quando ocorre timeout de leitura na camada de transporte TLS do cluster.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O Java não compara os pedidos. Ele envia de novo, como o código manda.">
+                    <span class="te-letter">B</span> A segunda falhar sempre, porque o Java bloqueia um pedido repetido.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Clientes HTTP enviam as requisições solicitadas pelo código sem inspecionar ou bloquear payloads repetidos.">
-                    <span class="te-letter">C</span> A JVM identifica a requisição repetida pelo hash do payload JSON e bloqueia o reenvio com DuplicateRequestException no cliente.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O serviço vê duas cobranças comuns. Sem uma chave, não sabe que uma repete a outra.">
+                    <span class="te-letter">C</span> A primeira ser cancelada quando a segunda chega ao mesmo serviço.
                   </button>
                 </div>
 
@@ -5384,12 +5218,12 @@ try {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Qual a diferença entre Connect Timeout e Request Timeout (Read Timeout) em clientes HTTP?</p>
-                  <span class="tf-hint">Dica: Pense na fase de estabelecimento da conexão TCP vs aguardar os bytes de resposta do servidor →</span>
+                  <p class="tf-pergunta">Por que não repetir uma cobrança só porque o tempo de resposta acabou?</p>
+                  <span class="tf-hint">Dica: pense na resposta que se perdeu →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta"><strong>Connect Timeout:</strong> tempo máximo para estabelecer o handshake TCP/TLS com o servidor de destino (falha se o servidor estiver fora do ar).<br><strong>Request/Read Timeout:</strong> tempo máximo para receber os bytes da resposta após a conexão já ter sido estabelecida e a requisição enviada (falha se o servidor travar ou demorar para processar).</p>
+                  <p class="tf-resposta">Porque ela <b>pode ter funcionado</b>. Só repita se as duas levarem a <b>mesma chave de idempotência</b>.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -5405,68 +5239,62 @@ try {
         <div class="th"><h3>Parsing e fronteiras não confiáveis</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">segurança</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um endpoint público que recebia XML de notas fiscais não desativou entidades externas no parser <code>DocumentBuilderFactory</code>. Um atacante enviou um payload malicioso com ataque XXE (XML External Entity) que permitiu a leitura do arquivo <code>/etc/shadow</code> e das variáveis de ambiente de produção contendo as credenciais de banco de dados.</p>
-        </div>
+            <p>O OrderFlow recebe pedidos por uma API. Alguém enviou um com quantidade <b>-3</b>, e o sistema devolveu dinheiro para o cliente. A tela não deixa digitar números negativos, mas a chamada não veio da tela. Em que parte do sistema essa conferência deveria estar?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p><b>Parsing de Fronteira</b> é a conversão e validação de dados não estruturados externos (JSON, XML, form-data, query parameters) em objetos de domínio tipados internos. A regra de segurança número 1 da arquitetura de software estabelece que <b>todo dado que cruza a fronteira do seu processo é não confiável</b> e deve ser validado estrutural e semanticamente antes de tocar qualquer lógica de negócio interna.</p>
-        </div>
+            <p>Na <b>entrada</b>, antes de qualquer regra. Tudo o que vem de fora pode estar errado ou ter sido alterado de propósito: o corpo da requisição, os cabeçalhos, um arquivo, o aviso de outro sistema.</p>
+            <p>O texto recebido vira um objeto com tipos definidos e é conferido. Só o que passar segue adiante. O resto volta com uma explicação.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A cabine de desinfecção e o detector de metais do aeroporto.</b> Você não permite que malas externas cheguem diretamente na cabine do piloto sem passar pelo raio-X da esteira de segurança. O seu banco de dados e suas entidades de domínio são a cabine do piloto; o payload JSON vindo de uma requisição HTTP pública da internet é a mala. O parser (Jackson + Bean Validation) é o raio-X: se a mala trouxer um campo com texto malicioso de 50 megabytes, caracteres de injeção ou valores numéricos negativos ilegais, ela é barrada e destruída na alfândega com código HTTP 400 Bad Request antes de contaminar a aplicação.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É a entrada de um show. O ingresso é conferido na porta, uma vez, e quem está dentro circula sem mostrar de novo. Conferir só no site de vendas não adianta: alguém pode chegar à porta por outro caminho.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>A conferência na entrada cuida de:</p>
             <ul>
-              <li><b>Proteção contra Injeção e Payloads Maliciosos:</b> Barra na entrada dados fora do formato e JSON grande demais. Não substitui as outras defesas: SQL Injection se resolve com <code>PreparedStatement</code>, e XSS, escapando o texto na hora de exibir.</li>
-              <li><b>Falha Rápida e Clara com RFC 9457, que substituiu a 7807 (Problem Details):</b> Retorna respostas JSON padronizadas com a lista exata dos campos que violaram regras de negócio (ex: "email inválido", "valor deve ser maior que zero").</li>
-              <li><b>Desserialização Segura:</b> Evitar a execução remota de código (RCE - Remote Code Execution) através de vulnerabilidades de tipagem polimórfica descontrolada em bibliotecas JSON.</li>
+              <li><b>O que falta:</b> um pedido sem endereço.</li>
+              <li><b>O que não faz sentido:</b> quantidade negativa, e-mail sem arroba.</li>
+              <li><b>O que é grande demais:</b> um nome com dez milhões de letras.</li>
             </ul>
+            <p>As regras do negócio, como "só envia depois de pagar", continuam <a href="#c1">dentro dos objetos</a>.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Proteção da Integridade do Banco de Dados:</b> Impede que registros corrompidos ou incompletos cheguem até a camada de persistência.</li>
-              <li><b>Segurança da Empresa:</b> As maiores vulnerabilidades de segurança da história do Java (como o caso Apache Log4Shell e vulnerabilidades históricas do Jackson) exploraram fronteiras de desserialização não confiáveis.</li>
-            </ul>
+            <p>Porque o resto do código pode confiar no que recebe. Sem isso, cada método precisa conferir tudo de novo, e um dia um deles esquece. E quem errou recebe uma resposta clara, "quantidade precisa ser maior que zero", em vez de um erro 500.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Validação declarativa de fronteira com Jakarta Bean Validation (Hibernate Validator) e Jackson DTOs:</p>
-          <pre><code>// 1. DTO de fronteira imutável (Record) com anotações de validação estritas
-public record CriarUsuarioDTO(
-    @NotBlank(message = "Nome é obrigatório")
-    @Size(min = 3, max = 100, message = "Nome deve ter entre 3 e 100 caracteres")
-    String nome,
-
-    @NotBlank(message = "Email é obrigatório")
-    @Email(message = "Formato de email inválido")
-    String email,
-
-    @NotNull(message = "Idade é obrigatória")
-    @Min(value = 18, message = "Usuário deve ser maior de 18 anos")
-    Integer idade
-) {}
-
-// 2. Configuração defensiva do ObjectMapper (Jackson) para rejeitar lixo desconhecido:
-ObjectMapper mapper = JsonMapper.builder()
-    // Rejeita payloads com campos que não existem no DTO!
-    .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true)
-    // Impede que números decimais virem double, forçando BigDecimal!
-    .configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, true)
-    .build();</code></pre>
-        </div>
+            <p>Descreva o formato em um <a href="#c3"><code>record</code></a> e anote as regras em cada campo:</p>
+            <pre><code class="language-java">public record NovoPedido(
+        @NotBlank @Size(max = 100) String cliente,
+        @NotBlank @Email String email,
+        @NotNull @Positive Integer quantidade) {
+}</code></pre>
+            <p>No Spring, o <code>@Valid</code> liga a conferência:</p>
+            <pre><code class="language-java">@PostMapping("/pedidos")
+public ResponseEntity&lt;Void&gt; criar(@Valid @RequestBody NovoPedido novo) {
+    service.criar(novo);
+    return ResponseEntity.status(HttpStatus.CREATED).build();
+}</code></pre>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O perigo da <b>Desserialização Polimórfica</b> desgovernada:</p>
-          <p>Quando um parser JSON permite tipagem polimórfica genérica (como <code>enableDefaultTyping()</code> no Jackson antigo), o payload pode especificar o nome da classe: <code>{"@class": "com.sun.rowset.JdbcRowSetImpl", "dataSourceName": "ldap://hacker.com/malware"}</code>. O Jackson lê a classe, usa reflexão para instanciar e invoca setters que abrem conexões de rede JNDI/LDAP externas. Isso permite que o atacante force a JVM a baixar e executar bytecode malicioso. Por isso, <b>nunca habilite tipagem polimórfica global</b> em APIs públicas.</p>
-        </div>
+            <p>Chega um pedido com quantidade -3:</p>
+            <ol>
+              <li>A biblioteca <b>Jackson</b> lê o JSON e cria um <code>NovoPedido</code>. Se a quantidade fosse "abc", já pararia aqui.</li>
+              <li>O <code>@Valid</code> confere as anotações. O <code>@Positive</code> recusa o -3.</li>
+              <li>O Spring responde com o código <b>400</b>, que significa "o erro está no que você enviou".</li>
+              <li>O método <code>criar</code> nem é chamado.</li>
+            </ol>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -5476,33 +5304,37 @@ ObjectMapper mapper = JsonMapper.builder()
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Parse Frágil e Permissivo (Inseguro)</div>
-              <pre><code>// ❌ Aceita qualquer JSON solto
-// Não valida campos obrigatórios nem tamanhos
-Map&lt;String, Object&gt; payload = mapper.readValue(json, Map.class);
-String nome = (String) payload.get("nome"); // Sujeito a NPE e Cast!</code></pre>
+            <p>Um cuidado comum é não receber direto a classe que vai para o banco:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Aceita campos demais</div><pre><code class="language-java">@PostMapping("/clientes")
+void criar(@RequestBody Cliente c) {
+    repo.save(c);
+}
+
+// alguém envia:
+// {"nome":"Ana","admin":true}</code></pre></div>
+              <div class="depois"><div class="lab">Só o que você permite</div><pre><code class="language-java">record NovoCliente(
+        @NotBlank String nome) {}
+
+@PostMapping("/clientes")
+void criar(
+        @Valid @RequestBody
+        NovoCliente novo) {
+    repo.save(
+            new Cliente(novo.nome()));
+}</code></pre></div>
             </div>
-            <div class="depois">
-              <div class="lab">DTO Tipado com Bean Validation (Seguro)</div>
-              <pre><code>// ✅ O Spring / Validator rejeita com 400 Bad Request
-// antes do método do controller ser invocado!
-@PostMapping("/usuarios")
-public ResponseEntity&lt;Void&gt; criar(@Valid @RequestBody CriarUsuarioDTO dto) {
-    service.cadastrar(dto);
-    return ResponseEntity.created(uri).build();
-}</code></pre>
-            </div>
+            <p>No segundo, não há onde colocar o <code>admin</code>.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>Ataque de Negação de Serviço por JSON Bombs (Billion Laughs / Deeply Nested JSON):</b> Um atacante envia um JSON válido com 10.000 colchetes aninhados <code>[[[[[...]]]]]</code>. O parser tradicional usa recursão na pilha para descer os nós e estoura um <code>StackOverflowError</code> fatal na JVM, derrubando a thread. <i>Solução:</i> O Jackson moderno (2.15+) possui limites estritos de segurança por padrão (<code>StreamReadConstraints.builder().maxNestingDepth(1000).build()</code>). Mantenha suas dependências sempre atualizadas.</li>
-            <li><b>Uso da Serialização Nativa do Java (<code>ObjectInputStream</code>):</b> Nunca, sob nenhuma hipótese arquitetural moderna, use a serialização nativa do Java (<code>Serializable</code> com <code>readObject()</code>) para receber dados da rede ou de filas públicas. Os próprios arquitetos do Java já a chamaram de erro de projeto, pela facilidade de montar cadeias de classes que executam código arbitrário. Use JSON, Protobuf ou Avro com esquemas estritos.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Conferir só na tela.</b> Qualquer um pode chamar a API sem passar por ela.</li>
+              <li><b>Esquecer o <code>@Valid</code>.</b> As anotações ficam ali, e nada é conferido.</li>
+              <li><b>Ler objetos Java vindos da rede com <code>ObjectInputStream</code>.</b> Um conteúdo preparado pode executar código no seu servidor. Use JSON.</li>
+              <li><b>Ler XML sem proteção.</b> Na configuração padrão, ele pode mandar o servidor abrir arquivos. Desligue as entidades externas.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -5510,46 +5342,29 @@ public ResponseEntity&lt;Void&gt; criar(@Valid @RequestBody CriarUsuarioDTO dto)
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Parsing Defensivo e Validação de Fronteiras</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Fronteiras Não Confiáveis</b>
-                    <p>Qualquer dado recebido de fora (JSON de APIs, headers, parâmetros de URL, webhooks) deve ser considerado potencialmente hostil e validado na porta de entrada.</p>
+                    <b>Tudo de fora é suspeito</b>
+                    <p>Confira na entrada, mesmo que a tela já confira.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Bean Validation (Jakarta Validation)</b>
-                    <p>Adote validação declarativa (@NotNull, @Size, @Pattern, @Positive) no DTO de entrada. Nunca permita que dados brutos e não saneados cheguem às classes de domínio.</p>
+                    <b>Um objeto para a entrada</b>
+                    <p>Só com os campos que você aceita.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Jackson Seguro e Tolerante a Falhas</b>
-                    <p>Configure o ObjectMapper para ignorar campos desconhecidos (FAIL_ON_UNKNOWN_PROPERTIES = false) se você deseja permitir que o payload evolua sem quebrar versões antigas do cliente.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Vulnerabilidade Crítica de Deserialização Polimórfica:</b>
-                    <p>Habilitar <code>enableDefaultTyping()</code> no Jackson ObjectMapper abre as portas para ataques de execução remota de código (RCE). Atacantes enviam JSONs com classes maliciosas no campo de tipo (gadget chains) que a JVM instancia e executa na hora.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Valide formato na borda da aplicação (Controllers/Gateways) e valide regras de negócio no núcleo do domínio (Entidades/Use Cases). Separar DTO de entrada de Entidade interna é a melhor defesa arquitetural.</p>
+                    <b>Resposta 400</b>
+                    <p>Diz a quem chamou o que precisa ser corrigido.</p>
                   </div>
                 </div>
               </div>
@@ -5569,27 +5384,24 @@ public ResponseEntity&lt;Void&gt; criar(@Valid @RequestBody CriarUsuarioDTO dto)
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um serviço bancário recebe solicitações de PIX via JSON. Um invasor enviou um payload malicioso com valor negativo ('-500.00'), e o código realizou o débito sem validar:</p>
-                <pre class="te-code"><code>public record PixRequest(String chaveDestino, BigDecimal valor) {}
+                <p class="te-pergunta">O sistema de pagamentos recebe transferências. Alguém enviou o valor <b>-500</b>, e o saldo dele aumentou:</p>
+                <pre class="te-code"><code class="language-java">public record Transferencia(String destino, BigDecimal valor) {}
 
-// Endpoint Controller
-@PostMapping("/pix")
-public ResponseEntity&lt;?> transferir(@RequestBody PixRequest req) {
-    // Sem @Valid e sem validação de valor!
-    contaService.debitar(req.valor()); // Subtrair valor negativo soma saldo na conta!
-    return ResponseEntity.ok().build();
+@PostMapping("/transferencias")
+void transferir(@RequestBody Transferencia t) {
+    conta.debitar(t.valor());
 }</code></pre>
-                <p class="te-instrucao">Como aplicar o padrão de parsing defensivo na borda para rejeitar essa requisição antes de atingir a lógica de negócio?</p>
+                <p class="te-instrucao">Como barrar isso na entrada?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Essa diretiva trata formatação de zeros à esquerda em números, sem validar regras de valores positivos ou limites.">
-                    <span class="te-letter">A</span> Configurar o parser Jackson com a flag JsonParser.Feature.ALLOW_NUMERIC_LEADING_ZEROS no objectMapper.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Perde a conferência do tipo e não barra o negativo, que continuaria passando.">
+                    <span class="te-letter">A</span> Trocar o tipo do valor por <code>String</code> e converter depois, no serviço.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="A validação de borda com Bean Validation intercepta dados inconsistentes antes de atingir as camadas de domínio. Combinar @Valid no controller com anotações de restrição rejeita entradas espúrias com HTTP 400.">
-                    <span class="te-letter">B</span> Anotar o DTO com @NotNull e @Positive do Jakarta Validation e o parâmetro com @Valid no Controller, retornando HTTP 400 antes de acionar o serviço.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O pedido volta com o código 400, e a conta não é tocada. Vale conferir também dentro de `debitar`.">
+                    <span class="te-letter">B</span> Anotar o valor com <code>@NotNull</code> e <code>@Positive</code> e usar <code>@Valid</code> no método.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Rebaixar a tipagem do contrato para String perde segurança estática e gera código defensivo manual disperso.">
-                    <span class="te-letter">C</span> Substituir tipos numéricos por String genérica no payload e validar manualmente com blocos try/catch no domínio.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ajuda quem digitou errado, mas quem chama a API direto não passa pela tela.">
+                    <span class="te-letter">C</span> Tirar o sinal de menos da tela onde o cliente digita o valor.
                   </button>
                 </div>
 
@@ -5602,12 +5414,12 @@ public ResponseEntity&lt;?> transferir(@RequestBody PixRequest req) {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que a configuração 'DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES = false' do Jackson faz e por que ela é tão importante em microsserviços?</p>
-                  <span class="tf-hint">Dica: Pense na evolução de contratos e versionamento de APIs entre times diferentes →</span>
+                  <p class="tf-pergunta">Por que conferir os dados na entrada da API, se a tela já confere?</p>
+                  <span class="tf-hint">Dica: pense em quem chega à porta por outro caminho →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Por padrão, o Jackson lança <code>UnrecognizedPropertyException</code> se o JSON contiver campos que não existem no DTO Java. Desabilitar essa flag permite que o serviço que envia adicione novos campos sem derrubar o serviço que consome, garantindo <strong>compatibilidade reversa e tolerância a mudanças de contrato</strong> (Postel's Law).</p>
+                  <p class="tf-resposta">Porque qualquer um pode <b>chamar a API sem passar pela tela</b>. A entrada é o último lugar antes das suas regras.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>

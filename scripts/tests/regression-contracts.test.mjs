@@ -437,3 +437,28 @@ test('16. aula.css e aula.js mudaram: a versão no endereço muda junto', () => 
   }
   assert.deepEqual(erros, []);
 });
+
+test('17. Cada animação da página tem a sua cena, e cada cena só cita caixas que existem', async () => {
+  const vm = await import('node:vm');
+  const erros = [];
+  for (const nome of fs.readdirSync(path.join(RAIZ, 'assets/js/animacoes'))) {
+    const pagina = nome.replace('.js', '.html');
+    const html = fs.readFileSync(path.join(RAIZ, 'trilhas', pagina), 'utf8');
+    const janela = {};
+    vm.runInNewContext(fs.readFileSync(path.join(RAIZ, 'assets/js/animacoes', nome), 'utf8'), { window: janela });
+    const naPagina = [...html.matchAll(/data-anim="([^"]+)"/g)].map((m) => m[1]).sort();
+    assert.deepEqual(naPagina, Object.keys(janela.ANIMACOES).sort(), pagina);
+    for (const [id, cena] of Object.entries(janela.ANIMACOES)) {
+      for (const c of cena.v ? cena.v.map((v) => ({ ...cena, ...v[1] })) : [cena]) {
+        const existe = (k) => { if (!c.n[k]) erros.push(`${pagina} ${id}: caixa "${k}"`); };
+        (c.l || []).forEach((l) => l.split('-').forEach(existe));
+        for (const p of c.p) {
+          if (!p.d) erros.push(`${pagina} ${id}: passo sem legenda`);
+          [p.antes, p.depois].forEach((e) => Object.keys(e || {}).forEach(existe));
+          (p.go || []).forEach((g) => g.split(' + ').forEach((m) => m.trim().split('|')[0].split('>').forEach(existe)));
+        }
+      }
+    }
+  }
+  assert.deepEqual(erros, []);
+});

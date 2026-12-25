@@ -6,7 +6,7 @@
 
 - Ele aprovou seguir a ordem sugerida na revisão do conteúdo: banco de dados, IA, Azure e o resto. Nove tópicos novos: `java#g8` e `#g9` (tabelas e consultas), `spring#e7`, `#e8`, `#e9` e `#h10` (JPA, paginação, Flyway, WireMock e OpenAPI), `docker-kubernetes#f5` e `#j6` (Job/CronJob, Argo CD e Gateway API) e `system-design#j3` (entrevista com erros e correções).
 - **IA:** OrderFlow AI usa Java 25, Spring Boot 4.1 e Spring AI 2.1.1. O projeto foi montado e executado com um modelo simulado. O que mudou: propriedades sem `.options`, `base-url` terminando em `/v1`, memória com `SessionAdvisors` (o `ChatMemory` está obsoleto desde a 2.1), `.options()` recebe o builder, artefato `spring-ai-vector-store-advisor`. O servidor MCP 2.1.1 só atende em `/mcp` com `spring.ai.mcp.server.protocol: STREAMABLE` escrito.
-- **Nuvem:** 25 tópicos têm um trecho "Na Azure" no fim de "Como usar". Os comandos `az` foram conferidos com `--help` da CLI 2.94 (não executados em uma conta).
+- **Nuvem:** 28 tópicos têm um trecho "Na Azure" no fim de "Como usar". Os comandos `az` foram conferidos com `--help` da CLI 2.94 (não executados em uma conta).
 - **Selo "opcional"** nos tópicos que podem ficar para depois (Java `j8`; Spring `g8`, `h8`; Mensageria `kf9` a `kf11`; IA, parte do capítulo 2B; 11 dos 17 sistemas de System Design). Os outros seis têm "comece por este".
 - Pendente de decisão: juntar os assuntos repetidos (idempotência, saga, timeout e retry).
 

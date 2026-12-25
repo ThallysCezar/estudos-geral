@@ -589,6 +589,7 @@ aws ec2 describe-instances \
 # Sábado: devolver
 aws ec2 terminate-instances --instance-ids i-0123456789abcdef0</code></pre>
           <p>Para rodar, você precisa de uma conta com acesso configurado. A máquina pode gerar cobrança enquanto estiver ligada, então termine sempre pelo último comando.</p>
+            <p>Antes de criar qualquer coisa em uma conta sua, ligue um alerta de gasto, com um valor baixo. É a primeira configuração a fazer. Ele não desliga nada, mas avisa em horas o que você só descobriria na fatura.</p>
         </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -599,6 +600,8 @@ aws ec2 terminate-instances --instance-ids i-0123456789abcdef0</code></pre>
             <li><b>Separa uma parte dele</b> para você: processador, memória, disco e rede. Essa parte é a <b>máquina virtual</b>, e o mesmo servidor físico pode ter várias, de clientes diferentes.</li>
             <li><b>Liga a máquina.</b> A resposta chega antes de ela terminar de ligar. Por isso o segundo comando confere o estado, que passa de <code>pending</code> para <code>running</code>.</li>
           </ol>
+            <p>Repare no que ainda ficou com a equipe. A máquina chega ligada, e vazia. Ninguém instalou o Java, copiou o OrderFlow nem avisou os clientes de que existe um segundo endereço. O provedor resolveu a parte que levava semanas, que era conseguir a máquina. As outras ainda precisam ser feitas, e é por isso que a equipe pediu na quinta, e não na sexta às 18h.</p>
+            <p>Boa parte dos próximos assuntos trata dessas sobras: quem instala, quem divide os pedidos entre as duas, onde ficam os dados.</p>
         </div>
           </div>
         </div>
@@ -797,6 +800,7 @@ ENTRYPOINT ["java", "-jar", "app.jar"]</code></pre>
             <p><b>Na Azure</b>, esse serviço se chama Container Apps, e o comando também aceita o código direto:</p>
             <pre><code class="language-bash">az containerapp up --name orderflow --resource-group orderflow \
   --location brazilsouth --source .</code></pre>
+            <p>Não precisa ser uma escolha só para a empresa inteira. O OrderFlow pode rodar em PaaS, usar um banco gerenciado e ainda ter uma máquina comum para um programa antigo que exige uma versão específica do sistema. Decida por parte, começando sempre pela opção que dá menos trabalho.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -807,6 +811,8 @@ ENTRYPOINT ["java", "-jar", "app.jar"]</code></pre>
               <li>Cria um endereço e passa a encaminhar as requisições para o container.</li>
               <li>Se chegam mais requisições, inicia outros containers iguais. Se elas param, desliga os que sobram.</li>
             </ol>
+            <p>O que a equipe perde ao não ver a máquina? O acesso para investigar. Não dá para entrar nela e olhar o que está acontecendo. Tudo o que você vai saber de um container que já foi desligado é o que ele escreveu para fora: os logs e as métricas. Por isso, em PaaS, escrever bons logs deixa de ser capricho.</p>
+            <p>O outro limite é o formato. A plataforma espera um programa que responde a requisições e aguenta ser desligado. Um sistema que mantém uma conexão aberta por horas, ou que só funciona com uma cópia, vai brigar com ela.</p>
           </div>
           </div>
         </div>
@@ -974,6 +980,7 @@ aws s3api get-public-access-block --bucket orderflow-comprovantes</code></pre>
             <p><b>Na Azure</b>, a pasta se chama container e fica dentro de uma conta de armazenamento. O bloqueio é feito na conta e vale para todas as pastas dela:</p>
             <pre><code class="language-bash">az storage account update --name orderflowarquivos \
   --resource-group orderflow --allow-blob-public-access false</code></pre>
+            <p>Para cada serviço novo, escreva duas linhas: "eles cuidam de" e "nós cuidamos de". Depois, para cada item do lado de vocês, um nome. "Alguém confere os backups" quer dizer que ninguém confere.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -984,6 +991,8 @@ aws s3api get-public-access-block --bucket orderflow-comprovantes</code></pre>
               <li><b>Provedor:</b> lê o disco e entrega o arquivo, como você mandou.</li>
             </ol>
             <p>O provedor fez a parte dele nas etapas 1 e 3. Ele obedeceu à etapa 2.</p>
+            <p>Volte ao começo do caso: o cliente "trocou um número no endereço". Mesmo com o bucket fechado, o mesmo erro pode acontecer no código. Se o OrderFlow criasse o link para qualquer <code>pedidoId</code>, sem comparar o dono, bastaria trocar o número na chamada da API. A pasta estaria perfeita, e o vazamento seria igual. Fechar o bucket corrige uma porta, e a comparação com o cliente logado corrige a outra.</p>
+            <p>O link temporário também tem um limite. Durante os cinco minutos, quem o receber consegue abrir. Se o cliente mandar para alguém, a AWS não vai perguntar quem é.</p>
           </div>
           </div>
         </div>
@@ -1165,6 +1174,7 @@ aws ec2 describe-instances \
             <pre><code class="language-bash">az vm create --resource-group orderflow --name orderflow-2 \
   --image Ubuntu2404 --size Standard_B2s --location brazilsouth --zone 2 \
   --admin-username equipe --generate-ssh-keys</code></pre>
+            <p>E quando vale uma segunda região? Pergunte quanto custa uma hora parada e compare com o preço de manter a cópia o ano todo. Regiões inteiras param raramente. Para a maioria das empresas, uma cópia dos dados em outra região e um roteiro para subir tudo lá em algumas horas já basta.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1176,6 +1186,8 @@ aws ec2 describe-instances \
               <li>Quando a energia volta e a máquina 1 responde de novo, ele volta a dividir.</li>
             </ol>
             <p>As zonas de uma região ficam perto o bastante para trocar dados em poucos milissegundos. Por isso o banco de dados também pode ter uma cópia em outra zona.</p>
+            <p>E o que acontece com quem estava comprando naquele instante? As requisições que estavam na máquina 1 se perdem. O balanceador também leva alguns segundos para perceber a queda, porque espera algumas respostas falharem antes de decidir. Nesse intervalo, parte dos clientes vê um erro. Alta disponibilidade encurta a falha de horas para segundos, e não a elimina. Por isso o clique repetido na compra ainda precisa ser seguro.</p>
+            <p>Mais zonas também mudam a conta da folga. Com duas, cada uma precisa aguentar tudo sozinha, então você paga o dobro do necessário. Com três, cada uma precisa aguentar metade, e sobra menos máquina parada.</p>
             <figure class="anim" data-anim="a4"><figcaption>Veja acontecer: falta energia em um datacenter<span>São duas máquinas nos dois casos. Muda o lugar.</span></figcaption></figure>
           </div>
           </div>
@@ -1359,6 +1371,7 @@ az vm create --resource-group orderflow --name orderflow-1 \
   --admin-username equipe --generate-ssh-keys</code></pre>
             <p>As perguntas são as mesmas nos dois: qual imagem e qual tamanho. O Azure pede também um <b>grupo de recursos</b>, que é uma pasta para juntar o que pertence ao mesmo projeto.</p>
             <p>Daqui em diante, o trecho <b>Na Azure</b> mostra o par de cada assunto. Ele aparece onde o nome ou o jeito de fazer muda, e ajuda quem vai fazer a prova AZ-900.</p>
+            <p>Ao estudar um provedor novo, comece pelas permissões, e não pelas máquinas. É a parte em que a tabela menos ajuda, e nada funciona sem ela. Quando você souber responder "como o OrderFlow prova quem é, aqui?", o resto anda rápido.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1369,6 +1382,8 @@ az vm create --resource-group orderflow --name orderflow-1 \
               <li>As aplicações conversam pelos mesmos protocolos, como HTTP.</li>
             </ol>
             <p>Por isso a imagem de container do OrderFlow roda nos três sem mudar o código. O que muda é o que está em volta dela: permissões, rede e comandos.</p>
+            <p>A interface do código dá trabalho, e vale pensar se ela compensa. Para o comprovante, sim: são poucas operações, guardar e ler, iguais nos dois lados. Já para uma fila ou um banco próprio de um provedor, uma interface comum só consegue oferecer o que os dois têm. Você pagaria pelo serviço completo e usaria a metade.</p>
+            <p>O maior trabalho da mudança costuma nem estar no código. São os dados. Copiar alguns terabytes leva dias, e o provedor antigo cobra pela saída. Durante a cópia, os clientes continuam enviando comprovantes, e alguém precisa decidir onde os novos ficam.</p>
           </div>
           </div>
         </div>
@@ -1587,6 +1602,7 @@ gcloud run jobs create orderflow-relatorio \
   --task-timeout 2h
 
 gcloud run jobs execute orderflow-relatorio --region southamerica-east1</code></pre>
+            <p>Se o relatório passar a levar quatro horas, ele não precisa ir para uma máquina virtual. Antes, veja se dá para dividir: um pedaço por região ou por semana, cada um em uma execução. Além de caber no limite, uma falha faz repetir só um pedaço.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1596,6 +1612,8 @@ gcloud run jobs execute orderflow-relatorio --region southamerica-east1</code></
               <li><b>Container gerenciado:</b> o sistema já está de pé. O provedor baixa a imagem e inicia a aplicação.</li>
               <li><b>Função:</b> o provedor inicia o seu código quando o evento chega, guarda o ambiente por um tempo e desliga se nada mais chegar.</li>
             </ol>
+            <p>Essa diferença explica também quem acorda de madrugada. Quando a máquina virtual enche o disco, é a equipe que resolve. No container gerenciado, o disco da máquina é problema do provedor, e o seu é a aplicação que não inicia. Na função, resta o código e os limites. Ao descer pela régua, você troca problemas de máquina por problemas de limite: tempo máximo, memória, quantidade ao mesmo tempo.</p>
+            <p>Por isso, leia a página de limites do serviço antes de escolher. É curta, e costuma decidir sozinha.</p>
           </div>
           </div>
         </div>
@@ -1793,6 +1811,7 @@ az monitor autoscale rule create --resource-group orderflow \
   --autoscale-name orderflow \
   --condition "Percentage CPU &lt; 30 avg 5m" --scale in 1</code></pre>
             <p>Esquecer a segunda regra é comum. O sistema cresce no pico e nunca mais diminui.</p>
+            <p>De onde vem o alvo de 60%? Do tempo de reação. Se uma máquina nova leva 4 minutos para ficar pronta, e o movimento pode crescer 50% nesse tempo, quem está em 60% chega a 90% e aguenta. Com o alvo em 80%, passaria de 100%. Meça os seus dois números e refaça a conta.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1805,6 +1824,8 @@ az monitor autoscale rule create --resource-group orderflow \
               <li>Só então o balanceador manda pedidos para ela.</li>
             </ol>
             <p>Entre o passo 1 e o 5 passam alguns minutos. É o tempo que as máquinas antigas precisam aguentar sozinhas.</p>
+            <p>Na descida, a pressa atrapalha. Se uma máquina sai logo que o movimento cai e ele volta dois minutos depois, outra precisa ser criada, e o grupo fica nesse vai e vem. Por isso o provedor cresce depressa e diminui devagar, esperando vários minutos antes de retirar. Custa um pouco mais e evita sustos.</p>
+            <p>Nem todo problema aparece no processador. Se as máquinas esperam o banco, o processador fica em 20%, os clientes esperam, e a regra não faz nada. Pior seria se fizesse: mais máquinas mandariam ainda mais trabalho a um banco que já não dá conta.</p>
             <figure class="anim" data-anim="b2"><figcaption>Veja acontecer: a sexta de promoção<span>Acompanhe a barra do processador.</span></figcaption></figure>
           </div>
           </div>
@@ -1982,6 +2003,7 @@ public void miniatura(
         @BindingName("nome") String nome) {
     // cria a miniatura
 }</code></pre>
+            <p>Olhe para a memória com atenção: na Lambda, é ela que define também quanto processador você recebe. Com 512 MB, a miniatura pode levar 4 segundos. Com 1.024 MB, 2 segundos. O preço por segundo dobra, o tempo cai pela metade, e a conta fica quase igual. Teste três tamanhos antes de escolher.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1994,6 +2016,8 @@ public void miniatura(
               <li>Se nada mais chega, ele é desligado.</li>
             </ol>
             <p>Se cem comprovantes chegam juntos, o provedor cria cem ambientes.</p>
+            <p>Os cem ambientes de uma vez parecem um presente, e às vezes são o problema. Se a função chama o banco ou um parceiro, cem chamadas chegam juntas a quem não cresce do mesmo jeito. Dá para limitar quantas execuções acontecem ao mesmo tempo. As outras esperam na fila do próprio serviço, e a miniatura sai alguns segundos depois. Ninguém nota.</p>
+            <p>E se a função falhar? Para eventos como o do bucket, a AWS tenta de novo, em geral mais duas vezes, e depois descarta. Configure para onde vão os que falharam. Sem isso, um comprovante estranho fica sem miniatura, e o único sinal é um log que ninguém abriu.</p>
             <figure class="anim" data-anim="b3"><figcaption>Veja acontecer: a partida a frio<span>Compare o primeiro comprovante com o segundo.</span></figcaption></figure>
           </div>
           </div>
@@ -2181,6 +2205,7 @@ kubectl apply -f pedidos.yaml</code></pre>
             <p>O <code>kubectl</code> e os arquivos são os mesmos de um cluster feito em casa. Mudou quem mantém o outro lado de pé.</p>
             <p><b>Na Azure</b>, o serviço se chama AKS. Só muda o primeiro comando. Os outros são iguais:</p>
             <pre><code class="language-bash">az aks get-credentials --resource-group orderflow --name orderflow</code></pre>
+            <p>Antes de adotar, faça uma pergunta: que problema temos hoje que o container gerenciado não resolve? "Quatro equipes publicando sem se atrapalhar" é uma boa resposta. "Todo mundo usa" não é. Voltar atrás depois significa mexer em cada serviço.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -2192,6 +2217,8 @@ kubectl apply -f pedidos.yaml</code></pre>
               <li>Se o serviço precisa receber tráfego de fora, o cluster pede um balanceador ao provedor.</li>
             </ol>
             <p>Se o control plane parar por um momento, os containers que já rodam continuam atendendo. O que para é publicar e corrigir, como no domingo do caso.</p>
+            <p>Por que uma pequena equipe sofre mais com isso? Porque o trabalho não diminui com o tamanho. Atualizar um cluster exige ler o que mudou, testar e trocar os nós, tenha ele dois serviços ou duzentos. Dividido por quatro equipes, é um custo aceitável. Para três pessoas com uma aplicação, é uma parte grande do mês.</p>
+            <p>A atualização merece um cuidado especial. Ao trocar um nó, os containers dele são desligados e recriados em outro. Se as três cópias de pedidos estiverem no mesmo nó, o serviço para. Espalhe as cópias entre os nós e diga ao cluster quantas precisam continuar de pé.</p>
           </div>
           </div>
         </div>
@@ -2395,6 +2422,7 @@ aws ec2 describe-vpcs --query "Vpcs[].[Tags[?Key=='Name']|[0].Value,CidrBlock]" 
             <pre><code class="language-bash">az network vnet create --resource-group orderflow --name orderflow \
   --address-prefixes 10.20.0.0/16 \
   --subnet-name aplicacao --subnet-prefixes 10.20.1.0/24</code></pre>
+            <p>Um plano simples cabe em uma planilha: um <code>/16</code> para cada sistema em cada ambiente, em ordem. <code>10.20</code> para o OrderFlow em produção, <code>10.21</code> para o de teste, <code>10.22</code> para o próximo. Sobra muito espaço, e isso é de propósito: endereço privado é de graça, e refazer uma rede não é.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -2406,6 +2434,7 @@ aws ec2 describe-vpcs --query "Vpcs[].[Tags[?Key=='Name']|[0].Value,CidrBlock]" 
               <li>No destino, o provedor confere a etiqueta e só entrega para uma máquina da mesma rede.</li>
             </ol>
             <p>Ao ligar duas redes suas, o provedor precisa decidir pelo endereço para qual delas mandar. Com endereços repetidos, ele não tem como.</p>
+            <p>Dava para ligar as duas redes mesmo com endereços repetidos? Dá para contornar: uma tradução no meio faz cada lado enxergar o outro com endereços falsos. Funciona, e daqui a dois anos alguém vai passar uma tarde tentando entender por que o endereço no log não existe em lugar nenhum. Outra saída é não ligar as redes inteiras, e expor só o serviço de estoque por um endereço privado. Se o OrderFlow precisa de uma API, e não da rede toda, essa costuma ser a melhor.</p>
           </div>
           </div>
         </div>
@@ -2598,6 +2627,7 @@ resource "aws_route_table" "banco" {
             <pre><code class="language-bash">az network vnet subnet update --resource-group orderflow \
   --vnet-name orderflow --name aplicacao --nat-gateway saida</code></pre>
             <p>Em textos antigos, a máquina saía para a internet sem nada disso. Nas redes criadas depois de março de 2026, a saída precisa ser configurada.</p>
+            <p>Para descobrir onde a conexão para, vá por partes, a partir da própria aplicação. O nome vira um endereço? Então o DNS está certo. A conexão fica esperando até desistir? Olhe rotas e firewall. Ela é recusada na hora? O caminho existe, e o programa do outro lado não está ouvindo.</p>
           </div>
 
             <div class="vpc-lab" id="vpcLab">
@@ -2649,6 +2679,8 @@ resource "aws_route_table" "banco" {
               <li>O NAT consulta a anotação e devolve a resposta à aplicação.</li>
             </ol>
             <p>Se alguém de fora tenta iniciar uma conversa, não há anotação nenhuma, e o pacote é descartado. O simulador acima mostra esses caminhos.</p>
+            <p>A distinção confunde porque a rota tem dois sentidos. Para o cliente chegar ao balanceador, é preciso ter o caminho para fora e também um endereço público. Uma máquina na sub-rede pública sem endereço público não é alcançada, e também não consegue sair. Já o NAT resolve só a saída, porque ele fala em nome da aplicação e nunca aceita quem não foi chamado.</p>
+            <p>E o banco, por que nem saída tem? Porque, se alguém conseguir executar um comando nele, não terá para onde mandar os dados. A falta de saída também protege.</p>
           </div>
           </div>
         </div>
@@ -2861,6 +2893,7 @@ resource "aws_vpc_security_group_egress_rule" "saida_da_aplicacao" {
   --source-asgs aplicacao --destination-asgs banco \
   --destination-port-ranges 5432</code></pre>
             <p>Falta negar o resto. Por padrão, o NSG deixa as máquinas da mesma rede conversarem entre si.</p>
+            <p>Quando receber um sistema pronto, comece por uma pergunta: quais regras aceitam <code>0.0.0.0/0</code>? Deveria sobrar só a porta 443 do balanceador. Para entrar em uma máquina, prefira o Session Manager da AWS, que não precisa de nenhuma porta aberta. Assim, a regra da porta 22 nem precisa existir.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -2878,6 +2911,7 @@ resource "aws_vpc_security_group_egress_rule" "saida_da_aplicacao" {
             <tr><td><b>Regras Suportadas</b></td><td>Apenas permissão (Allow)</td><td>Permissão e Bloqueio (Allow & Deny com ordem numérica)</td></tr>
             <tr><td><b>Portas Efêmeras</b></td><td>Não precisa configurar</td><td>Obrigatório liberar 1024-65535 para retorno de pacotes</td></tr>
           </table>
+            <p>A regra por grupo tem um limite: ela confia na máquina, e não em quem está usando a máquina. Se alguém invade a aplicação, entra pelo caminho autorizado, porque a aplicação pode falar com o banco. Por isso a senha do banco e as permissões do usuário continuam importando. O grupo de segurança impede que o invasor pule do sistema de estoque direto para o banco de pedidos, e isso já reduz bastante o que ele alcança.</p>
             <figure class="anim" data-anim="c3"><figcaption>Veja acontecer: a máquina que acabou de nascer<span>Compare as duas regras.</span></figcaption></figure>
           </div>
           </div>
@@ -3065,6 +3099,7 @@ resource "aws_vpc_security_group_egress_rule" "saida_da_aplicacao" {
   }
 }</code></pre>
             <p><b>Na Azure</b>, há dois serviços, e a prova AZ-900 costuma misturar os nomes. O <b>Application Gateway</b> entende HTTP e escolhe pelo endereço da página. O <b>Load Balancer</b> só repassa conexões, sem olhar o que há dentro. Para o OrderFlow, serve o primeiro.</p>
+            <p>Os números do teste são uma troca. Três falhas a cada 15 segundos dão uns 45 segundos de clientes recebendo erro de uma máquina parada. Com 5 segundos e duas falhas, seriam 10, mas uma pausa curta do Java já tiraria uma máquina boa. Comece pelo mais lento e aperte só se esses segundos fizerem falta.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3076,6 +3111,8 @@ resource "aws_vpc_security_group_egress_rule" "saida_da_aplicacao" {
               <li>Quando a máquina volta e acerta dois testes, entra na lista de novo.</li>
             </ol>
             <p>No dia do banco lento, isso aconteceu com as oito juntas, porque o teste de todas dependia dele.</p>
+            <p>Mas então a máquina que perdeu só a própria conexão com o banco continua recebendo clientes? Continua, e esse é o preço. Se ela for a única com problema, uma parte dos clientes vê erro até alguém agir. Algumas equipes resolvem com um alarme por máquina: se só uma tem muitos erros, ela é trocada. O teste de saúde fica simples, e a decisão mais difícil fica com quem enxerga as oito.</p>
+            <p>O AWS ALB tem ainda uma proteção: se todas falham no teste, ele volta a mandar para todas, porque uma tentativa é melhor do que nenhuma. O caso do começo depende de configuração e do tipo de balanceador, então não conte com isso.</p>
             <figure class="anim" data-anim="c4"><figcaption>Veja acontecer: o teste que derrubou tudo<span>O banco fica lento nos dois casos.</span></figcaption></figure>
           </div>
           </div>
@@ -3241,6 +3278,7 @@ public ResponseEntity&lt;byte[]&gt; foto(@PathVariable Long id) {
             .body(fotos.buscar(id));
 }</code></pre>
             <p><b>Na Azure</b>, o DNS se chama Azure DNS, e a CDN se chama Front Door. O cabeçalho da sua aplicação é o mesmo.</p>
+            <p>Olhe a taxa de acerto da CDN. Se só 40% dos pedidos encontram uma cópia, algo está impedindo. O motivo mais comum é um parâmetro no endereço, como <code>?origem=email</code>, que faz a mesma foto parecer centenas de arquivos diferentes. Configure quais parâmetros contam.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3252,6 +3290,8 @@ public ResponseEntity&lt;byte[]&gt; foto(@PathVariable Long id) {
               <li>A próxima pessoa de Lisboa recebe a cópia. Isso se chama <b>hit</b>.</li>
               <li>Quando o prazo do <code>Cache-Control</code> vence, o ponto volta a perguntar a São Paulo.</li>
             </ol>
+            <p>E o que não pode ser guardado, como o carrinho? A CDN ainda ajuda um pouco. O navegador abre a conexão com o ponto perto dele, e o ponto usa uma conexão já aberta com São Paulo. As várias idas e voltas para começar a conversa ficam curtas, e só a pergunta atravessa o oceano. Os 200 milissegundos continuam, mas uma vez, e não quatro.</p>
+            <p>Se nem isso bastar, o próximo passo é ter parte do sistema em outra região, com os problemas de dados que isso traz. Antes, conte quantas chamadas a página faz em sequência. Juntar cinco em uma economiza um segundo inteiro, de graça.</p>
             <figure class="anim" data-anim="c5"><figcaption>Veja acontecer: a mesma foto, duas pessoas<span>Repare quantas vezes ela atravessa o oceano.</span></figcaption></figure>
           </div>
           </div>
@@ -3439,6 +3479,7 @@ resource "aws_vpn_connection" "escritorio" {
 }</code></pre>
             <p>Depois disso, falta configurar os dois túneis no equipamento do escritório e acrescentar a rota nas tabelas da rede.</p>
             <p><b>Na Azure</b>, os nomes são VPN Gateway, para o túnel pela internet, e ExpressRoute, para o link dedicado.</p>
+            <p>Escolha o link dedicado por um motivo medido: muitos gigabytes por dia, ou um tempo de resposta que não pode variar. Comece pela VPN, meça por um mês e só então decida. O prazo de instalação do link é longo, mas a VPN segura a operação enquanto isso.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3451,6 +3492,8 @@ resource "aws_vpn_connection" "escritorio" {
               <li>A resposta volta pelo mesmo caminho.</li>
             </ol>
             <p>No link dedicado, os passos 3 e 4 usam a ligação privada, e o tempo varia menos.</p>
+            <p>A ligação também cria uma dependência nova: agora o sistema na nuvem é tão confiável quanto a internet do escritório. Por isso a fila do último item muda tanto. Com ela, uma queda de duas horas atrasa notas. Sem ela, para as vendas. Dá para dizer que a fila vale mais do que o link dedicado, e custa bem menos.</p>
+            <p>E as viagens? Além de juntar gravações, guarde perto o que muda pouco. Se a tela consulta a tabela de impostos do escritório, uma cópia na nuvem, renovada toda noite, elimina aquelas viagens inteiras.</p>
           </div>
           </div>
         </div>
@@ -3649,6 +3692,7 @@ resource "aws_vpn_connection" "escritorio" {
 }</code></pre>
             <p>O navegador envia o PDF para esse endereço. Depois de dez minutos, ele deixa de funcionar.</p>
             <p><b>Na Azure</b>, objeto é Blob Storage, bloco é Managed Disks e arquivo é Azure Files. O endereço temporário se chama SAS e faz a mesma coisa.</p>
+            <p>Se o programa antigo das etiquetas um dia puder mudar, o melhor destino dele é o bucket. Até lá, a pasta de rede compra tempo. Anote isso como uma decisão temporária, com o motivo, para que ninguém coloque um sistema novo ali só porque a pasta já existe.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3660,6 +3704,8 @@ resource "aws_vpn_connection" "escritorio" {
               <li>A partir daí, quem pedir o arquivo já recebe a versão nova.</li>
             </ol>
             <p>No disco de bloco, o caminho é outro: o sistema operacional da máquina lê e escreve pedaços, como faria com o SSD do seu computador.</p>
+            <p>Por que o bloco não serve para tudo, se é o mais rápido? Porque ele fica preso a uma máquina, em uma zona. Se ela cai, outra precisa assumir o disco, e só na mesma zona. Além disso, você paga pelo tamanho reservado, cheio ou vazio. O objeto cobra pelo que está guardado e já fica em mais de uma zona, sem ninguém pedir.</p>
+            <p>A pasta de rede fica no meio, e o preço dela é a demora. Cada arquivo aberto é uma conversa pela rede. Um programa que abre dez mil arquivos pequenos fica bem mais lento nela do que em um disco.</p>
           </div>
           </div>
         </div>
@@ -3857,6 +3903,7 @@ depois de 5 anos  apagado
   }
 }</code></pre>
             <p><b>Na Azure</b>, as classes se chamam camadas: Hot, Cool, Cold e Archive, da mais usada para a mais barata de guardar. Um arquivo em Archive não abre na hora. Ele precisa voltar para outra camada, e isso pode levar horas.</p>
+            <p>Antes de ligar a parte que apaga, confirme o prazo com o jurídico ou a contabilidade. Guardar um ano a mais custa pouco. Apagar um documento que a lei exige não tem conserto. E apagar na data certa também é uma obrigação, quando há dados pessoais dentro.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3869,6 +3916,8 @@ depois de 5 anos  apagado
               <li>Aos 5 anos, é apagado.</li>
             </ol>
             <p>Cada classe barata cobra um tempo mínimo. No arquivo profundo, são 180 dias, mesmo que você apague o arquivo no dia seguinte.</p>
+            <p>Volte à regra dos 30 dias, que veio da frase "quase ninguém abre depois do primeiro mês". De onde saiu essa frase? Se foi um palpite, confira antes. O S3 tem um relatório que mostra há quanto tempo os arquivos não são lidos. Se um contador abre os comprovantes do trimestre todo dia 5, o acesso raro ainda serve. Mas o arquivo profundo com um ano atrapalharia a declaração anual.</p>
+            <p>Quando ninguém sabe o padrão, existe uma classe que observa e move sozinha, a Intelligent-Tiering. Ela cobra uma pequena taxa por arquivo acompanhado e evita o erro de arquivar cedo.</p>
           </div>
           </div>
         </div>
@@ -4049,6 +4098,7 @@ depois de 5 anos  apagado
     }
   }
 }</code></pre>
+            <p>Recuperar um arquivo é fácil. Recuperar cem mil é outro trabalho: é preciso um programa que liste as marcas criadas naquela hora e remova uma a uma. Escreva e teste esse programa em um dia calmo. Na hora do acidente, ninguém quer descobrir quantas horas ele leva.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4060,6 +4110,8 @@ depois de 5 anos  apagado
               <li>A equipe remove a marca, e o arquivo volta a aparecer.</li>
             </ol>
             <p>Quem tem permissão para apagar versões ainda consegue apagar de vez. Por isso existe a segunda cópia, em outra conta.</p>
+            <p>Por que uma marca, e não uma pergunta do tipo "tem certeza?"? Porque quem apagou foi um script, e scripts respondem "sim". A marca funciona sem depender de atenção: apagar passa a ser algo que se desfaz. É a mesma ideia de uma coluna <code>excluido_em</code> no banco.</p>
+            <p>O versionamento, sozinho, não cobre a pior noite. Quem invade a conta como administrador apaga as versões também. Por isso a segunda cópia tem três diferenças ao mesmo tempo: outra conta, outra senha e uma trava com prazo. Tirar qualquer uma delas deixa um caminho aberto.</p>
             <figure class="anim" data-anim="d3"><figcaption>Veja acontecer: o script que apagou errado<span>O comando é o mesmo nos dois casos.</span></figcaption></figure>
           </div>
           </div>
@@ -4255,6 +4307,7 @@ depois de 5 anos  apagado
   --zonal-resiliency Enabled \
   --admin-user orderflow --public-access Disabled</code></pre>
             <p>A cópia em outra zona vem de <code>--zonal-resiliency</code>. Sem essa opção, há backup, mas não há um segundo servidor esperando.</p>
+            <p>O gerenciado custa mais por hora do que a mesma máquina com um PostgreSQL instalado à mão. Compare com o trabalho, e não só com a máquina: atualizar, vigiar o disco, conferir a cópia, estar disponível de madrugada. Se isso toma seis horas por mês de alguém, a diferença já está paga.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4268,6 +4321,8 @@ depois de 5 anos  apagado
   --source-db-instance-identifier orderflow \
   --target-db-instance-identifier orderflow-1431 \
   --restore-time 2026-03-10T17:31:00Z</code></pre>
+            <p>Voltar às 14h31 traz um problema que o comando não resolve. O banco novo está como às 14h31, e os pedidos das 14h32 em diante só existem no antigo. Trocar um pelo outro perderia essas vendas. O mais comum é usar o banco recuperado como fonte: copiar dele só a tabela apagada e devolver ao original, que continua no ar.</p>
+            <p>Repare também no tempo. Criar o banco a partir da foto pode levar de minutos a horas, conforme o tamanho. O provedor guarda a cópia por você, mas esse número só aparece quando alguém testa.</p>
           </div>
           </div>
         </div>
@@ -4446,6 +4501,7 @@ Carrinho
     extras     jsonb  -- campos que mudam de um pedido para outro
 );</code></pre>
             <p><b>Na Azure</b>, o banco de documentos e de chave-valor é o Cosmos DB. O par dele na AWS é o DynamoDB.</p>
+            <p>Os extras em <code>jsonb</code> pedem uma regra: vale para o que varia e quase não é consultado. No dia em que um campo aparecer no <code>WHERE</code> de uma tela, promova-o a coluna, com tipo e índice. Senão, em um ano, metade do pedido vive dentro de um texto que o banco não confere.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4456,6 +4512,8 @@ Carrinho
               <li>Na leitura, faz a mesma conta e vai direto a esse servidor.</li>
             </ol>
             <p>Com mais servidores, cada um cuida de menos chaves, e o tempo quase não muda. Já "todos os carrinhos com mais de cinco itens" não tem chave, e o banco precisa olhar todos os servidores.</p>
+            <p>E se o chute vencesse, e o PostgreSQL fosse trocado? O primeiro mês correria bem, porque buscar um pedido pelo número é rápido em qualquer banco. O problema viria com a primeira pergunta nova. "Quais clientes compraram a caneca e não voltaram?" levaria minutos em SQL e semanas no chave-valor, porque os dados foram gravados pensando em outra pergunta. A flexibilidade faz falta depois, quando já é tarde.</p>
+            <p>A frase "escala mais" também merece um número. Um PostgreSQL gerenciado de tamanho médio atende milhares de consultas simples por segundo. Compare com o seu pico antes de resolver um problema que ainda não chegou.</p>
           </div>
           </div>
         </div>
@@ -4642,6 +4700,7 @@ spring.datasource.hikari.connection-timeout=3000
 # avisa no log quando alguém segura uma conexão por mais de 5 segundos
 spring.datasource.hikari.leak-detection-threshold=5000</code></pre>
             <p>O número da escala automática e o do pool andam juntos. Se um muda, refaça a conta.</p>
+            <p>Acompanhe dois números do HikariCP: quantas conexões estão em uso e quantas requisições esperam. Em uso no máximo e espera em zero está perfeito. Espera crescendo é o sinal. Olhe então o tempo das transações antes de tocar na configuração.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4654,6 +4713,8 @@ spring.datasource.hikari.leak-detection-threshold=5000</code></pre>
               <li>Se a espera passa de 3 segundos, a requisição recebe um erro.</li>
             </ol>
             <p>Quatro conexões atendem muita gente porque cada uma fica ocupada por pouco tempo. Se a transação dura 10 milissegundos, uma conexão faz perto de cem por segundo.</p>
+            <p>A correção abriu uma pergunta nova. Se a cobrança dá certo e o programa cai antes da transação, o cliente pagou e o pedido não sabe. Antes, o mesmo risco existia, só que escondido, porque desfazer a transação não desfaz uma cobrança. A saída é gravar primeiro "vou cobrar o pedido 42", cobrar com esse número e depois marcar como pago. Quem cair no meio deixa um rastro para conferir.</p>
+            <p>E o pool de quatro parece pouco para a máquina. Faça a conta: a 10 milissegundos por transação, quatro conexões dão 400 por segundo em cada uma. Se faltar, quase sempre há uma transação lenta segurando a fila, e encurtá-la rende mais do que aumentar o pool.</p>
             <figure class="anim" data-anim="e3"><figcaption>Veja acontecer: mais máquinas, menos sistema<span>Compare quantas conexões cabem.</span></figcaption></figure>
           </div>
           </div>
@@ -4829,6 +4890,7 @@ public void mudarPreco(Long id, BigDecimal preco) {
 }</code></pre>
             <p>Guarde um objeto simples, como <code>ProdutoResposta</code>, e não a entidade do JPA, que depende da conexão com o banco.</p>
             <p><b>Na Azure</b>, o Redis gerenciado se chama Azure Managed Redis. O nome anterior, Azure Cache for Redis, ainda aparece em muitos textos, mas esse serviço está sendo desativado. O código acima não muda.</p>
+            <p>Antes de criar um cache, veja se a consulta não está só mal feita. Uma busca pela chave primária leva menos de um milissegundo no banco. Ir ao Redis leva quase o mesmo. O cache compensa para respostas caras de montar, ou quando o volume é tão grande que o banco fica ocupado só com elas.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4840,6 +4902,8 @@ public void mudarPreco(Long id, BigDecimal preco) {
               <li>Quando o prazo vence, a cópia some, e a próxima visita refaz o passo 3.</li>
             </ol>
             <p>Há um momento delicado no passo 4. Se mil pessoas pedem o produto no instante em que a cópia some, as mil vão ao banco juntas. Esse efeito se chama <b>estouro de cache</b> (cache stampede).</p>
+            <p>Há uma ordem que importa no <code>@CacheEvict</code>: o preço muda no banco, e só depois a cópia é apagada. Se a cópia sumisse antes de a transação terminar, alguém poderia ler o preço antigo e guardá-lo de novo, por mais dez minutos. Se <code>mudarPreco</code> também tiver <code>@Transactional</code>, confira essa ordem com um teste.</p>
+            <p>E quando o preço muda por fora, direto no banco, por um script? O Spring não fica sabendo, e a cópia continua velha até o prazo vencer. É por isso que o prazo existe mesmo quando você apaga na mudança: ele limita o tamanho de qualquer esquecimento.</p>
           </div>
           </div>
         </div>
@@ -5035,6 +5099,7 @@ RedisCacheConfiguration cache() {
   --role "Storage Blob Data Contributor" \
   --scope "$ID_DA_PASTA_DE_COMPROVANTES"</code></pre>
             <p>Esse papel permite ler, gravar <b>e apagar</b>. Para a regra exata deste assunto, crie um papel seu, sem a ação de apagar.</p>
+            <p>Um caminho prático: comece com uma permissão um pouco larga em teste, use o sistema por algumas semanas e veja quais ações foram usadas de fato. A AWS gera uma política a partir desse histórico, no Access Analyzer. Em produção, entre só com ela. O que faltar aparece como um 403 com o nome da ação.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5046,6 +5111,8 @@ RedisCacheConfiguration cache() {
               <li>Como nada permite apagar, a resposta é não.</li>
             </ol>
             <p>O que não foi permitido está negado. Você não precisa listar o que quer proibir.</p>
+            <p>Por que a pessoa conseguiu ligar máquinas "de madrugada" sem ninguém ver? Porque a ação era válida, e nada no sistema diferencia a equipe de quem usa a senha da equipe. O segundo fator teria parado a entrada. O menor privilégio teria limitado o estrago. E um aviso de gasto teria encurtado o tempo. As três são baratas, e nenhuma depende das outras.</p>
+            <p>O difícil no menor privilégio é saber o que é "o necessário". Quase ninguém acerta de primeira, e por isso tanta gente desiste e libera tudo.</p>
           </div>
           </div>
         </div>
@@ -5248,6 +5315,7 @@ resource "aws_iam_instance_profile" "orderflow" {
         .endpoint("https://orderflowarquivos.blob.core.windows.net")
         .credential(new DefaultAzureCredentialBuilder().build())
         .buildClient();</code></pre>
+            <p>Faltou um lugar comum: o GitHub Actions, que publica o sistema e não roda dentro da AWS. Ele também não precisa de chave. O GitHub prova quem é com um token próprio, por OIDC, e a AWS responde com uma credencial de minutos. Se você tem uma chave guardada nos segredos do repositório, troque por isso.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5260,6 +5328,8 @@ resource "aws_iam_instance_profile" "orderflow" {
               <li>Antes de a credencial vencer, ele busca outra.</li>
             </ol>
             <p>Nada disso aparece no seu código.</p>
+            <p>Por que uma credencial que vence é tão melhor, se alguém pode roubá-la também? Porque o ladrão tem pressa, e a chave fixa dá a ele todo o tempo. Uma chave de dois anos atrás, esquecida em um repositório, ainda abre a porta. Uma credencial de papel achada ontem já não serve. Ela não impede o roubo. Tira o valor do que foi roubado.</p>
+            <p>E a chave que já vazou, no caso do começo? Apagar o arquivo não basta, porque ela continua no histórico do Git e em quem a copiou. Cancele a chave primeiro, olhe no CloudTrail o que foi feito com ela e só depois limpe o repositório.</p>
             <figure class="anim" data-anim="f2"><figcaption>Veja acontecer: ler um arquivo sem ter chave<span>Repare de onde vem a credencial.</span></figcaption></figure>
           </div>
           </div>
@@ -5437,6 +5507,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "comprovantes" {
 }</code></pre>
             <p>Quando a chave é trocada, a versão antiga continua guardada, e os arquivos de antes ainda abrem.</p>
             <p><b>Na Azure</b>, as chaves e as senhas ficam no Key Vault. Na AWS são dois serviços: KMS para chaves e Secrets Manager para senhas.</p>
+            <p>Não crie uma chave para cada bucket por hábito. Crie uma para cada grupo de dados que tem donos diferentes: comprovantes, dados de funcionários, relatórios. A chave é uma lista de quem pode abrir. Se duas listas são iguais, uma chave só resolve.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5448,6 +5519,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "comprovantes" {
               <li>Ele guarda a versão trancada junto do arquivo.</li>
             </ol>
             <p>Para ler, o bucket pede ao KMS que destranque a chave de dados. É aí que a sua permissão é conferida. Essa técnica se chama <b>criptografia de envelope</b>.</p>
+            <p>Com a chave própria, a resposta ao cliente fica concreta: "só o papel do OrderFlow e duas pessoas, e cada abertura fica registrada". Mas seja exato no que promete. Quem administra a conta pode mudar as regras da chave e dar acesso a si mesmo. A mudança aparece no registro, e ainda assim acontece. Se o cliente exigir que nem vocês possam ler, o arquivo precisa ser cifrado antes de chegar, com uma chave que só ele tem.</p>
+            <p>Essa última opção tem um preço: vocês não conseguem gerar miniatura, buscar no texto nem recuperar nada se ele perder a chave.</p>
           </div>
           </div>
         </div>
@@ -5634,6 +5707,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "comprovantes" {
 }</code></pre>
             <p>Os serviços em <code>NotAction</code> não pertencem a uma região, por isso ficam fora da regra.</p>
             <p><b>Na Azure</b>, a conta se chama assinatura (subscription), e um grupo delas é um grupo de gerenciamento. A regra que vale para todas se chama Azure Policy. Dentro da assinatura há mais um nível, o grupo de recursos, que junta o que nasce e morre junto.</p>
+            <p>Se hoje está tudo misturado, não tente mudar a produção. Ela é a mais difícil de mover. Crie uma conta nova para teste e refaça o ambiente lá, com Terraform. Em poucas semanas, a conta antiga tem só a produção, e ninguém precisou parar nada.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5644,6 +5718,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "comprovantes" {
               <li>A regra proíbe essa região, e a resposta é não.</li>
             </ol>
             <p>A SCP não dá permissão a ninguém. Ela marca até onde as permissões de cada conta podem ir, inclusive as de administração. A única conta fora do alcance dela é a que administra a organização.</p>
+            <p>O limite que derrubou a produção não era um defeito da AWS. Toda conta nova começa com cotas baixas, para evitar gastos por engano. Separar as contas dá uma cota a cada ambiente, mas não aumenta a da produção. Antes de uma promoção, confira se ela permite o máximo da sua escala automática e peça o aumento com dias de antecedência, porque alguns pedidos passam por análise.</p>
+            <p>Separar também tem custo. São três lugares para entrar, três redes, três conjuntos de permissões. Com o login central, a pessoa entra uma vez e escolhe a conta. Sem ele, cada um acaba com três senhas, e o problema de identidade volta.</p>
           </div>
           </div>
         </div>
@@ -5866,6 +5942,7 @@ resource "aws_sns_topic_subscription" "nota_fiscal" {
 az servicebus topic subscription create --resource-group orderflow \
   --namespace-name orderflow --topic-name pedido-criado \
   --name nota-fiscal</code></pre>
+            <p>E quando não usar? Se só o serviço de notas precisa saber do pedido, uma fila direta basta. O tópico entra no dia em que aparecer o segundo interessado, e a mudança é pequena. Se a compra precisa da resposta para continuar, como "há estoque?", nenhum dos dois serve: faça uma chamada.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5877,6 +5954,8 @@ az servicebus topic subscription create --resource-group orderflow \
               <li>Se ele cair no meio, ninguém avisa nada. Passados os 60 segundos, a mensagem volta a aparecer, e outro leitor a pega.</li>
             </ol>
             <p>Esse tempo se chama <b>tempo de visibilidade</b>. Ele precisa ser maior do que o trabalho mais demorado.</p>
+            <p>Agora o caso do começo fica claro. Metade sem nota e metade sem e-mail é exatamente o que uma fila faz com dois leitores: divide o trabalho. Se os dois fossem cópias do serviço de notas, seria o comportamento desejado, e é assim que se dá conta de mais pedidos. O defeito estava em pôr dois trabalhos diferentes na mesma fila.</p>
+            <p>Isso dá uma regra simples: uma fila para cada trabalho, e quantas cópias você quiser lendo cada uma.</p>
             <figure class="anim" data-anim="g1"><figcaption>Veja acontecer: metade dos pedidos sem nota<span>Compare o que cada serviço recebe.</span></figcaption></figure>
           </div>
           </div>
@@ -6056,6 +6135,7 @@ public void receber(PedidoCriado evento) {
               <li>Use um código que venha com o evento, como <code>pedido-criado-123</code>. O <code>MessageId</code> do SQS muda se quem publica enviar de novo.</li>
               <li>Deixe o tempo de visibilidade maior que o trabalho mais demorado.</li>
             </ol>
+            <p>Para saber se a proteção funciona, não espere a rede falhar. Envie a mesma mensagem duas vezes pelo painel do SQS e confira que saiu uma nota só. Depois envie as duas ao mesmo tempo, porque é aí que uma conferência feita só no código, sem a regra no banco, deixa passar.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -6226,6 +6306,7 @@ resource "aws_sqs_queue" "nota_fiscal" {
   })
 }</code></pre>
             <p>Crie também um <b>alarme</b> para quando a fila de falhas tiver qualquer mensagem.</p>
+            <p>Antes de mandar as mensagens de volta, confira duas coisas: se o conserto já está publicado e se elas ainda fazem sentido. Um pedido cancelado há três dias não deve gerar nota agora. E mande de volta poucas primeiro. Se dez derem certo, mande o resto.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -6418,6 +6499,7 @@ aws apigateway create-usage-plan-key \
   --usage-plan-id abc123 --key-id def456 --key-type API_KEY</code></pre>
             <p>A chave serve para contar, e não para proteger. Quem é a parceira e o que ela pode ver continua sendo conferido pelo token.</p>
             <p><b>Na Azure</b>, o serviço se chama API Management. O plano de uso se chama produto, e a chave da parceira se chama assinatura. É o mesmo nome dado à conta, mas é outra coisa.</p>
+            <p>Mostre à parceira onde ela está. Cabeçalhos com o limite e o que resta deixam o programa dela diminuir sozinho antes de bater no 429. E avise quando ela passar de 80% da cota do mês. Descobrir no dia 25 que a integração parou gera uma ligação nada amistosa.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -6429,6 +6511,8 @@ aws apigateway create-usage-plan-key \
               <li>Com o balde vazio, a resposta é <code>429</code>, e o OrderFlow nem fica sabendo.</li>
             </ol>
             <p>O espaço de 20 é o que permite um pico curto. O ritmo de 10 por segundo é o que vale ao longo do tempo.</p>
+            <p>O gateway protege contra o volume total, mas não contra o tipo de consulta. Dez requisições por segundo de "buscar um pedido" são leves. Dez de "todos os pedidos do ano" podem ocupar o banco inteiro, dentro do limite. Por isso, limite também o tamanho da resposta e o período que pode ser pedido, e deixe as consultas pesadas em um caminho separado, com cota menor.</p>
+            <p>E os números do plano? Venha pelo outro lado. Se o sistema aguenta 500 por segundo com folga e há 20 parceiras, 10 para cada somam 200. Sobra espaço para o seu próprio site, que não deveria disputar com elas.</p>
           </div>
           </div>
         </div>
@@ -6623,6 +6707,7 @@ management.tracing.sampling.probability=0.1
 logging.structured.format.console=ecs</code></pre>
             <p>O <b>OpenTelemetry</b> é um padrão aberto. O mesmo código manda os dados para a AWS, o Grafana ou outra ferramenta.</p>
             <p><b>Na Azure</b>, tudo fica no Azure Monitor. Dentro dele, o Log Analytics guarda os logs, e o Application Insights mostra as requisições e o rastreamento.</p>
+            <p>Devolva o código ao cliente. Quando der erro, mostre na tela "código do atendimento" com o trace id. A reclamação passa a chegar com o endereço exato do problema, e as duas horas de procura viram dois minutos.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -6635,6 +6720,8 @@ logging.structured.format.console=ecs</code></pre>
               <li>A ferramenta junta tudo o que tem o mesmo código e desenha a linha do tempo.</li>
             </ol>
             <p>Como o código também está no log, dá para ir da linha do tempo às mensagens daquela compra.</p>
+            <p>Por que casar os horários dos quatro logs não funcionou? Porque naquele minuto passaram centenas de compras, e os relógios das máquinas não batem exatamente. Sem um código comum, a equipe comparava horários parecidos, e não a mesma compra. O trace id troca o palpite por uma busca.</p>
+            <p>Com 10% das requisições guardadas, a compra que o cliente reclamou talvez não tenha linha do tempo. Mas o código continua no log de todas, então dá para juntar as mensagens dos quatro serviços. E, se o problema se repete, outra compra lenta estará entre as guardadas.</p>
             <figure class="anim" data-anim="h1"><figcaption>Veja acontecer: onde foram os 8 segundos<span>Siga o número a1.</span></figcaption></figure>
           </div>
           </div>
@@ -6821,6 +6908,7 @@ mensagem na fila de falhas
   --threshold 2 --comparison-operator GreaterThanThreshold \
   --alarm-actions arn:aws:sns:sa-east-1:123456789012:plantao</code></pre>
             <p>A descrição leva a uma página que diz o que verificar. Quem é acordado às 3h não deve ter que descobrir por onde começar.</p>
+            <p>Faça uma limpeza simples com a equipe. Pegue os avisos da última semana e, ao lado de cada um, escreva o que alguém fez. Os que ficarem com "nada" devem ser apagados ou mudados. Repita depois de cada incidente, com a pergunta contrária: que aviso teria chegado antes do cliente?</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -6832,6 +6920,8 @@ mensagem na fila de falhas
               <li>O <b>p99</b> dá 10 segundos.</li>
             </ol>
             <p>O p99 é o tempo que 99% das requisições não ultrapassam. Ele mostra o que acontece com as mais lentas, e aqui são vinte clientes esperando.</p>
+            <p>E o processador em 80%, some? Não. Ele vai para o painel, e a pessoa olha para ele depois que o alarme do cliente toca. O alarme diz que algo está errado, e o painel ajuda a descobrir o quê. Misturar os dois papéis foi o que gerou os 40 avisos.</p>
+            <p>Há uma exceção: causas que ainda não machucam, mas têm hora marcada. Um disco que enche em dois dias, um certificado que vence em dez. O cliente não sente nada hoje. Esses viram uma tarefa para o horário comercial, e não uma ligação de madrugada.</p>
           <figure class="fg"><figcaption>A média esconde vinte clientes<span>As mil requisições do exemplo, da mais rápida à mais lenta.</span></figcaption><ul class="fg-barras"><li class="k-vd"><span class="r">980 requisições</span><span class="t"><i style="width:0.6%"></i></span><span class="v">50 ms</span></li><li class="k-am"><span class="r"><b>A média diz</b></span><span class="t"><i style="width:2.5%"></i></span><span class="v">249 ms</span></li><li class="k-vm"><span class="r">20 requisições</span><span class="t"><i style="width:100%"></i></span><span class="v">10.000 ms</span></li><li class="k-ro"><span class="r"><b>O p99 diz</b></span><span class="t"><i style="width:100%"></i></span><span class="v">10.000 ms</span></li></ul><p class="fg-pe">Ninguém esperou 249 ms. Esse número não descreve cliente nenhum. O p99 mostra o que os vinte viveram.</p></figure>
           </div>
           </div>
@@ -7004,6 +7094,7 @@ management.metrics.distribution.percentiles-histogram.http.server.requests=true<
             <pre><code class="language-properties">logging.level.root=INFO
 # ligado para investigar o pagamento; tirar depois
 logging.level.com.orderflow.pagamento=DEBUG</code></pre>
+            <p>Compare o gasto de monitoramento com o total da conta. Não há um número certo, mas, se ele passa do que custa o banco, vale olhar. E pergunte, de cada tipo de log: quem abriu isto no último mês, e para responder a quê?</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -7014,6 +7105,8 @@ logging.level.com.orderflow.pagamento=DEBUG</code></pre>
               <li>Com <code>cliente</code>, com 50 mil clientes, são 54 x 50.000 = <b>2,7 milhões</b>.</li>
             </ol>
             <p>Cada série é guardada e cobrada à parte. A quantidade de valores que um rótulo pode ter se chama <b>cardinalidade</b>.</p>
+            <p>O modo detalhado não foi um descuido raro. É o que acontece com toda mudança temporária que depende de alguém lembrar. O Actuator permite trocar o nível com a aplicação no ar, sem mudar arquivo. A troca vale até a próxima reinicialização, então o esquecimento se corrige na publicação seguinte. Proteja esse endereço, porque quem chega nele muda o comportamento do sistema.</p>
+            <p>E como saber o que cortar? Quase sempre poucas linhas de código geram a maior parte do volume. Conte as mensagens por classe em uma hora. Cortar as duas primeiras costuma resolver mais do que discutir as outras cem.</p>
           <figure class="fg"><figcaption>Um rótulo a mais<span>Quantas séries a métrica <code>pedidos.criados</code> passa a guardar.</span></figcaption><ul class="fg-barras"><li class="k-vd"><span class="r">canal</span><span class="t"><i style="width:0.6%"></i></span><span class="v">2</span></li><li class="k-vd"><span class="r">canal e estado</span><span class="t"><i style="width:0.6%"></i></span><span class="v">54</span></li><li class="k-vm"><span class="r">canal, estado e <b>cliente</b></span><span class="t"><i style="width:100%"></i></span><span class="v">2,7 milhões</span></li></ul><p class="fg-pe">Cada série tem um custo. Para saber de um cliente específico, use o log ou o rastreamento, e deixe a métrica com poucos valores.</p></figure>
           </div>
           </div>
@@ -7204,6 +7297,7 @@ resource "aws_sqs_queue" "nota_fiscal" {
             <pre><code class="language-bash">terraform init                            # baixa o que precisa para falar com a AWS
 terraform plan  -var ambiente=teste       # mostra o que vai mudar, sem mudar
 terraform apply -var ambiente=teste       # aplica, depois de você confirmar</code></pre>
+            <p>Para o banco e para o bucket, acrescente <code>prevent_destroy</code>. Com essa opção, um plano que apagaria o recurso dá erro em vez de seguir. É uma linha que protege contra a leitura apressada de um plano de duzentas linhas.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -7215,6 +7309,8 @@ terraform apply -var ambiente=teste       # aplica, depois de você confirmar</c
             </ol>
             <p>Da diferença sai o plano: criar uma fila, mudar um tempo, apagar uma regra. Se tudo já está igual, ele não faz nada. Por isso, rodar duas vezes não cria duas filas.</p>
             <p>Se alguém mudou algo pelo painel, o plano mostra essa diferença. Ela se chama <b>desvio de configuração</b> (drift).</p>
+            <p>Então o ambiente do OrderFlow feito com cliques está perdido? Não. O Terraform sabe adotar o que já existe: você descreve a fila no arquivo e diz qual fila real ela é, com um bloco <code>import</code>. O <code>plan</code> mostra a diferença entre o que você escreveu e a realidade. Você ajusta o arquivo até ele dizer que não há nada a mudar. Nesse momento, a fila está documentada, e nada foi mexido.</p>
+            <p>Faça isso uma peça por vez, começando pelo que muda mais. O que ninguém toca há um ano pode esperar.</p>
           <figure class="fg"><figcaption>Como ler um plano<span>Saída real do Terraform para a fila de notas. Algumas linhas foram cortadas.</span></figcaption><div class="fg-tela" role="group" aria-label="Mudar um tempo de 30 para 60"><p class="fg-nome">Mudar um tempo de 30 para 60</p><div class="fg-rola" tabindex="0"><span class="l cmd">$ terraform plan -var ambiente=teste</span><span class="l"> </span><span class="l on"><b class="n">1</b>  ~ resource "aws_sqs_queue" "nota_fiscal" {</span><span class="l">        name                       = "nota-fiscal-teste"</span><span class="l">      ~ visibility_timeout_seconds = 30 -&gt; 60</span><span class="l">    }</span><span class="l on"><b class="n">2</b>Plan: 0 to add, 1 to change, 0 to destroy.</span></div></div><ol class="fg-notas"><li>O <code>~</code> muda a fila que já existe. As mensagens ficam.</li><li>O resumo. Zero no "destroy": pode seguir.</li></ol><div style="height:14px"></div><div class="fg-tela" role="group" aria-label="Trocar o nome da fila"><p class="fg-nome">Trocar o nome da fila</p><div class="fg-rola" tabindex="0"><span class="l cmd">$ terraform plan -var ambiente=producao</span><span class="l"> </span><span class="l on"><b class="n">1</b>-/+ resource "aws_sqs_queue" "nota_fiscal" {</span><span class="l on"><b class="n">2</b>      ~ name = "nota-fiscal-teste" -&gt; "nota-fiscal-producao" # forces replacement</span><span class="l">    }</span><span class="l on"><b class="n">3</b>Plan: 1 to add, 0 to change, 1 to destroy.</span></div></div><ol class="fg-notas"><li>O <code>-/+</code> <b>apaga</b> e cria outra. As mensagens se perdem.</li><li><code>forces replacement</code> diz qual linha causou isso.</li><li>Um "destroy" que você não esperava é motivo para parar.</li></ol><p class="fg-dica"><b>Antes de aplicar:</b> leia a última linha do plano e procure <code>-/+</code> e <code>forces replacement</code>. No exemplo, o erro foi usar o mesmo estado para os dois ambientes.</p></figure>
           </div>
           </div>
@@ -7410,6 +7506,7 @@ orderflow.bucket-comprovantes=${BUCKET_COMPROVANTES:}</code></pre>
     key                  = "producao/rede.tfstate"
   }
 }</code></pre>
+            <p>Se você está escolhendo para aprender, o Terraform rende mais: aparece em muitas vagas, e os exemplos são fáceis de achar. O OpenTofu nasceu do mesmo código, com licença aberta, e os arquivos básicos são iguais. O que você aprende em um serve no outro.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -7421,6 +7518,8 @@ orderflow.bucket-comprovantes=${BUCKET_COMPROVANTES:}</code></pre>
               <li>A primeira termina, grava o estado novo e remove a trava.</li>
               <li>A segunda roda de novo, agora a partir do estado atualizado.</li>
             </ol>
+            <p>O que aconteceria sem a trava? As duas pessoas leriam o mesmo estado. A primeira criaria a fila e anotaria. A segunda, que não sabe da fila, gravaria por cima a versão dela. A fila existiria na AWS e em nenhum arquivo. No próximo <code>apply</code>, o Terraform tentaria criá-la de novo e receberia um erro de nome repetido.</p>
+            <p>Por isso o estado merece o mesmo cuidado de um banco: um lugar só, com cópias e com poucas pessoas podendo escrever. Muitas equipes vão além e deixam só a esteira aplicar. As pessoas escrevem e revisam.</p>
           </div>
           </div>
         </div>
@@ -7637,6 +7736,7 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}</code></pre>
             <p>A Microsoft tem ainda a própria esteira, o Azure Pipelines, que faz parte do Azure DevOps. A ordem dos passos é a mesma: testar, montar a imagem e publicar.</p>
+            <p>Teste a volta, e não só a ida. Em um dia calmo, publique a versão anterior e marque o tempo. Se a resposta for "dez minutos e um comando", publicar deixa de assustar. Se ninguém souber, essa é a próxima tarefa da equipe.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -7652,6 +7752,8 @@ jobs:
               <li><b>Azul e verde:</b> a versão nova sobe ao lado da antiga, e o tráfego muda todo de uma vez.</li>
               <li><b>Canário:</b> a nova recebe uma parte pequena, como 10%. Se não houver erros, recebe o resto.</li>
             </ul>
+            <p>Repare no que mudou no dia ruim. Com a esteira, a falta de memória aconteceria em uma máquina que não atende ninguém, e o resultado seria uma mensagem vermelha no commit. O erro não deixou de existir. Mudou de lugar, para onde custa pouco.</p>
+            <p>O canário tem uma pergunta escondida: "se não houver erros" em comparação com o quê? Com 10% do tráfego e poucos pedidos, um único erro parece muito. Compare a versão nova com a antiga no mesmo período, e espere ter movimento suficiente. Com cem pedidos por dia, o canário quase não ensina nada, e azul e verde é mais simples.</p>
             <figure class="anim" data-anim="i3"><figcaption>Veja acontecer: trocar a versão no ar<span>Compare quantos clientes sentiriam um defeito.</span></figcaption></figure>
           </div>
           </div>
@@ -7835,6 +7937,7 @@ class PedidoTest {
   }
 }</code></pre>
             <p>Para a fatura mostrar o gasto por etiqueta, ative cada uma no painel de cobrança. Ela passa a valer dali para frente, e não para os meses anteriores.</p>
+            <p>Comece com as quatro etiquetas e resista a criar mais. Cada uma nova precisa ser preenchida por todos, para sempre. Só acrescente quando houver uma pergunta que as quatro não respondem, e que alguém realmente faz todo mês.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -7857,6 +7960,8 @@ class PedidoTest {
               <li>A regra confere: a etiqueta está vazia.</li>
               <li>O pedido é recusado, e a máquina não é criada.</li>
             </ol>
+            <p>E os quatro discos sem nome, que já estão lá? O CloudTrail guarda quem fez cada ação, mas o histórico pronto só cobre 90 dias. Se passou disso, siga um caminho que se desfaz: confira se há leitura ou gravação recente, tire uma cópia do disco, espere duas semanas e só então apague. A cópia custa menos do que o disco e devolve a coragem que faltava.</p>
+            <p>Para uma máquina, a versão desse teste é desligar sem apagar. Se em um mês ninguém reclamou, você tem a resposta.</p>
           </div>
           </div>
         </div>
@@ -8057,6 +8162,7 @@ aws ec2 describe-instance-types \
               <li><b><code>m7g</code>:</b> desempenho constante, sem créditos.</li>
               <li><b><code>metal</code>:</b> o servidor inteiro, sem divisão. Raramente é preciso.</li>
             </ul>
+            <p>Antes de trocar de tipo de máquina, descubra o que falta. Processador no teto pede mais processador. Memória cheia pede um tipo com mais memória. Se os dois estão folgados e a tela demora, a máquina maior não ajuda: a espera está no banco ou na rede.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -8068,6 +8174,8 @@ aws ec2 describe-instance-types \
               <li>Quando o OrderFlow faz uma conta, ela roda direto no processador real. O hypervisor só entra em ações especiais.</li>
             </ol>
             <p>Na nuvem, o hypervisor roda direto no servidor. É o <b>tipo 1</b>. No seu computador, programas como o VirtualBox rodam em cima do Windows ou do Linux. É o <b>tipo 2</b>, bom para testar.</p>
+            <p>Há uma consequência prática nessa divisão. O provedor vende processadores virtuais, e em muitos tipos cada um é metade de um núcleo real. Por isso o mesmo teste pode dar resultados diferentes no seu notebook e na nuvem, com o "mesmo" número de processadores. Só a medição no lugar certo vale.</p>
+            <p>E o Java toma decisões com esse número. Ao iniciar, ele olha os processadores e a memória e escolhe o coletor de lixo e o tamanho dos pools. Em um container com um processador, ele costuma escolher o coletor mais simples. Se a aplicação ficou mais lenta "sem mudar nada", confira se alguém mudou os limites do container.</p>
           </div>
           </div>
         </div>
@@ -8252,6 +8360,7 @@ System.out.println("Memória máxima: " + jvm.maxMemory() / 1024 / 1024 + " MB")
   }
 }</code></pre>
             <p>O pedido vira um arquivo, passa por revisão e a máquina nasce sozinha, copiada de um modelo pronto.</p>
+            <p>Para comparar o custo com a nuvem pública, use o tempo de vida do servidor, uns cinco anos, e some energia, licenças, espaço e as pessoas. Depois divida pelo uso real. Um servidor barato usado em 15% sai mais caro do que parece, e é nessa conta que a maioria das comparações erra.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -8263,6 +8372,8 @@ System.out.println("Memória máxima: " + jvm.maxMemory() / 1024 / 1024 + " MB")
               <li>Ela continua no outro servidor, com as mesmas conexões.</li>
             </ol>
             <p>Assim, a equipe conserta um servidor sem tirar o sistema de notas do ar.</p>
+            <p>De onde vêm os cinco dias? Se você anotar o caminho de um chamado, vai ver que a máquina é criada em dez minutos. O resto é espera: alguém aprova, outro escolhe a rede, um terceiro lembra de criar o usuário. Comprar um programa novo não mexe nisso. O que mexe é decidir antes: até tal tamanho, em ambiente de teste, ninguém precisa aprovar.</p>
+            <p>Com a regra decidida, a automação é a parte fácil. Sem ela, o Terraform cria a máquina em um minuto, e o pedido continua esperando uma assinatura.</p>
           </div>
           </div>
         </div>
@@ -8430,6 +8541,7 @@ spring.datasource.url=jdbc:postgresql://banco.orderflow.interno:5432/notas</code
   banco de pedidos                  banco do financeiro
   tópico pedido-criado  -------&gt;    recebe cada pedido e guarda o que precisa</code></pre>
             <p>O financeiro não consulta o banco do OrderFlow a cada tela. Ele recebe o aviso uma vez e trabalha com a própria cópia. Se a ligação cair, os avisos esperam na fila.</p>
+            <p>Uma interface para cada serviço do provedor também pode ser exagero. Faça nos pontos em que a troca é provável ou em que ela ajuda os testes, como <code>Comprovantes</code>. Uma interface que só repete os métodos do S3, com os mesmos nomes, não esconde nada.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -8441,6 +8553,8 @@ spring.datasource.url=jdbc:postgresql://banco.orderflow.interno:5432/notas</code
               <li>Cada resposta que sai de uma nuvem é cobrada por gigabyte.</li>
             </ol>
             <p>Entre duas máquinas na mesma zona, a mesma viagem leva menos de 1 milissegundo.</p>
+            <p>O medo por trás da proposta merece uma resposta. "E se o provedor cair?" Quase sempre o que cai é uma zona, e às vezes uma região. Usar duas zonas resolve o primeiro caso, e uma cópia em outra região resolve o segundo, sem sair da AWS. As duas custam bem menos do que aprender outra nuvem.</p>
+            <p>"E se o preço subir?" Aí o que ajuda é conseguir sair em alguns meses, e não em alguns minutos. Dados em PostgreSQL, código em containers e regras longe das bibliotecas do provedor dão esse prazo. Pagar todo mês para sair em minutos é um seguro mais caro do que o risco.</p>
           </div>
           </div>
         </div>
@@ -8636,6 +8750,7 @@ relatório      financeiro  banco de notas      nada          levar como está
 fornecedores   compras     notas               pouco         levar como está
 notas          OrderFlow   banco de notas      muito         trocar o banco</code></pre>
             <p>A segunda pergunta define a ordem. O relatório e as notas usam o mesmo banco, então vão juntos. Comece por algo pequeno, para a equipe errar onde custa pouco.</p>
+            <p>Ensaie com uma cópia dos dados antes do dia. O ensaio mostra quanto a cópia leva de verdade, o que alguém esqueceu na lista e quantos minutos dura a parada. O segundo ensaio costuma ser o primeiro em que tudo dá certo, então reserve tempo para dois.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -8648,6 +8763,8 @@ notas          OrderFlow   banco de notas      muito         trocar o banco</cod
               <li>O sistema passa a usar o endereço novo.</li>
               <li>O banco antigo fica guardado por um tempo, para o caso de precisar voltar.</li>
             </ol>
+            <p>A troca do dia merece mais atenção, porque há um ponto sem volta. Enquanto ninguém gravou no banco novo, voltar é só mudar o endereço. Depois da primeira nota gravada nele, o antigo ficou desatualizado, e voltar significa perder ou copiar essas notas. Defina antes até que hora a volta é permitida, quem decide e o que será conferido nesse prazo.</p>
+            <p>Algumas equipes mantêm uma cópia no sentido contrário, do novo para o antigo, por alguns dias. Dá trabalho, e estende a janela de volta. Para o relatório antigo, não compensa. Para as notas, talvez.</p>
           </div>
           </div>
         </div>
@@ -8847,6 +8964,7 @@ class EmissorDaNuvem implements EmissorDeNotas {
 }</code></pre>
             <p>O aviso não desliga nada. Ele só conta a tempo de alguém agir.</p>
             <p><b>Na Azure</b>, os gastos e os avisos ficam no Cost Management. O orçamento também só avisa, sem desligar nada. Antes de criar algo, a Calculadora de Preços dá uma estimativa, e a prova AZ-900 cobra a diferença entre as duas.</p>
+            <p>Quando a conta subir, siga a ordem: qual serviço cresceu, em que dia começou e o que foi publicado naquele dia. O gráfico diário costuma mostrar um degrau, e o degrau tem data. Procurar a causa com a data na mão é muito mais rápido do que revisar a lista de recursos.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -8859,6 +8977,8 @@ class EmissorDaNuvem implements EmissorDeNotas {
               <li>O cliente baixa. <b>Saída</b> para a internet, por gigabyte.</li>
             </ol>
             <p>Cada passo custa quase nada. Multiplicados por milhões, os passos 4 e 5 costumam ser os que aparecem.</p>
+            <p>Vale refazer a estimativa da equipe com o que eles não viram. Três máquinas de 60 dólares dão 180. O balanceador e o NAT cobram por hora, mesmo parados: uns 60 juntos. O banco com cópia em outra zona conta como dois: 120. Discos, cópias e logs somam mais 40. O total passa de 400, e ninguém errou nas máquinas. Os valores são de exemplo, mas a proporção é comum em sistema pequeno.</p>
+            <p>Repare que quase tudo aí é fixo. Com dez clientes ou mil, a conta seria parecida. É por isso que o custo por pedido assusta no começo e cai sozinho conforme o movimento cresce.</p>
           <figure class="fg"><figcaption>Onde o comprovante de 2 MB custa<span>Cada etapa e o eixo de cobrança em que ela cai.</span></figcaption><div class="fg-lado"><div class="k-vd"><b>1. Enviar</b><p>Entrada de dados</p><p>Em geral, <b>sem cobrança</b></p></div><div class="k-ci"><b>2. Guardar</b><p><b>Armazenamento</b>, todo mês</p><p>E uma operação de gravação</p></div><div class="k-ro"><b>3. Miniatura</b><p><b>Processamento</b></p><p>Dois segundos de função</p></div><div class="k-la"><b>4. Ler pelo NAT</b><p><b>Tráfego</b>, por gigabyte</p><p>Evitável com um gateway endpoint</p></div><div class="k-vm"><b>5. Baixar</b><p><b>Saída</b> para a internet</p><p>Cresce com cada cliente que abre</p></div></div></figure>
           </div>
           </div>
@@ -9035,6 +9155,7 @@ server.compression.min-response-size=2KB</code></pre>
   --instance-type m7g.large \
   --instance-market-options MarketType=spot</code></pre>
             <p><b>Na Azure</b>, os três modelos existem com nomes parecidos: pagamento por uso, reserva ou plano de economia, e máquinas Spot. A reserva fixa o tipo de máquina. O plano de economia fixa quanto você gasta por hora e deixa trocar de máquina.</p>
+            <p>Comprometa menos do que o mínimo que você vê no gráfico, algo como 70% dele, e aumente depois de três meses. Compromisso a mais não se devolve. Compromisso a menos só deixa um pouco de desconto na mesa.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -9047,6 +9168,8 @@ server.compression.min-response-size=2KB</code></pre>
               <li>Outra pega o mesmo vídeo e recomeça.</li>
             </ol>
             <p>Isso só funciona porque o trabalho está em uma fila e pode ser refeito sem problema.</p>
+            <p>Quando o compromisso passa a valer? Pense em um desconto de 30% por um ano. Você paga 70% do preço cheio, ligada ou não. Se a máquina ficar ligada menos de 70% do tempo, o preço cheio sairia melhor. Para as três que nunca desligam, a decisão é fácil. Para uma que só trabalha em horário comercial, perto de 25% do mês, o compromisso dá prejuízo.</p>
+            <p>O outro risco é o sistema mudar. Os planos que valem para qualquer tipo de máquina dão um desconto um pouco menor e deixam você trocar de tamanho no meio do ano. No começo, essa liberdade costuma valer a diferença.</p>
           </div>
           </div>
         </div>
@@ -9228,6 +9351,7 @@ public class Conversor {
       --github-token=${{ secrets.GITHUB_TOKEN }} \
       --behavior=update</code></pre>
             <p>Ele calcula o que está nos arquivos, como o tamanho de uma máquina. O que depende do uso, como o relatório a cada cinco minutos, só o alerta de gasto pega. Por isso é bom ter os dois.</p>
+            <p>Se o Infracost for muito para agora, comece com uma linha na descrição do pull request: "isto muda o custo?". A maioria das respostas será "não". As poucas que forem "não sei" são as que merecem dez minutos de conversa.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -9239,6 +9363,8 @@ public class Conversor {
               <li><b>Conferir.</b> Na semana seguinte, o custo por pedido caiu?</li>
             </ol>
             <p>Um ajuste pequeno por mês funciona melhor do que um grande corte por ano.</p>
+            <p>Por que o relatório passou pela revisão? Porque a mudança era uma linha, <code>cron</code>, e estava correta. Quem revisou procurou erros, e não havia nenhum. A pergunta "quantas vezes isto roda por mês?" teria mostrado: de 1 para 8.640. É a mesma pergunta que se faz para desempenho, e basta uma pessoa fazê-la.</p>
+            <p>O alerta pega o que a revisão deixou passar, mas precisa de um cuidado. Um limite sobre o total do mês avisa tarde. Um limite sobre o gasto do dia, comparado com os dias anteriores, teria avisado na mesma semana.</p>
           </div>
           </div>
         </div>
@@ -9459,6 +9585,7 @@ spec:
           env:
             - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
               value: "4"                  # 15 cópias x 4 = 60 conexões</code></pre>
+            <p>Para fixar, escolha uma peça e pergunte: "se ela sumir agora, o que o cliente vê?". Sem o cache, o site fica lento. Sem a fila, a compra dá certo e o aviso não sai. Sem o banco, ninguém compra. A lista em ordem de estrago é também a ordem do que vale proteger primeiro.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -9473,6 +9600,8 @@ spec:
               <li>O serviço de avisos manda o e-mail. Se falhar três vezes, a mensagem vai para a <a href="#g3">fila de falhas</a>.</li>
             </ol>
             <p>Um <a href="#h1">código de rastreamento</a> acompanha tudo, do passo 1 ao 7.</p>
+            <p>Use a história também ao contrário, para investigar. Um cliente diz que não recebeu a nota. O pedido está no banco? Então os passos 1 a 3 deram certo. A fila de notas tem mensagens paradas? O serviço está atrasado ou fora. A mensagem está na fila de falhas? Leia o erro. O PDF está no bucket, mas o e-mail não chegou? O problema é do passo 7. Cada resposta elimina metade do caminho.</p>
+            <p>E repare em quantas dessas falhas o cliente conseguiu comprar. Esse é o ganho do desenho: depois do passo 4, nada mais pode desfazer a venda.</p>
           </div>
           </div>
         </div>
@@ -9666,6 +9795,7 @@ public void avisar(PedidoCriado evento) {
 5. nota        cinco linhas: por que a sub-rede é privada?
 6. teste       o exercício e o cartão deste assunto, dois dias depois</code></pre>
             <p>Não precisa ser no mesmo dia. Os passos 1 a 3 cabem em uma sessão, e o 4 merece outra.</p>
+            <p>Se o tempo for curto, corte o vídeo e não o terminal. Vinte minutos criando e quebrando uma sub-rede ensinam mais do que uma hora assistindo alguém criar a dele.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -9856,6 +9986,7 @@ como estudar
    3. estude o que faltou, principalmente os nomes dos serviços
    4. faça o simulado oficial e entenda cada resposta errada</code></pre>
             <p>Esta trilha explica as ideias. A prova também cobra nomes de serviços, planos de suporte e formas de cobrança que não estão aqui.</p>
+            <p>Um jeito de testar uma fonte: procure nela um assunto que você já domina, como transações no Spring. Se a explicação estiver certa e mostrar um limite ou um erro comum, confie nela para o que você ainda não sabe.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -10032,6 +10163,7 @@ AWS Well-Architected Framework
               <li><b>Tudo em arquivos.</b> Escreva os cinco em Terraform, apague e crie de novo com um comando.</li>
             </ol>
             <p>O mais importante é o 6. Quem consegue apagar e recriar tudo entendeu o que montou.</p>
+            <p>Em cada laboratório, quebre algo de propósito antes de apagar. Tire a rota, remova uma permissão, feche a porta do banco. Leia o erro que aparece e anote. Em produção, você vai reconhecer aquela mensagem.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>

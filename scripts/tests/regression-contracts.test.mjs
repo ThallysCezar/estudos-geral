@@ -411,3 +411,15 @@ test('14. Texto entre < e > não vira etiqueta HTML', () => {
   }
   assert.deepEqual(erros, []);
 });
+
+test('15. Comando de terminal continua na linha seguinte com uma barra só', () => {
+  // `\\` no fim da linha é uma barra literal: o comando copiado para ali.
+  const erros = [];
+  for (const dir of ['trilhas', 'cadernos', 'lab', 'ferramentas']) {
+    for (const nome of fs.readdirSync(path.join(RAIZ, dir)).filter((n) => n.endsWith('.html'))) {
+      fs.readFileSync(path.join(RAIZ, dir, nome), 'utf8').split(/\r?\n/)
+        .forEach((l, i) => { if (/\\\\\s*$/.test(l)) erros.push(`${dir}/${nome}:${i + 1}`); });
+    }
+  }
+  assert.deepEqual(erros, []);
+});

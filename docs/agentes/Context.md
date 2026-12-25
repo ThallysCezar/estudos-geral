@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-25. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
 
+## Arquitetura: texto e correções (2026-12-25)
+
+- Só conteúdo: layout, barra lateral, rótulos, ids, gabaritos, `data-k` e títulos dos nós não mudaram. O Thallys prefere a versão original das páginas, com tudo na lateral.
+- **Dez exercícios** tiveram as três alternativas reescritas, quase todos por trazerem opções de outra pergunta (b1 a b4, c1, d2 a d5, e1), mantendo a letra correta.
+- **Correções técnicas** em cerca de 150 trechos, entre eles: percentis e médias com contas que fecham; Regra de Três; fila e banco não dividem transação (outbox); quadrante da dívida é do Fowler; `hash % N` não é hash consistente; `IDENTITY` desliga o batching do Hibernate; o servidor não enxerga quais campos do JSON o cliente lê; Problem Details é a RFC 9457; o Linkerd não usa Envoy; números sem fonte saíram.
+- **Comandos de terminal** de Docker/Kubernetes e Nuvem terminavam com `\\` em vez de `\`, e não funcionavam ao copiar. Corrigidos; o contrato 15 falha se voltar.
+- Falta: Docker/Kubernetes e Nuvem, no mesmo formato.
+
 ## Spring: texto e correções (2026-12-25)
 
 - Mesmo tratamento de Java: abertura curta, rótulos sem número nem emoji, tom direto. Ids, gabaritos (`data-correct`), `data-k` e títulos dos nós não mudaram.
@@ -17,7 +25,6 @@
 - **Correções técnicas** em cerca de 60 trechos, entre eles: `computeIfAbsent` só é atômico no `ConcurrentHashMap`; `interrupt()` não acorda thread em `BLOCKED`; `volatile` não grava na RAM; `normalize()` sozinho não impede path traversal; BCrypt não é memory-hard; o Hibernate atualiza todas as colunas por padrão; RFC 9457 no lugar da 7807; as distâncias do exercício `ex-java-a4` agora combinam com o gabarito.
 - **No site todo:** `List<Item>`, `<pid>` e parecidos sumiam da tela por falta de escape (também dentro dos exemplos de código); crases literais viraram `<code>`. O contrato 14 falha se voltar a acontecer. A explicação dos exercícios (`data-rationale`) é texto puro, e o `quiz-engine.js` escapa e converte as crases.
 - Contrato 10: Java saiu de `docsComPilares` (piso 195).
-- Falta: Arquitetura, Docker/Kubernetes e Nuvem, uma por vez, com leitura técnica junto.
 - Os comentários dentro dos blocos de código de Java não foram revistos.
 
 ## Simplificação: correções e piloto (2026-12-24)

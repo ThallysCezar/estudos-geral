@@ -37,7 +37,8 @@ Em 2026-12-06 tudo está commitado e publicado no `main` (último commit: `8555b
 
 ## 2. Onde paramos
 
-- **2026-12-25 — Spring com texto direto, correções técnicas e exercícios refeitos.** Detalhes em `Context.md`. Próxima trilha: Arquitetura, no mesmo formato. Entrega por commit direto na `main` (decisão do Thallys, por enquanto), sem PR.
+- **2026-12-25 — Arquitetura com texto direto, correções técnicas e exercícios refeitos.** Só conteúdo, sem mexer no visual. Detalhes em `Context.md`. Próxima trilha: Docker/Kubernetes, depois Nuvem.
+- **2026-12-25 — Spring com texto direto, correções técnicas e exercícios refeitos.** Detalhes em `Context.md`. Entrega por commit direto na `main` (decisão do Thallys, por enquanto), sem PR.
 - **2026-12-24 — Java com leitura por tópico, texto direto e correções técnicas.** Detalhes em `Context.md`.
 - **2026-12-24 — simplificação: correções prontas e piloto de leitura em Mensageria.** Detalhes em `Context.md`. Se o Thallys aprovar o piloto, o próximo passo é levar `leitura.js` às outras trilhas, uma por vez.
 - **2026-12-06 — trilha de Mensageria convertida ao chassi da IA e concluída.** Detalhes em `Context.md`, seção "Trilha de Mensageria no chassi da IA". Nada em andamento. Atenção: migrar outra trilha exige ajustar o teste 10 dos contratos (lista `docsComPilares` e piso).

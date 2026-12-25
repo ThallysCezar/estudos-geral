@@ -2,13 +2,20 @@
 
 Última atualização: 2026-12-25. Atualize ao fechar um marco (regra em `Agent.md`). Se algo aqui parecer antigo, confira no disco antes de agir.
 
+## Docker e Kubernetes: texto e correções (2026-12-25)
+
+- Só conteúdo: layout, barra lateral, rótulos, ids, gabaritos, `data-k` e títulos dos nós não mudaram.
+- **Correções técnicas** em cerca de 270 trechos, exemplos de código e nós do mapa, entre eles: `spring-boot:build-image` precisa de daemon; a imagem do Postgres já declara volume anônimo; `docker system prune --volumes` só apaga os anônimos nas versões atuais; segredo em arquivo no Spring é com `configtree`; liveness reinicia o container no mesmo Pod, e só a terceira falha conta; readiness não olha o banco por padrão; `targetPort` errado não esvazia os endpoints; Guaranteed exige CPU e memória iguais; EBS é por zona e a segunda réplica fica em `ContainerCreating`; rollback é um novo rollout, não é instantâneo; o ingress-nginx foi aposentado em março de 2026; no Helm 4, `--atomic` virou `--rollback-on-failure`.
+- **Manifestos** de exemplo que o cluster recusaria (sem `selector` ou labels) foram completados.
+- **Exercícios:** os enunciados e explicações de a1, c2, e1, e3, h2, i2 e j5 foram corrigidos. As letras corretas não mudaram.
+
 ## Arquitetura: texto e correções (2026-12-25)
 
 - Só conteúdo: layout, barra lateral, rótulos, ids, gabaritos, `data-k` e títulos dos nós não mudaram. O Thallys prefere a versão original das páginas, com tudo na lateral.
 - **Dez exercícios** tiveram as três alternativas reescritas, quase todos por trazerem opções de outra pergunta (b1 a b4, c1, d2 a d5, e1), mantendo a letra correta.
 - **Correções técnicas** em cerca de 150 trechos, entre eles: percentis e médias com contas que fecham; Regra de Três; fila e banco não dividem transação (outbox); quadrante da dívida é do Fowler; `hash % N` não é hash consistente; `IDENTITY` desliga o batching do Hibernate; o servidor não enxerga quais campos do JSON o cliente lê; Problem Details é a RFC 9457; o Linkerd não usa Envoy; números sem fonte saíram.
 - **Comandos de terminal** de Docker/Kubernetes e Nuvem terminavam com `\\` em vez de `\`, e não funcionavam ao copiar. Corrigidos; o contrato 15 falha se voltar.
-- Falta: Docker/Kubernetes e Nuvem, no mesmo formato.
+- Falta: Nuvem, no mesmo formato.
 
 ## Spring: texto e correções (2026-12-25)
 

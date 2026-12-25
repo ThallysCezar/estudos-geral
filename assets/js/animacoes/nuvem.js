@@ -207,7 +207,7 @@ window.ANIMACOES = {
   },
   h1: {
     h: 290,
-    n: { r: [55, 35, "Compra", { s: "id a1", c: "rs" }], o: [235, 35, "OrderFlow", { b: 0, s: "—", c: "ro", w: 190 }], e: [235, 125, "Estoque", { b: 0, s: "—", c: "ci", w: 190 }], p: [235, 215, "Pagamento", { b: 0, s: "—", c: "ci", w: 190 }], x: [400, 268, "Banco", { s: "—", c: "ci" }] },
+    n: { r: [55, 35, "Compra", { s: "id a1", c: "rs" }], o: [235, 35, "OrderFlow", { b: 0, s: "—", c: "ro", w: 190 }], e: [235, 125, "Estoque", { b: 0, s: "—", c: "ci", w: 190 }], p: [235, 215, "Pagamento", { b: 0, s: "—", c: "ci", w: 190 }], x: [400, 263, "Banco", { s: "—", c: "ci" }] },
     l: ["r-o", "o-e", "e-p", "p-x"],
     p: [
       { d: "Uma compra levou 8 segundos. Ela ganha um número logo na entrada: a1.", go: ["r>o|a1|rs"] },

@@ -1723,7 +1723,7 @@ String b = chat.prompt()
         .advisors(QuestionAnswerAdvisor.builder(documentos).build())
         .user(pergunta)
         .call().content();</code></pre>
-            <p>Rode com 50 perguntas de resposta conhecida e conte os acertos de cada um. O nome do advisor muda entre versões do Spring AI. Confira na documentação da sua.</p>
+            <p>Rode com 50 perguntas de resposta conhecida e conte os acertos de cada um. O exemplo usa o Spring AI 2.1.</p>
         </div>
 
         <div class="gotcha">
@@ -2324,22 +2324,23 @@ int tokens   = contador.countTokens(texto);      // é este que vai para a conta
 
         <div class="blk">
           <h4>Como fica no código?</h4>
-          <pre><code class="language-java">// guarda só as últimas 20 mensagens de cada conversa
-ChatMemory memoria = MessageWindowChatMemory.builder().maxMessages(20).build();
-
+          <pre><code class="language-java">// passou de 20 perguntas? o modelo volta a ver só as últimas 10
 ChatClient chat = ChatClient.builder(modelo)
-        .defaultAdvisors(MessageChatMemoryAdvisor.builder(memoria).build())
+        .defaultAdvisors(SessionAdvisors.builder(sessoes)     // SessionService
+                .compaction(new TurnCountTrigger(20),
+                        WindowCompactionStrategy.builder().lastTurns(10).build())
+                .build())
         .build();
 
 var resposta = chat.prompt()
         .user("E o prazo de entrega?")
-        .advisors(a -&gt; a.param(ChatMemory.CONVERSATION_ID, conversa))
+        .advisors(SessionAdvisors.session(conversa))
         .call()
         .chatResponse();
 
 var uso = resposta.getMetadata().getUsage();
 log.info("entrada={} saída={}", uso.getPromptTokens(), uso.getCompletionTokens());</code></pre>
-            <p>Os nomes das classes de memória mudam entre versões do Spring AI. Confira na da sua.</p>
+            <p>O exemplo usa o Spring AI 2.1. Em textos mais antigos, a memória aparece com o nome <code>ChatMemory</code>, que vai sair na versão 3.</p>
         </div>
 
         <div class="gotcha">
@@ -2479,14 +2480,14 @@ log.info("entrada={} saída={}", uso.getPromptTokens(), uso.getCompletionTokens(
           <pre><code class="language-java">// ler a nota fiscal: sempre do mesmo jeito
 NotaFiscal nota = chat.prompt()
         .user(textoDaNota)
-        .options(ChatOptions.builder().temperature(0.0).build())
+        .options(ChatOptions.builder().temperature(0.0))
         .call()
         .entity(NotaFiscal.class);
 
 // descrever o produto: variado, sem palavras absurdas
 String texto = chat.prompt()
         .user("Descreva o produto: " + produto)
-        .options(ChatOptions.builder().temperature(0.8).topP(0.92).build())
+        .options(ChatOptions.builder().temperature(0.8).topP(0.92))
         .call()
         .content();</code></pre>
         </div>
@@ -3925,8 +3926,8 @@ gigas(llama8b, 131_072, 1);    // 17,2 GB: uma pessoa com um contrato</code></pr
         <div class="blk">
           <h4>Como fica no código?</h4>
           <pre><code class="language-properties"># application.properties, com o starter do Ollama
-spring.ai.ollama.chat.options.model=llama3.2:3b
-spring.ai.ollama.chat.options.temperature=0</code></pre>
+spring.ai.ollama.chat.model=llama3.2:3b
+spring.ai.ollama.chat.temperature=0</code></pre>
             <pre><code class="language-java">enum Assunto { ENTREGA, PAGAMENTO, TROCA, OUTRO }
 
 Assunto separar(String mensagem) {
@@ -4087,14 +4088,14 @@ ollama run qwen2.5:7b "Explique KV cache em uma frase"
 ollama ps                                   # quanto está na placa?</code></pre>
             <pre><code class="language-properties"># no notebook
 spring.ai.ollama.base-url=http://localhost:11434
-spring.ai.ollama.chat.options.model=qwen2.5:7b
-spring.ai.ollama.chat.options.num-ctx=8192
+spring.ai.ollama.chat.model=qwen2.5:7b
+spring.ai.ollama.chat.num-ctx=8192
 
 # no servidor, com vLLM: usa o starter da OpenAI, porque fala do mesmo jeito
-spring.ai.openai.base-url=http://gpu-interna:8000
+spring.ai.openai.base-url=http://gpu-interna:8000/v1
 spring.ai.openai.api-key=nao-usado
-spring.ai.openai.chat.options.model=Qwen/Qwen2.5-7B-Instruct-AWQ</code></pre>
-            <p>Os nomes das propriedades mudam entre versões do Spring AI. Confira na da sua.</p>
+spring.ai.openai.chat.model=Qwen/Qwen2.5-7B-Instruct-AWQ</code></pre>
+            <p>No Spring AI 2, esses nomes perderam o <code>options</code> do meio, e o endereço precisa terminar em <code>/v1</code>.</p>
         </div>
 
         <div class="gotcha">
@@ -6259,7 +6260,7 @@ Flux&lt;ServerSentEvent&lt;String&gt;&gt; conversar(@RequestParam String pergunt
                                         @RequestParam String conversa) {
     var texto = chat.prompt()
             .user(pergunta)
-            .advisors(a -&gt; a.param(ChatMemory.CONVERSATION_ID, conversa))
+            .advisors(SessionAdvisors.session(conversa))
             .stream()
             .content()
             .map(pedaco -&gt; ServerSentEvent.builder(pedaco).build());
@@ -7249,7 +7250,7 @@ class ChamadosMcp {
 ToolCallbackProvider ferramentas(ChamadosMcp c) {
     return MethodToolCallbackProvider.builder().toolObjects(c).build();
 }</code></pre>
-            <p>O nome da dependência do MCP no Spring AI já mudou entre versões. Confira na da sua.</p>
+            <p>No Spring AI 2.1, a dependência é <code>spring-ai-starter-mcp-server-webmvc</code>.</p>
         </div>
 
         <div class="gotcha">
@@ -8600,11 +8601,10 @@ litellm_settings:
             <pre><code class="language-yaml">spring:
   ai:
     openai:
-      base-url: http://gateway-ia:4000
+      base-url: http://gateway-ia:4000/v1
       api-key: ${CHAVE_DO_ATENDIMENTO}
       chat:
-        options:
-          model: chat-padrao</code></pre>
+        model: chat-padrao</code></pre>
         </div>
 
         <div class="gotcha">
@@ -9073,12 +9073,11 @@ class Mascara {
             <pre><code class="language-yaml"># Azure
 spring:
   ai:
-    azure:
-      openai:
-        endpoint: https://orderflow-ia.openai.azure.com/
-        chat:
-          options:
-            deployment-name: chat-padrao     # o nome que você deu</code></pre>
+    openai:
+      base-url: https://orderflow-ia.openai.azure.com
+      microsoft-foundry: true
+      chat:
+        microsoft-deployment-name: chat-padrao     # o nome que você deu</code></pre>
             <pre><code class="language-yaml"># AWS: o login vem do papel do serviço, sem chave
 spring:
   ai:
@@ -9087,9 +9086,8 @@ spring:
         region: us-east-1
       converse:
         chat:
-          options:
-            model: id-do-modelo-no-bedrock</code></pre>
-            <p>Os nomes mudam entre versões do Spring AI. Confira na da sua.</p>
+          model: id-do-modelo-no-bedrock</code></pre>
+            <p>O exemplo usa o Spring AI 2.1. Na Azure, a dependência é a mesma da OpenAI.</p>
         </div>
 
         <div class="gotcha">
@@ -11263,7 +11261,7 @@ Por que pgvector, e não um banco vetorial separado.
 
     <!-- ==================== PARTE 09 ==================== -->
     <section class="part" id="p10">
-      <div class="ph"><span class="num">09</span><div><h2>Projeto guiado em Java: OrderFlow AI</h2><p>Um produto só, em Java 21 e Spring AI, construído em 10 etapas e um bônus. Cada etapa termina funcionando, testada e medida, e usa o que a trilha ensinou. Ritmo sugerido: uma etapa por semana.</p></div></div>
+      <div class="ph"><span class="num">09</span><div><h2>Projeto guiado em Java: OrderFlow AI</h2><p>Um produto só, em Java 25, Spring Boot 4 e Spring AI 2, construído em 10 etapas e um bônus. Cada etapa termina funcionando, testada e medida, e usa o que a trilha ensinou. Ritmo sugerido: uma etapa por semana.</p></div></div>
 
       <article class="topic" id="of-visao">
         <div class="th">
@@ -11291,8 +11289,9 @@ Por que pgvector, e não um banco vetorial separado.
         <div class="duo">
           <div>
             <h4>Missão e setup</h4>
-            <p>Criar o projeto Spring Boot com Java 21, o Docker Compose com Postgres e pgvector, e o endpoint <code>POST /api/assistente</code> respondendo pelo Spring AI, com um teste que roda sem chamar o modelo.</p>
-            <pre><code># start.spring.io: Java 21, Maven, Spring Boot 3.5
+            <p>Criar o projeto Spring Boot 4 com Java 25, o Docker Compose com Postgres e pgvector, e o endpoint <code>POST /api/assistente</code> respondendo pelo Spring AI, com um teste que roda sem chamar o modelo.</p>
+            <pre><code># start.spring.io: Java 25, Maven, Spring Boot 4.1
+# spring-ai-bom: 2.1.1
 # deps: Spring Web, Validation, Actuator, Docker Compose Support,
 #       PostgreSQL Driver, OpenAI (Spring AI) ou Ollama (Spring AI)
 
@@ -11448,7 +11447,7 @@ class AssistenteController {
             <pre><code>&lt;!-- pom.xml (versões pelo spring-ai-bom) -->
 spring-ai-starter-vector-store-pgvector
 spring-ai-pdf-document-reader
-spring-ai-advisors-vector-store
+spring-ai-vector-store-advisor
 
 # application.yaml
 spring.ai.vectorstore.pgvector.initialize-schema: true</code></pre>
@@ -11870,12 +11869,12 @@ return chat.prompt().user(pergunta)
         <div class="duo">
           <div>
             <h4>Missão e setup</h4>
-            <p>Acrescentar o <code>MessageChatMemoryAdvisor</code> com repositório JDBC, garantir que uma conversa só seja lida pelo dono, e criar o <code>GET /api/assistente/stream</code> com <code>text/event-stream</code>.</p>
+            <p>Acrescentar a memória de sessão do Spring AI, gravada no Postgres, garantir que uma conversa só seja lida pelo dono, e criar o <code>GET /api/assistente/stream</code> com <code>text/event-stream</code>.</p>
             <pre><code>&lt;!-- pom.xml -->
-spring-ai-starter-model-chat-memory-repository-jdbc
+spring-ai-starter-model-session-jdbc
 
 # application.yaml
-spring.ai.chat.memory.repository.jdbc.initialize-schema: always</code></pre>
+spring.ai.session.repository.jdbc.initialize-schema: always</code></pre>
           </div>
           <div class="o">
             <h4>Desafio extra</h4>
@@ -11885,20 +11884,25 @@ spring.ai.chat.memory.repository.jdbc.initialize-schema: always</code></pre>
 
         <h4>Passo a passo</h4>
         <ol>
-          <li>Acrescente a dependência; o Spring AI configura um <code>ChatMemory</code> com janela de mensagens sobre o repositório JDBC.</li>
-          <li>Registre o <code>MessageChatMemoryAdvisor</code> e passe o <code>conversaId</code> como parâmetro do advisor a cada chamada.</li>
+          <li>Acrescente a dependência; o Spring AI cria um <code>SessionService</code>, que grava as conversas no banco.</li>
+          <li>Monte os advisors de sessão, com o limite de perguntas guardadas, e passe o <code>conversaId</code> a cada chamada. Sem ele, o Spring AI recusa a chamada.</li>
           <li>Crie a tabela <code>conversa(id, usuario_id)</code> e recuse o <code>conversaId</code> que não pertence ao usuário.</li>
           <li>Crie o método de streaming com <code>.stream().content()</code>, que devolve um <code>Flux&lt;String&gt;</code>.</li>
           <li>Faça uma página HTML mínima com <code>EventSource</code> para ver o texto chegando.</li>
         </ol>
 
-        <pre><code>this.memoria = MessageChatMemoryAdvisor.builder(chatMemory).build();
+        <pre><code>// List&lt;Advisor>: depois de 20 perguntas, o modelo vê só as últimas 10
+this.memoria = SessionAdvisors.builder(sessoes)
+    .compaction(new TurnCountTrigger(20),
+                WindowCompactionStrategy.builder().lastTurns(10).build())
+    .build();
 
 public Flux&lt;String> responderEmStream(String conversaId, String pergunta, long usuarioId) {
     conversas.exigirDono(conversaId, usuarioId);      // conversa de outro usuário: 404
     return chat.prompt().user(pergunta)
-        .advisors(memoria, rag)
-        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversaId))
+        .advisors(memoria)
+        .advisors(rag)
+        .advisors(SessionAdvisors.session(conversaId))
         .tools(ferramentas)
         .toolContext(Map.of("usuarioId", usuarioId))
         .stream().content();
@@ -12266,6 +12270,7 @@ spring-ai-starter-mcp-server-webmvc
 # application.yaml
 spring.ai.mcp.server.name: orderflow
 spring.ai.mcp.server.version: 0.1.0
+spring.ai.mcp.server.protocol: STREAMABLE
 
 # testar
 npx @modelcontextprotocol/inspector</code></pre>
@@ -12280,7 +12285,7 @@ npx @modelcontextprotocol/inspector</code></pre>
         <ol>
           <li>Separe as ferramentas: catálogo e frete (públicas) numa classe, pedidos (por usuário) em outra, que não vai para o MCP nesta etapa.</li>
           <li>Registre as públicas com <code>MethodToolCallbackProvider</code>.</li>
-          <li>Suba a aplicação e conecte o MCP Inspector no endpoint do servidor (confira na documentação o caminho da versão que você instalou).</li>
+          <li>Suba a aplicação e conecte o MCP Inspector em <code>http://localhost:8080/mcp</code>, com o transporte Streamable HTTP.</li>
           <li>Liste as ferramentas, chame cada uma pelo Inspector e confira as descrições.</li>
           <li>Conecte um cliente de IA e faça uma pergunta que exija o frete; anote no README como configurar.</li>
         </ol>
@@ -12319,7 +12324,7 @@ class McpConfig {
           <ul>
             <li><b>Expor ferramenta de usuário sem autenticação:</b> o servidor MCP é uma API; tudo o que vale para a API vale para ele.</li>
             <li><b>Descrição pensada para gente, não para o modelo:</b> o cliente de IA escolhe pela descrição; teste se ele escolhe certo.</li>
-            <li><b>Seguir exemplo de versão antiga:</b> nomes de starters e propriedades do MCP mudaram entre versões do Spring AI; confira a documentação da sua.</li>
+            <li><b>Seguir exemplo de versão antiga:</b> sem a linha <code>protocol</code>, a versão 2.1.1 sobe no modo antigo (SSE), e o endereço <code>/mcp</code> responde 404.</li>
           </ul>
         </div>
 
@@ -12401,7 +12406,7 @@ class McpConfig {
             <h4>Missão e setup</h4>
             <p>Subir o Kafka no Compose, publicar eventos de teste, consumir com <code>@KafkaListener</code>, gerar a mensagem e gravar numa fila de revisão, sem processar duas vezes o mesmo evento.</p>
             <pre><code>&lt;!-- pom.xml -->
-spring-kafka
+spring-boot-starter-kafka
 
 # compose.yaml
   kafka:
@@ -12541,12 +12546,12 @@ class ReacaoAAtrasos {
             <h4>Missão e setup</h4>
             <p>Escrever o Dockerfile multi-stage, o workflow de CI/CD, subir num ambiente (um serviço de containers de qualquer nuvem ou uma VM) e escrever o README final.</p>
             <pre><code># Dockerfile
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /app
 COPY . .
 RUN ./mvnw -q -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 COPY --from=build /app/target/*.jar /app.jar
 USER 1000
 ENTRYPOINT ["java", "-jar", "/app.jar"]</code></pre>
@@ -12575,7 +12580,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21', cache: maven }
+        with: { distribution: temurin, java-version: '25', cache: maven }
       - run: ./mvnw -q test -DexcludedGroups=avaliacao
   avaliacao:
     if: github.event_name == 'pull_request'
@@ -12584,7 +12589,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21', cache: maven }
+        with: { distribution: temurin, java-version: '25', cache: maven }
       - run: ./mvnw -q test -Dgroups=avaliacao
         env: { OPENAI_API_KEY: "${{ secrets.OPENAI_API_KEY }}" }
   imagem:

@@ -928,7 +928,7 @@ var DATA = [
         ps: "Conversar de um jeito natural.",
         sub: "Substitui a pergunta isolada.",
         pq: "A conversa tem um número e um dono. Só as últimas mensagens vão junto.",
-        ex: "MessageChatMemoryAdvisor e .stream().content()",
+        ex: "SessionAdvisors e .stream().content()",
         alem: "Meça o tempo até a primeira palavra, antes e depois."
       },
       {

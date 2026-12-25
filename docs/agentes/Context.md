@@ -8,7 +8,7 @@
 - **IA:** OrderFlow AI usa Java 25, Spring Boot 4.1 e Spring AI 2.1.1. O projeto foi montado e executado com um modelo simulado. O que mudou: propriedades sem `.options`, `base-url` terminando em `/v1`, memória com `SessionAdvisors` (o `ChatMemory` está obsoleto desde a 2.1), `.options()` recebe o builder, artefato `spring-ai-vector-store-advisor`. O servidor MCP 2.1.1 só atende em `/mcp` com `spring.ai.mcp.server.protocol: STREAMABLE` escrito.
 - **Nuvem:** 28 tópicos têm um trecho "Na Azure" no fim de "Como usar". Os comandos `az` foram conferidos com `--help` da CLI 2.94 (não executados em uma conta).
 - **Selo "opcional"** nos tópicos que podem ficar para depois (Java `j8`; Spring `g8`, `h8`; Mensageria `kf9` a `kf11`; IA, parte do capítulo 2B; 11 dos 17 sistemas de System Design). Os outros seis têm "comece por este".
-- Pendente de decisão: juntar os assuntos repetidos (idempotência, saga, timeout e retry).
+- Assuntos repetidos (Thallys, 2026-12-25: "Encurtar e apontar para o principal"). O assunto completo fica em um lugar só: idempotência em `mensageria#g1`, outbox em `mensageria#g2`, saga em `mensageria#g3`, fila de mortas em `mensageria#f3`, timeout/retry/circuit breaker em `spring#g2`. Estes ficam curtos, com o que muda ali e o link: `arquitetura#f4` e `#g3`, `nuvem#g2` e `#g3`, `spring#g5`, `system-design#h2`, `conceitos-backend#d2` e `#d3`. Não voltar a explicar tudo neles. `arquitetura#h2` (falha parcial) e `conceitos-backend#d1` (chave em uma API) tratam de outra ideia e continuam completos.
 
 ## Tópico modelo de texto: Nuvem a1 (2026-12-25, aprovado: "PODE SEGUIR")
 

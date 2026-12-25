@@ -3396,10 +3396,11 @@ message Saldo { int64 produto_id = 1; int32 quantidade = 2; }</code></pre>
           <b>O que é:</b>
           <p>A falta de três proteções, que trabalham juntas:</p>
             <ul>
-              <li><b>Tempo limite:</b> desistir de esperar. Sem ele, tudo fica preso.</li>
+              <li><b>Tempo limite:</b> desistir de esperar.</li>
               <li><b>Nova tentativa, com espera:</b> cada vez maior e um pouco <b>sorteada</b>.</li>
-              <li><b><a href="spring.html#g2">Disjuntor</a>:</b> depois de muitas falhas, nem tentar por um tempo.</li>
+              <li><b>Disjuntor:</b> depois de muitas falhas, nem tentar por um tempo.</li>
             </ul>
+            <p>Aqui fica o que acontece quando <b>muitos</b> chamam ao mesmo tempo. Os três estados do disjuntor e a configuração estão em <a href="spring.html#g2">Timeout, retry e circuit breaker, em Spring</a>.</p>
         </div>
 
         <div class="analogia">
@@ -3428,12 +3429,11 @@ message Saldo { int64 produto_id = 1; int32 quantidade = 2; }</code></pre>
 
         <div class="blk">
           <h4>Como usar?</h4>
-          <ol>
-              <li>Tempo limite em <b>toda</b> chamada, menor que o combinado com o seu cliente.</li>
-              <li>No máximo três tentativas, só para o que <a href="#h1">pode ser repetido</a>.</li>
-              <li>Espera de 100, 200, 400 ms, mais um sorteio.</li>
-              <li>Tentativas em <b>uma</b> camada só.</li>
-              <li>Um disjuntor, com uma resposta reserva: "frete a calcular".</li>
+          <p>No desenho, decida:</p>
+            <ol>
+              <li><b>O tempo de cada chamada</b>, menor que o combinado com o seu cliente.</li>
+              <li><b>Quem repete.</b> Uma camada só, no máximo três vezes, e só o que <a href="#h1">pode ser repetido</a>.</li>
+              <li><b>O que responder</b> quando o disjuntor abre: "frete a calcular".</li>
             </ol>
         </div>
 
@@ -3446,35 +3446,16 @@ message Saldo { int64 produto_id = 1; int32 quantidade = 2; }</code></pre>
               <li>As mil voltam <b>juntas</b>. O frete, que acabou de subir, cai.</li>
             </ol>
             <p>Com o sorteio, cada uma volta em um momento diferente, entre zero e dois segundos.</p>
-            <p>E por que em uma camada só? A tela tenta 3 vezes, a API 3, o serviço 3. São 27 chamadas por clique.</p>
         </div>
 
         <div class="blk">
           <h4>Como fica no código?</h4>
-          <pre><code class="language-yaml">spring:
-  http:
-    clients:
-      connect-timeout: 300ms
-      read-timeout: 800ms
+          <p>E por que repetir em uma camada só? Faça a conta:</p>
+            <pre><code class="language-text">a tela tenta 3 vezes
+  cada uma faz a API tentar 3 vezes
+    cada uma faz o serviço tentar 3 vezes
 
-resilience4j:
-  retry.instances.frete:
-    max-attempts: 3
-    wait-duration: 100ms
-    enable-exponential-backoff: true
-    enable-randomized-wait: true          # o sorteio
-  circuitbreaker.instances.frete:
-    sliding-window-size: 20
-    failure-rate-threshold: 50            # metade falhou? abre
-    wait-duration-in-open-state: 10s</code></pre>
-            <pre><code class="language-java">@Retry(name = "frete", fallbackMethod = "aCalcular")
-@CircuitBreaker(name = "frete")
-public Frete calcular(Cep cep) {
-    return cliente.get().uri("/fretes/{cep}", cep.valor()).retrieve().body(Frete.class);
-}
-
-Frete aCalcular(Cep cep, Exception e) { return Frete.aCalcular(); }</code></pre>
-            <p>Os nomes dos tempos limite variam com a versão do Spring Boot. Confira na sua.</p>
+3 × 3 × 3 = 27 chamadas ao frete, por clique</code></pre>
         </div>
 
         <div class="gotcha">
@@ -3482,7 +3463,6 @@ Frete aCalcular(Cep cep, Exception e) { return Frete.aCalcular(); }</code></pre>
           <ul>
               <li><b>Disjuntor sem tempo limite.</b> Ele conta falhas. Uma chamada presa não falha nunca.</li>
               <li><b>Tempo limite maior que o combinado.</b> O cliente foi embora, e a thread continua esperando por ele.</li>
-              <li><b>Repetir um 400.</b> O pedido está errado. Vai continuar errado.</li>
             </ul>
         </div>
 

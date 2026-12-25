@@ -5993,26 +5993,25 @@ public void receber(PedidoCriado evento) {
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-            <p>Aceitando que a mesma mensagem pode chegar mais de uma vez. A maioria das filas garante <b>entrega ao menos uma vez</b>: na dúvida, ela entrega de novo, porque repetir é melhor do que perder.</p>
-            <p>Cabe ao seu código fazer com que a repetição não mude nada. Uma operação assim se chama <b>idempotente</b>.</p>
+            <p>Aceitando que a mesma mensagem pode chegar mais de uma vez. O SQS garante <b>entrega ao menos uma vez</b>: na dúvida, ele entrega de novo. O seu código precisa ser <b>idempotente</b>: a repetição não pode mudar nada.</p>
+            <p>Aqui fica o que é próprio do SQS. As três formas de fazer estão em <a href="mensageria.html#g1">Idempotência, em Mensageria</a>.</p>
           </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como o botão do elevador. Apertar uma vez chama o elevador. Apertar dez vezes não traz dez elevadores. Já uma máquina que solta um refrigerante a cada toque não é idempotente.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como o botão do elevador. Apertar dez vezes não traz dez elevadores.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Serve para tudo o que não pode acontecer duas vezes:</p>
+            <p>No SQS, a mensagem se repete quando:</p>
             <ul>
-              <li><b>Emitir a nota</b> de um pedido.</li>
-              <li><b>Cobrar</b> no cartão.</li>
-              <li><b>Baixar o estoque</b> de um produto.</li>
+              <li>O serviço cai antes de apagá-la.</li>
+              <li>O trabalho demora mais que o <a href="#g1">tempo de visibilidade</a>.</li>
+              <li>O próprio SQS a entrega duas vezes. É raro, mas acontece em uma fila comum.</li>
             </ul>
-            <p>Algumas operações já nascem assim. "Marque o pedido 123 como pago" pode rodar dez vezes. "Tire 1 do estoque" não pode.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Porque a repetição não é um defeito raro da fila. Ela acontece quando a rede falha, quando o serviço reinicia e quando o trabalho passa do <a href="#g1">tempo de visibilidade</a>. Em um dia normal, quase ninguém nota. Em um dia de muito movimento, vira cobrança em dobro. Os dois quadros mostram o código sem e com a proteção.</p>
+            <p>Porque em um dia normal quase ninguém nota. Em um dia de muito movimento, vira cobrança em dobro. Os dois quadros mostram o código sem e com a proteção.</p>
           </div>
         </div>
 
@@ -6035,28 +6034,21 @@ public void receber(PedidoCriado evento) {
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
-            <p>O jeito mais comum é anotar no banco cada mensagem já tratada. A chave primária impede que a mesma entre duas vezes:</p>
-            <pre><code class="language-sql">CREATE TABLE mensagens_tratadas (
-    mensagem_id varchar(100) PRIMARY KEY,
-    tratada_em  timestamptz NOT NULL DEFAULT now()
-);
-
--- insere e responde 1 se é nova, ou 0 se já existia
-INSERT INTO mensagens_tratadas (mensagem_id)
-VALUES ('pedido-criado-123')
-ON CONFLICT (mensagem_id) DO NOTHING;</code></pre>
-            <p>Use um código que venha com o evento, como <code>pedido-criado-123</code>. Assim ele é o mesmo em todas as repetições.</p>
+            <ol>
+              <li>Anote no banco cada mensagem tratada, na <b>mesma transação</b> do trabalho.</li>
+              <li>Use um código que venha com o evento, como <code>pedido-criado-123</code>. O <code>MessageId</code> do SQS muda se quem publica enviar de novo.</li>
+              <li>Deixe o tempo de visibilidade maior que o trabalho mais demorado.</li>
+            </ol>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
             <p>A mensagem do pedido 123 chega pela segunda vez:</p>
             <ol>
-              <li>O serviço abre uma transação e tenta anotar <code>pedido-criado-123</code>.</li>
-              <li>O banco responde 0: essa linha já existe.</li>
-              <li>O serviço para ali, sem erro.</li>
-              <li>A fila entende que deu certo e apaga a mensagem.</li>
+              <li>O serviço tenta anotar <code>pedido-criado-123</code>. O banco responde que já existe.</li>
+              <li>O serviço para ali, <b>sem erro</b>.</li>
+              <li>O SQS entende que deu certo, e a mensagem é apagada.</li>
             </ol>
-            <p>A anotação e o trabalho ficam <b>na mesma transação</b>. Se o trabalho falha, a anotação também é desfeita, e a próxima tentativa começa do zero.</p>
+            <p>Se o serviço desse erro no passo 2, a mensagem voltaria outra vez.</p>
           </div>
           </div>
         </div>
@@ -6067,24 +6059,7 @@ ON CONFLICT (mensagem_id) DO NOTHING;</code></pre>
        <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
      </div>
-            <p>O repositório devolve se a mensagem é nova:</p>
-            <pre><code class="language-java">@Repository
-public class MensagensTratadas {
-    private final JdbcTemplate jdbc;
-
-    public MensagensTratadas(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
-
-    public boolean anotar(String mensagemId) {
-        int linhas = jdbc.update("""
-                INSERT INTO mensagens_tratadas (mensagem_id)
-                VALUES (?) ON CONFLICT (mensagem_id) DO NOTHING
-                """, mensagemId);
-        return linhas == 1; // 1: é nova; 0: já foi tratada
-    }
-}</code></pre>
-            <p>O seu banco não consegue desfazer uma cobrança feita em outro sistema. Por isso, muitos serviços de pagamento aceitam uma <b>chave de idempotência</b>: você manda o mesmo código em todas as tentativas, e eles cobram uma vez só.</p>
+            <p>A anotação no banco não desfaz uma cobrança feita em outro sistema. Para isso, muitos serviços de pagamento aceitam uma <b>chave de idempotência</b>: você manda o mesmo código em todas as tentativas, e eles cobram uma vez só.</p>
             <pre><code class="language-java">rest.post().uri("/cobrancas")
         .header("Idempotency-Key", evento.id())
         .body(cobranca)
@@ -6093,8 +6068,7 @@ public class MensagensTratadas {
           <div class="gotcha">
           <b>⚠️ 7. Onde "quebra" em produção?</b>
             <ul>
-              <li><b>Anotar fora da transação.</b> Se o serviço anota, cai e não termina o trabalho, a próxima tentativa acha que já foi feito. A nota nunca sai.</li>
-              <li><b>Usar um código novo a cada tentativa.</b> Se quem publica gera outro código ao reenviar, a repetição parece uma mensagem nova.</li>
+              <li><b>Confiar só na fila FIFO.</b> Ela recusa envios repetidos por 5 minutos. Se o seu serviço cair depois do trabalho, a mensagem volta do mesmo jeito.</li>
               <li><b>Contar com a ordem.</b> Em uma fila comum, o aviso de cancelamento pode chegar antes do de criação. Confira o estado do pedido antes de agir.</li>
             </ul>
           </div>
@@ -6193,30 +6167,27 @@ public class MensagensTratadas {
         <div class="th"><h3>Fila de mensagens mortas e reprocessamento</h3><div class="badges"><span class="badge b-imp">importante</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-            <p>Um pedido entrou na fila sem o CPF do cliente. O serviço de notas lê, dá erro, e a mensagem volta. Ele lê de novo, dá erro de novo. Em três horas foram milhares de tentativas, o log encheu, e as notas dos outros clientes começaram a atrasar. Como tirar essa mensagem do caminho sem perdê-la?</p>
+            <p>Um pedido entrou na fila sem o CPF do cliente. O serviço de notas lê, dá erro, e a mensagem volta. Em três horas foram milhares de tentativas, e as notas dos outros clientes começaram a atrasar. Como tirar essa mensagem do caminho sem perdê-la?</p>
           </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
-            <p>Mandando-a para uma fila separada. Você define um número de tentativas, por exemplo 3. Se a mensagem falha todas as vezes, o SQS a move sozinho para a <b>fila de mensagens mortas</b> (dead letter queue, ou DLQ). A fila principal segue, e a mensagem fica guardada para alguém olhar.</p>
+            <p>Mandando-a para uma fila separada, a <b>fila de mensagens mortas</b> (*dead letter queue*, ou <b>DLQ</b>). No SQS, você só define o número de tentativas, e ele move a mensagem sozinho.</p>
+            <p>Aqui fica a parte do SQS. O que fazer com as mensagens que caem lá está em <a href="mensageria.html#f3">Fila de mortas, em Mensageria</a>.</p>
           </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o que os correios fazem com um endereço que não existe. O carteiro tenta três vezes e leva o pacote para o depósito. Ele não fica parado na rua, e também não joga o pacote fora.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É o que os correios fazem com um endereço que não existe. O carteiro tenta três vezes e leva o pacote para o depósito.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
-            <p>Serve para separar dois tipos de falha:</p>
-            <ul>
-              <li><b>A que passa.</b> O banco estava fora por um minuto. Tentar de novo resolve, e a mensagem nem chega à fila separada.</li>
-              <li><b>A que não passa.</b> Falta o CPF. Tentar cem vezes dá o mesmo erro, e a mensagem precisa de uma pessoa ou de uma correção no código.</li>
-            </ul>
+            <p>Serve para a falha que <b>não passa</b>, como o CPF que falta. A que passa, como o banco fora por um minuto, se resolve nas tentativas e nem chega lá.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
-            <p>Porque sem ela sobram duas opções ruins. Ou a mensagem volta para sempre e ocupa o serviço, ou alguém escreve um <code>catch</code> vazio, a mensagem é apagada e o cliente fica sem nota. Com a fila separada, nada se perde, e o problema fica visível.</p>
+            <p>Porque sem ela sobram duas opções ruins: a mensagem volta para sempre, ou alguém a apaga e o cliente fica sem nota.</p>
           </div>
         </div>
           </div>
@@ -6232,25 +6203,21 @@ public class MensagensTratadas {
 resource "aws_sqs_queue" "nota_fiscal" {
   name                       = "nota-fiscal"
   visibility_timeout_seconds = 60
-
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.nota_fiscal_falhas.arn
     maxReceiveCount     = 3 # depois de 3 leituras sem sucesso, move
   })
 }</code></pre>
-            <p>Crie também um alarme para avisar quando a fila de falhas tiver qualquer mensagem.</p>
+            <p>Crie também um <b>alarme</b> para quando a fila de falhas tiver qualquer mensagem.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
-            <p>O caminho da mensagem sem CPF:</p>
             <ol>
-              <li>Ela é lida, dá erro e volta. O SQS conta uma leitura.</li>
-              <li>Isso se repete mais duas vezes.</li>
-              <li>Na próxima leitura, o SQS vê que o limite foi atingido e move a mensagem para <code>nota-fiscal-falhas</code>.</li>
-              <li>O alarme avisa a equipe, que descobre o CPF faltando e corrige o serviço.</li>
-              <li>Alguém manda as mensagens de volta para a fila principal.</li>
+              <li>A mensagem é lida, dá erro e volta. O SQS conta uma leitura.</li>
+              <li>Depois de três leituras, ele a move para <code>nota-fiscal-falhas</code>.</li>
+              <li>O alarme avisa, e a equipe corrige o serviço.</li>
+              <li>Um comando manda as mensagens de volta para a fila principal:</li>
             </ol>
-            <p>O passo 5 é um comando só:</p>
             <pre><code class="language-bash">aws sqs start-message-move-task \
   --source-arn arn:aws:sqs:sa-east-1:123456789012:nota-fiscal-falhas</code></pre>
           </div>
@@ -6263,7 +6230,7 @@ resource "aws_sqs_queue" "nota_fiscal" {
        <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
      </div>
-            <p>No código, a regra é deixar o erro aparecer. Se a exceção sai do método, a mensagem volta para a fila, e a contagem funciona:</p>
+            <p>No código, deixe o erro aparecer. Se a exceção sai do método, a mensagem volta para a fila, e a contagem funciona:</p>
             <pre><code class="language-java">@SqsListener("nota-fiscal")
 public void receber(PedidoCriado evento) {
     if (evento.cpf() == null) {
@@ -6278,9 +6245,8 @@ public void receber(PedidoCriado evento) {
           <div class="gotcha">
           <b>⚠️ 7. Onde "quebra" em produção?</b>
             <ul>
-              <li><b>Não ter alarme.</b> A fila de falhas guarda por até 14 dias e depois apaga. Sem aviso, os pedidos somem sem ninguém ver.</li>
-              <li><b>Devolver antes de corrigir.</b> As mensagens falham de novo e voltam para o mesmo lugar.</li>
-              <li><b>Esquecer que é uma repetição.</b> Parte do trabalho pode já ter sido feita antes da falha. Quem lê precisa ser <a href="#g2">idempotente</a>.</li>
+              <li><b>Não ter alarme.</b> A fila de falhas guarda por até 14 dias e depois apaga. Os pedidos somem sem ninguém ver.</li>
+              <li><b>Um <code>catch</code> que esconde o erro.</b> O SQS entende que deu certo, a mensagem é apagada, e nada chega à fila de falhas.</li>
             </ul>
           </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->

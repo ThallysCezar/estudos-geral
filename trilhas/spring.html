@@ -8499,7 +8499,9 @@ RestClient freteClient(RestClient.Builder construtor) {
     instances:
       frete:
         max-attempts: 2
-        wait-duration: 300ms</code></pre>
+        wait-duration: 300ms
+        enable-exponential-backoff: true  # cada espera é maior
+        enable-randomized-wait: true      # e um pouco sorteada</code></pre>
             <pre><code class="language-java">@Retry(name = "frete", fallbackMethod = "fretePadrao")
 @CircuitBreaker(name = "frete")
 public BigDecimal calcular(String cep) {
@@ -8544,7 +8546,8 @@ conexão que caiu                404 (não existe)
           <div class="gotcha">
           <b>Onde quebra em produção</b>
             <ul>
-              <li><b>Todos repetindo ao mesmo tempo.</b> Mil servidores tentam no mesmo instante e derrubam quem voltava. Aumente a espera a cada vez e some um tempo sorteado.</li>
+              <li><b>Todos repetindo ao mesmo tempo.</b> Mil servidores tentam no mesmo instante e derrubam quem voltava. Por isso a configuração aumenta a espera e sorteia uma parte dela. A conta está em <a href="system-design.html#h2">System Design</a>.</li>
+              <li><b>Circuit breaker sem tempo limite.</b> Ele conta falhas. Uma chamada presa não falha nunca, e ele não abre.</li>
               <li><b>Alternativa que mente.</b> "Pagamento aprovado" porque o banco não respondeu. Se não há alternativa honesta, avise o erro.</li>
               <li><b>Alternativa na anotação errada.</b> O <code>@Retry</code> fica por fora. Com o <code>fallbackMethod</code> no <code>@CircuitBreaker</code>, o erro vira resposta antes de chegar a ele, e nada é repetido.</li>
               <li><b>Chamar o método com <code>this</code>.</b> As anotações usam <a href="#c3">proxy</a> e são ignoradas.</li>
@@ -9041,65 +9044,53 @@ class EstoqueListener {
         <div class="th"><h3>Idempotência e transactional outbox</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">integração</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-            <p>Uma compra no OrderFlow precisa de duas coisas: gravar o pedido no banco e avisar o estoque pelo RabbitMQ. O pedido é gravado. Um segundo antes do aviso, o servidor reinicia. O pedido existe, e o estoque <b>nunca vai saber</b>. Se inverter a ordem, o problema é o contrário. Tem como acertar os dois?</p>
+            <p>Uma compra no OrderFlow precisa de duas coisas: gravar o pedido no banco e avisar o estoque pelo RabbitMQ. O pedido é gravado. Um segundo antes do aviso, o servidor <b>reinicia</b>. O pedido existe, e o estoque nunca vai saber. Tem como garantir os dois?</p>
           </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-            <p>Tem, gravando o aviso <b>no banco também</b>, na mesma transação do pedido. Ou os dois são gravados, ou nenhum. Depois, outro processo lê os avisos e os envia. Esse padrão se chama <b>outbox</b>, a caixa de saída.</p>
-            <p>Como o envio pode repetir, quem recebe precisa aguentar a mesma mensagem duas vezes. Isso é <b>idempotência</b>.</p>
+            <p>Tem, gravando o aviso <b>no banco também</b>, na mesma transação do pedido. Depois, outro processo lê os avisos e os envia. Esse padrão se chama <b>outbox</b>, a caixa de saída.</p>
+            <p>Aqui fica a parte do Spring. O assunto completo está em Mensageria: <a href="mensageria.html#g2">outbox</a>, para quem envia, e <a href="mensageria.html#g1">idempotência</a>, para quem recebe.</p>
           </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Você deixa a carta na bandeja de saída da sua mesa, junto com o trabalho pronto. O mensageiro passa e leva. Se ele não vier hoje, a carta continua ali, e nada se perdeu.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Você deixa a carta na bandeja de saída da sua mesa. O mensageiro passa e leva. Se ele não vier hoje, a carta continua ali.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
             <p>Os dois andam juntos:</p>
             <ul>
-              <li><b>Outbox:</b> garante que o aviso <b>sai</b>, nem que demore.</li>
-              <li><b>Idempotência:</b> garante que recebê-lo duas vezes <b>não estraga</b> nada.</li>
+              <li><b>Outbox:</b> garante que o aviso sai, nem que demore.</li>
+              <li><b>Idempotência:</b> garante que recebê-lo duas vezes não estraga nada.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <p>Porque o banco e o RabbitMQ não dividem uma transação. Sempre existe um instante entre um e outro, e o servidor pode cair justamente nele. Com milhares de pedidos por dia, uma hora acontece.</p>
+            <p>Porque o <code>@Transactional</code> cuida do banco, e não do RabbitMQ. Sempre existe um instante entre um e outro.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-            <p>Grave o aviso ao lado do pedido:</p>
+            <p>Grave o aviso ao lado do pedido. O <code>@Transactional</code> junta os dois:</p>
             <pre><code class="language-java">@Transactional
 public void comprar(Pedido pedido) {
     pedidos.save(pedido);
     avisos.save(new Aviso("pedido.criado", json(pedido)));
 }</code></pre>
-            <p>E envie em um processo à parte:</p>
-            <pre><code class="language-java">@Scheduled(fixedDelay = 1000)
-@Transactional
-public void enviarPendentes() {
-    for (Aviso aviso : avisos.pendentes(50)) {
-        rabbit.convertAndSend("pedidos", aviso.getTipo(), aviso.getConteudo());
-        aviso.marcarEnviado();
-    }
-}</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-            <p>O servidor cai no pior momento:</p>
             <ol>
               <li>O pedido e o aviso são gravados juntos.</li>
               <li>O servidor cai. O aviso está no banco, pendente.</li>
-              <li>Ele volta, e o processo acha o aviso.</li>
-              <li>Envia ao RabbitMQ.</li>
-              <li>E se cair <b>depois de enviar</b> e antes de marcar? Ao voltar, envia <b>de novo</b>.</li>
+              <li>Ele volta, e um método com <code>@Scheduled</code> acha o aviso e envia.</li>
+              <li>Se cair depois de enviar e antes de marcar, envia <b>de novo</b>.</li>
             </ol>
-            <p>O passo 5 não tem como ser evitado. A saída é o outro lado perceber que já viu aquela mensagem.</p>
-            <p>Com vários servidores, use <code>FOR UPDATE SKIP LOCKED</code> ao buscar os pendentes. Cada um pega avisos diferentes.</p>
+            <p>Por isso, o outro lado precisa perceber que já viu aquela mensagem.</p>
           </div>
           </div>
         </div>
@@ -9107,32 +9098,24 @@ public void enviarPendentes() {
           <div class="pilar-card p-exemplo">
           <div class="pilar-header code-studio-header">
        <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
-       <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
+       <div class="cs-title"><b>Na prática</b></div>
        <span class="cs-badge">Código</span>
      </div>
-            <p>Do lado do estoque, uma tabela guarda o que já foi feito. O número da mensagem é <b>único</b>:</p>
+            <p>Quem recebe anota a mensagem e faz o trabalho na <b>mesma transação</b>:</p>
             <pre><code class="language-java">@Transactional
 public void aoCriar(PedidoCriado evento) {
-    int novo = jdbc.sql("""
-            INSERT INTO mensagens_vistas (id) VALUES (:id)
-            ON CONFLICT DO NOTHING
-            """)
-            .param("id", evento.mensagemId())
-            .update();
-
-    if (novo == 0) {
-        return; // já foi feita
+    if (!vistas.anotar(evento.mensagemId())) {
+        return;                                // o banco recusou: já foi feita
     }
     estoque.reservar(evento.produtoId(), evento.quantidade());
 }</code></pre>
-            <p>O registro e a reserva estão na mesma transação. Se a reserva falhar, o registro some junto, e a mensagem pode ser refeita.</p>
+            <p>O envio com vários servidores e o SQL do <code>anotar</code> estão nos dois assuntos de Mensageria.</p>
           </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
             <ul>
-              <li><b>Conferir antes e gravar depois.</b> Duas cópias ao mesmo tempo passam pela conferência. Deixe o banco recusar a segunda, como no exemplo.</li>
-              <li><b>Nunca limpar a tabela de avisos.</b> Ela cresce sem parar. Apague os enviados há mais de alguns dias.</li>
-              <li><b>Ninguém olhar os pendentes.</b> Se o processo de envio travar, nada avisa. Crie um alerta para avisos parados há muito tempo.</li>
+              <li><b>Enviar ao RabbitMQ dentro do <code>@Transactional</code> do pedido.</b> Se a transação falhar no fim, o aviso já saiu.</li>
+              <li><b>Chamar o método com <code>this</code>.</b> O <code>@Transactional</code> é ignorado, e os dois deixam de ser gravados juntos.</li>
             </ul>
           </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->

@@ -2064,7 +2064,7 @@ ResponseEntity&lt;Importacao&gt; importar(@RequestParam MultipartFile planilha) 
 Importacao acompanhar(@PathVariable Long id) {
     return importacoes.buscar(id); // RECEBIDA, EM_ANDAMENTO, PRONTA, FALHOU
 }</code></pre>
-            <p><code>receber</code> deve usar o <a href="spring.html#g5">outbox</a>, para que o registro e o aviso na fila não se separem.</p>
+            <p><code>receber</code> deve usar o <a href="mensageria.html#g2">outbox</a>, para que o registro e o aviso na fila não se separem.</p>
           </div>
           <div class="gotcha">
           <b>⚠️ 7. Onde "quebra"? (Armadilhas & Anti-patterns)</b>
@@ -5442,7 +5442,7 @@ public void comprar(Pedido p) {
 // 80 ms
 // o resto reage ao aviso</code></pre></div>
             </div>
-            <p>O aviso é gravado junto do pedido, no padrão <a href="spring.html#g5">outbox</a>.</p>
+            <p>O aviso é gravado junto do pedido, no padrão <a href="mensageria.html#g2">outbox</a>.</p>
           </div>
           <div class="gotcha">
           <b>⚠️ 7. Onde "quebra"? (Armadilhas & Anti-patterns)</b>
@@ -6261,57 +6261,53 @@ gRPC
         <div class="th"><h3>Idempotência e entrega garantida</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">produção</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-            <p>O OrderFlow manda cobrar um cartão. A resposta não chega. Foi cobrado ou não? Se tentar de novo, pode cobrar duas vezes. Se não tentar, pode não cobrar nunca. O time olha a tela e não há como saber. Dá para tentar de novo <b>sem medo</b>?</p>
+            <p>O OrderFlow manda cobrar um cartão. A resposta não chega. Foi cobrado ou não? Se tentar de novo, pode cobrar duas vezes. Se não tentar, pode não cobrar nunca. Dá para tentar de novo sem medo?</p>
           </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><span class="pilar-icon">🎯</span> 1. O que é?</div>
-            <p>Dá, se a segunda tentativa <b>não fizer nada de novo</b>. Uma operação assim se chama <b>idempotente</b>: repetir tem o mesmo efeito de fazer uma vez.</p>
-            <p>Funciona com uma <b>chave</b>. Você manda junto um número único daquela cobrança. Quem recebe confere: "já fiz esta?" Se já fez, só devolve o resultado.</p>
+            <p>Dá, se a segunda tentativa não fizer nada de novo. Uma operação assim se chama <b>idempotente</b>: repetir tem o mesmo efeito de fazer uma vez.</p>
+            <p>Aqui fica a <b>decisão de arquitetura</b>: onde o sistema precisa disso. Como fazer, com o código, está em <a href="mensageria.html#g1">Idempotência, em Mensageria</a>.</p>
             <div class="analogia"><i class="ic">💡</i><p><b>Analogia do mundo real:</b> O botão do elevador. Apertar cinco vezes não chama cinco elevadores.</p></div>
           </div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <div class="pilar-header"><span class="pilar-mini">🚀</span> 2. Para que serve?</div>
-            <p>Repetições acontecem o tempo todo, sem ninguém querer:</p>
+            <p>Proteja todo lugar em que o mesmo pedido pode chegar outra vez:</p>
             <ul>
-              <li>O cliente clica duas vezes.</li>
-              <li>A resposta se perde, e o sistema <a href="#h2">tenta de novo</a>.</li>
-              <li>A <a href="spring.html#g4">fila</a> entrega a mesma mensagem outra vez.</li>
+              <li>Um botão que cobra ou compra.</li>
+              <li>Uma chamada que é repetida quando a resposta se perde.</li>
+              <li>Uma mensagem de fila.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <div class="pilar-header"><span class="pilar-mini">💎</span> 4. Porque importa?</div>
-            <p>Porque, em uma rede, não existe garantia de entregar <b>exatamente uma vez</b>. Você escolhe entre "talvez nenhuma" e "talvez mais de uma". Com idempotência, a segunda opção fica segura.</p>
+            <p>Porque, em uma rede, você escolhe entre "talvez nenhuma" e "talvez mais de uma". Com idempotência, a segunda opção fica segura.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><span class="pilar-icon">🛠️</span> 3. Como usar / Como aplicar?</div>
+            <p>No desenho do sistema, decida três coisas:</p>
             <ol>
-              <li>Quem <b>pede</b> cria a chave, uma para cada intenção. Clicou em "pagar"? Uma chave, que se repete em todas as tentativas.</li>
-              <li>Quem <b>recebe</b> guarda a chave em uma tabela, com uma regra de valor único.</li>
-              <li>A chave e o efeito são gravados na <b>mesma transação</b>.</li>
-              <li>Chegou repetida? Devolve o resultado guardado.</li>
-              <li>Apague as chaves antigas depois de um tempo combinado.</li>
+              <li><b>Quem cria a chave.</b> Quem pede, uma para cada intenção. Ela se repete em todas as tentativas.</li>
+              <li><b>Quem recusa a repetida.</b> O banco de quem recebe, com uma regra de valor único.</li>
+              <li><b>O que devolver.</b> O mesmo resultado da primeira vez.</li>
             </ol>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> 5. Como funciona por baixo dos panos?</div>
             <p>A cobrança, com a chave <code>a91f</code>:</p>
             <ol>
-              <li>O OrderFlow envia: cobrar R$ 90, chave <code>a91f</code>.</li>
               <li>O provedor cobra e guarda: <code>a91f</code>, feito.</li>
               <li>A resposta se perde.</li>
-              <li>O OrderFlow envia <b>de novo</b>, com a mesma chave.</li>
-              <li>O provedor acha <code>a91f</code> e devolve: "feito".</li>
-              <li>Uma cobrança só.</li>
+              <li>O OrderFlow envia de novo, com a mesma chave.</li>
+              <li>O provedor acha <code>a91f</code> e devolve: "feito". Uma cobrança só.</li>
             </ol>
-            <p>Sem a chave, o passo 4 seria uma cobrança nova. R$ 90 para o mesmo cliente podem ser duas compras de verdade.</p>
           </div>
           </div>
         </div>
@@ -6322,24 +6318,22 @@ gRPC
        <div class="cs-title"><span class="pilar-icon">☕</span> 6. Exemplos práticos</div>
        <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
      </div>
-            <p>Do lado de quem recebe:</p>
+            <p>O ponto que não pode faltar é a chave e o efeito na <b>mesma transação</b>:</p>
             <pre><code class="language-java">@Transactional
 public Cobranca cobrar(String chave, Long contaId, BigDecimal valor) {
-    boolean nova = chaves.registrar(chave); // INSERT ... ON CONFLICT DO NOTHING
-    if (!nova) {
+    if (!chaves.registrar(chave)) {            // o banco recusou: já foi feita
         return cobrancas.buscarPorChave(chave);
     }
     contas.debitar(contaId, valor);
     return cobrancas.save(new Cobranca(chave, contaId, valor));
 }</code></pre>
-            <p>Se duas chegam <b>juntas</b>, o banco deixa uma passar, e a outra espera. Quando a primeira termina, a segunda vê que a chave já existe.</p>
+            <p>Para um botão ou uma API, veja a <a href="../cadernos/conceitos-backend.html#d1">chave de idempotência</a>.</p>
           </div>
           <div class="gotcha">
           <b>⚠️ 7. Onde "quebra"? (Armadilhas & Anti-patterns)</b>
             <ul>
-              <li><b>Conferir antes e gravar depois.</b> Duas ao mesmo tempo passam pela conferência. Deixe o banco recusar a segunda.</li>
-              <li><b>Uma chave nova a cada tentativa.</b> Aí, cada tentativa parece uma cobrança diferente.</li>
-              <li><b>Marcar como feito antes de fazer.</b> Se cair no meio, a cobrança nunca acontece, e todos acham que sim.</li>
+              <li><b>Uma chave nova a cada tentativa.</b> Cada tentativa parece uma cobrança diferente.</li>
+              <li><b>Proteger só a entrada.</b> A fila, lá dentro, também repete. Cada serviço cuida do seu.</li>
             </ul>
           </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
@@ -6993,31 +6987,27 @@ Relatório do mês           1 dia           cópia, feita à noite</code></pre>
         <div class="th"><h3>Saga: transação de negócio sem transação distribuída</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
-            <p>Uma viagem no OrderFlow Turismo: reservar o voo, cobrar o cartão, reservar o hotel. O voo é reservado, o cartão é cobrado, e o hotel <b>está cheio</b>. Os três são sistemas diferentes, cada um com o seu banco. Não existe um "desfazer tudo". E agora?</p>
+            <p>Uma viagem no OrderFlow Turismo: reservar o voo, cobrar o cartão, reservar o hotel. O voo é reservado, o cartão é cobrado, e o hotel <b>está cheio</b>. São três sistemas, cada um com o seu banco. Não existe um "desfazer tudo". E agora?</p>
           </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><span class="pilar-icon">🎯</span> 1. O que é?</div>
-            <p>Agora você desfaz <b>um por um</b>, de trás para a frente: devolve o dinheiro e cancela o voo.</p>
-            <p>Uma <b>saga</b> é isso: uma sequência de passos, cada um com a sua própria transação e com um <b>passo contrário</b>, a <b>compensação</b>, para o caso de dar errado adiante.</p>
-            <div class="analogia"><i class="ic">💡</i><p><b>Analogia do mundo real:</b> Você organiza uma festa: aluga o salão, encomenda o bolo, chama a banda. A banda não pode. Você cancela o bolo e devolve o salão, com uma ligação para cada. Não dá para voltar no tempo. Dá para desfazer os combinados.</p></div>
+            <p>Agora você desfaz <b>um por um</b>, de trás para a frente. Uma <b>saga</b> é isso: uma sequência de passos, cada um com um <b>passo contrário</b>, a <b>compensação</b>.</p>
+            <p>Aqui ficam as <b>decisões</b>: se você precisa de uma, e em que ordem. Como fazer, com o código, está em <a href="mensageria.html#g3">Saga, em Mensageria</a>.</p>
+            <div class="analogia"><i class="ic">💡</i><p><b>Analogia do mundo real:</b> Você organiza uma festa: aluga o salão, encomenda o bolo, chama a banda. A banda não pode. Você cancela o bolo e devolve o salão, com uma ligação para cada.</p></div>
           </div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <div class="pilar-header"><span class="pilar-mini">🚀</span> 2. Para que serve?</div>
-            <p>Para operações que passam por <b>mais de um sistema</b> e precisam terminar em um de dois jeitos:</p>
-            <ul>
-              <li>Tudo feito.</li>
-              <li>Tudo compensado.</li>
-            </ul>
+            <p>Para operações que passam por <b>mais de um sistema</b> e precisam terminar todas feitas ou todas compensadas.</p>
             <p>Dentro de um banco só, você não precisa disso. Uma <a href="spring.html#c4">transação</a> resolve.</p>
           </div>
           <div class="pilar-box p-importa">
             <div class="pilar-header"><span class="pilar-mini">💎</span> 4. Porque importa?</div>
-            <p>Porque, sem ela, o que sobra é o pior: dinheiro cobrado e nada entregue. E ninguém sabe, porque cada sistema, sozinho, acha que está tudo certo.</p>
+            <p>Porque, sem ela, sobra o pior: dinheiro cobrado e nada entregue. E cada sistema, sozinho, acha que está tudo certo.</p>
           </div>
         </div>
           </div>
@@ -7025,25 +7015,19 @@ Relatório do mês           1 dia           cópia, feita à noite</code></pre>
             <div class="pilar-card p-usar">
           <div class="pilar-header"><span class="pilar-icon">🛠️</span> 3. Como usar / Como aplicar?</div>
             <ol>
-              <li>Escreva os passos em ordem. Para cada um, o contrário.</li>
-              <li>Ponha <b>por último</b> o que não dá para desfazer, como enviar um e-mail.</li>
-              <li>Escolha quem coordena: um <b>orquestrador</b>, que manda em cada passo, ou os próprios sistemas, reagindo a <a href="#d4">eventos</a>.</li>
-              <li>Com mais de três passos, prefira o orquestrador. Dá para ver onde parou.</li>
-              <li>Torne cada passo e cada compensação <a href="#f4">seguros de repetir</a>.</li>
+              <li><b>Dá para evitar?</b> Se os passos podem ficar no mesmo banco, deixe.</li>
+              <li><b>Qual é a ordem?</b> Por último, o que não dá para desfazer.</li>
+              <li><b>Quem coordena?</b> Com mais de três passos, prefira um <b>orquestrador</b>, que manda em cada um. Com poucos, os sistemas podem reagir a <a href="#d4">eventos</a>.</li>
             </ol>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> 5. Como funciona por baixo dos panos?</div>
-            <p>A viagem, com um orquestrador:</p>
+            <p>A ordem muda o tamanho do problema:</p>
             <ol>
-              <li>Pede o voo. Reservado. <b>Anota.</b></li>
-              <li>Pede a cobrança. Feita. <b>Anota.</b></li>
-              <li>Pede o hotel. Cheio.</li>
-              <li>Começa a voltar. Pede o estorno. Feito.</li>
-              <li>Pede o cancelamento do voo. O sistema do voo não responde.</li>
-              <li>Tenta de novo, até conseguir. Depois de muitas tentativas, avisa uma pessoa.</li>
+              <li>No caso do começo, a cobrança veio antes do hotel. O hotel cheio obriga a estornar e a cancelar o voo.</li>
+              <li>Com a cobrança depois das reservas, o hotel cheio só obriga a cancelar o voo.</li>
             </ol>
-            <p>As anotações ficam no banco. Se o orquestrador cair no passo 4, ele volta e continua dali.</p>
+            <p>Ninguém mexeu em dinheiro. Só a ordem mudou.</p>
           </div>
           </div>
         </div>
@@ -7061,13 +7045,11 @@ Relatório do mês           1 dia           cópia, feita à noite</code></pre>
 2. Reservar o hotel   cancelar a reserva
 3. Cobrar o cartão    estornar
 4. Enviar o e-mail    (não tem volta: fica por último)</code></pre>
-            <p>Nesta versão, a cobrança foi para <b>depois</b> das reservas. O caso do começo não teria precisado de um estorno. A ordem também é uma decisão.</p>
           </div>
           <div class="gotcha">
           <b>⚠️ 7. Onde "quebra"? (Armadilhas & Anti-patterns)</b>
             <ul>
-              <li><b>Compensação que falha e ninguém vê.</b> O estorno não passa, e o dinheiro fica preso. Repita, e avise alguém se não der.</li>
-              <li><b>Avisar o cliente cedo demais.</b> "Viagem confirmada!" antes do hotel.</li>
+              <li><b>Um passo sem contrário no meio.</b> Se algo falhar depois dele, não há como voltar.</li>
               <li><b>Esquecer que os outros veem o meio.</b> Durante a saga, o voo está reservado e o hotel não. Mostre "em andamento".</li>
             </ul>
           </div>

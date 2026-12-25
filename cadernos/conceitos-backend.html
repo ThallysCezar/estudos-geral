@@ -2149,8 +2149,8 @@ Resposta criar(UUID chave, NovoPedido n) {
 
         <div class="direto">
           <b>O que é:</b>
-          <p>O servidor atende um número limitado de pedidos por vez. Cada pagamento ficou preso esperando 25 segundos. Logo, todos os lugares estavam ocupados por gente esperando.</p>
-            <p>Faltou parar de chamar quem está com problema. Quem faz isso é o <b>circuit breaker</b>, um disjuntor.</p>
+          <p>O servidor atende um número limitado de pedidos por vez. Todos os lugares ficaram ocupados por gente esperando 25 segundos. Faltou parar de chamar quem está com problema. Quem faz isso é o <b>circuit breaker</b>, um disjuntor.</p>
+            <p>Aqui, ele aparece ao lado das defesas da <b>entrada</b>. Os estados dele e a configuração estão em <a href="../trilhas/spring.html#g2">Timeout, retry e circuit breaker, em Spring</a>.</p>
         </div>
 
         <div class="analogia">
@@ -2179,30 +2179,22 @@ Resposta criar(UUID chave, NovoPedido n) {
 
         <div class="blk">
           <h4>Como usar?</h4>
-          <p>Em toda chamada para fora, nesta ordem:</p>
-            <ol>
-              <li><b>Tempo máximo.</b> Dois segundos, por exemplo.</li>
-              <li><b>Nova tentativa</b>, poucas, com uma espera sorteada, e só se puder <a href="#d1">repetir</a>.</li>
-              <li><b>Disjuntor.</b></li>
-              <li><b>Plano B:</b> uma mensagem clara, ou "vamos confirmar em instantes".</li>
-            </ol>
+          <ul>
+              <li><b>Você chama alguém?</b> Primeiro um tempo máximo, depois o disjuntor.</li>
+              <li><b>Alguém chama você?</b> Um limite por cliente.</li>
+              <li><b>Chega tudo de uma vez?</b> Uma fila, para atender no seu ritmo.</li>
+            </ul>
         </div>
 
         <div class="blk">
           <h4>Como funciona por dentro?</h4>
-          <p>O disjuntor tem três estados:</p>
-            <ol>
-              <li><b>Fechado:</b> tudo passa. Ele conta as falhas.</li>
-              <li><b>Aberto:</b> metade falhou. Agora ele responde "não" na hora, sem chamar o parceiro.</li>
-              <li><b>Meio aberto:</b> depois de um tempo, deixa passar algumas. Deram certo? Fecha. Falharam? Abre de novo.</li>
-            </ol>
-            <p>O tempo máximo vem <b>antes</b> por um motivo. Sem ele, a chamada nunca falha: só fica esperando. O disjuntor não tem o que contar e nunca abre.</p>
+          <p>O tempo máximo vem <b>antes</b> do disjuntor por um motivo. Sem ele, a chamada nunca falha: só fica esperando. O disjuntor não tem o que contar e nunca abre.</p>
             <p>E o rate limit? Quem passa do limite recebe o código <b>429</b> e o aviso <code>Retry-After</code>, com o tempo para tentar de novo.</p>
         </div>
 
         <div class="blk">
           <h4>Como fica no código?</h4>
-          <p>Com o Resilience4j:</p>
+          <p>Quando o disjuntor abre, a cobrança precisa de um plano B honesto:</p>
             <pre><code class="language-java">@CircuitBreaker(name = "gateway", fallbackMethod = "confirmarDepois")
 public Pagamento cobrar(Cobranca c) {
     return gateway.cobrar(c);
@@ -2212,22 +2204,12 @@ Pagamento confirmarDepois(Cobranca c, Throwable erro) {
     fila.guardar(c);                          // com a mesma chave de idempotência
     return Pagamento.emAnalise();
 }</code></pre>
-            <pre><code class="language-yaml">resilience4j.circuitbreaker.instances.gateway:
-  slidingWindowSize: 20
-  failureRateThreshold: 50            # metade falhou: abre
-  waitDurationInOpenState: 10s
-
-spring.http.client:                   # o tempo máximo, que vem antes
-  connect-timeout: 1s
-  read-timeout: 2s</code></pre>
-            <p>O nome do tempo máximo muda com a versão do Spring Boot. Confira na sua.</p>
         </div>
 
         <div class="gotcha">
           <b>Onde quebra em produção?</b>
           <ul>
               <li><b>Disjuntor sem tempo máximo.</b> Ele nunca abre.</li>
-              <li><b>Tentar de novo sem esperar.</b> Todos juntos derrubam quem estava voltando.</li>
               <li><b>Limitar só pelo IP.</b> Uma empresa inteira pode sair por um IP só.</li>
             </ul>
         </div>
@@ -2305,8 +2287,8 @@ spring.http.client:                   # o tempo máximo, que vem antes
 
         <div class="direto">
           <b>O que é:</b>
-          <p>Não. Ela fez o combinado. Só apaga uma mensagem quando recebe a confirmação de que foi processada. Se a confirmação se perde, ela manda de novo. Melhor repetir que perder.</p>
-            <p>Cabe a quem recebe perceber: "este eu <b>já fiz</b>".</p>
+          <p>Não. Ela só apaga uma mensagem quando recebe a confirmação de que foi processada. Se a confirmação se perde, ela manda de novo. Melhor repetir que perder.</p>
+            <p>Cabe a quem <b>recebe</b> perceber: "este eu já fiz". É a mesma ideia da <a href="#d1">chave de idempotência</a>, agora em uma fila. O assunto completo, com o código, está em <a href="../trilhas/mensageria.html#g1">Idempotência, em Mensageria</a>.</p>
         </div>
 
         <div class="analogia">
@@ -2321,26 +2303,24 @@ spring.http.client:                   # o tempo máximo, que vem antes
             <table class="table-didatica">
               <thead><tr><td style="overflow-wrap:break-word">Promessa</td><td style="overflow-wrap:break-word">O que acontece</td><td style="overflow-wrap:break-word">Quando usar</td></tr></thead>
               <tbody>
-                <tr><td style="overflow-wrap:break-word">No máximo uma vez</td><td style="overflow-wrap:break-word">pode <b>perder</b></td><td style="overflow-wrap:break-word">números de acesso, que não fazem falta</td></tr>
-                <tr><td style="overflow-wrap:break-word"><b>Pelo menos uma vez</b></td><td style="overflow-wrap:break-word">pode <b>repetir</b></td><td style="overflow-wrap:break-word">quase tudo</td></tr>
-                <tr><td style="overflow-wrap:break-word">Exatamente uma vez</td><td style="overflow-wrap:break-word">só em casos especiais, dentro do próprio Kafka</td><td style="overflow-wrap:break-word">fluxos de Kafka para Kafka</td></tr>
+                <tr><td style="overflow-wrap:break-word"><b>No máximo uma vez</b></td><td style="overflow-wrap:break-word">pode perder</td><td style="overflow-wrap:break-word">números de acesso, que não fazem falta</td></tr>
+                <tr><td style="overflow-wrap:break-word"><b>Pelo menos uma vez</b></td><td style="overflow-wrap:break-word">pode repetir</td><td style="overflow-wrap:break-word">quase tudo</td></tr>
+                <tr><td style="overflow-wrap:break-word"><b>Exatamente uma vez</b></td><td style="overflow-wrap:break-word">só em casos especiais, dentro do próprio Kafka</td><td style="overflow-wrap:break-word">fluxos de Kafka para Kafka</td></tr>
               </tbody>
             </table>
           </div>
           <div class="o">
             <h4>Por que importa?</h4>
-            <p>Porque "pelo menos uma vez" é o normal no RabbitMQ, no Kafka e no SQS. A repetição <b>vai</b> acontecer. Só não se sabe o dia.</p>
+            <p>Porque "pelo menos uma vez" é o normal no RabbitMQ, no Kafka e no SQS. A repetição vai acontecer. Só não se sabe o dia.</p>
           </div>
         </div>
 
         <div class="blk">
           <h4>Como usar?</h4>
           <ol>
-              <li>Cada mensagem leva um <b>código único</b>.</li>
-              <li>Quem recebe grava o código em uma tabela.</li>
-              <li>Faz isso <b>na mesma transação</b> do trabalho.</li>
+              <li>Cada mensagem leva um código único.</li>
+              <li>Quem recebe grava o código em uma tabela, na <b>mesma transação</b> do trabalho.</li>
               <li>O código já existe? Confirma e não faz nada.</li>
-              <li>Apaga os códigos antigos depois de alguns dias.</li>
             </ol>
         </div>
 
@@ -2348,11 +2328,9 @@ spring.http.client:                   # o tempo máximo, que vem antes
           <h4>Como funciona por dentro?</h4>
           <p>Por que na mesma transação? Veja uma queda no meio, com as duas separadas:</p>
             <ul>
-              <li>grava o código, <b>cai</b>, não reembolsa: na repetição, acha que já fez, e o cliente fica sem o dinheiro;</li>
-              <li>reembolsa, <b>cai</b>, não grava o código: na repetição, reembolsa de novo.</li>
+              <li>grava o código, cai, não reembolsa: na repetição, acha que já fez, e o cliente fica <b>sem</b> o dinheiro;</li>
+              <li>reembolsa, cai, não grava o código: na repetição, reembolsa <b>de novo</b>.</li>
             </ul>
-            <p>Juntas, ou entram as duas ou nenhuma.</p>
-            <p>Isso vale para o que está no <b>seu</b> banco. Se o dinheiro sai por outro sistema, mande a ele o mesmo código, como na <a href="#d1">chave de idempotência</a>. É a mesma ideia, do outro lado.</p>
         </div>
 
         <div class="blk">
@@ -2361,15 +2339,8 @@ spring.http.client:                   # o tempo máximo, que vem antes
 @Transactional
 public void receber(PedidoDeReembolso msg) {
     if (processadas.marcar(msg.codigo()) == 0) return;       // já fiz: só confirma
-
     reembolsos.save(new Reembolso(msg.pedido(), msg.valor()));
 }</code></pre>
-            <pre><code class="language-java">@Modifying
-@Query(value = """
-    INSERT INTO mensagem_processada (codigo, em) VALUES (:codigo, now())
-    ON CONFLICT DO NOTHING""", nativeQuery = true)
-int marcar(UUID codigo);                                      // 1 = nova, 0 = repetida</code></pre>
-            <p>O <code>ON CONFLICT</code> é do PostgreSQL.</p>
         </div>
 
         <div class="gotcha">
@@ -2377,7 +2348,6 @@ int marcar(UUID codigo);                                      // 1 = nova, 0 = r
           <ul>
               <li><b>Guardar os códigos só no Redis.</b> Se ele reiniciar vazio, tudo parece novo.</li>
               <li><b>Confirmar a mensagem antes de trabalhar.</b> Uma queda no meio, e ela se perde.</li>
-              <li><b>Confiar no aviso de "reentregue" da fila.</b> Ele diz que ela já saiu antes, e não se o trabalho foi feito.</li>
             </ul>
         </div>
 

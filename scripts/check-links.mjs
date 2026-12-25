@@ -84,7 +84,8 @@ for (const { doc, origem, bruto } of alvos) {
   if (vistos.has(chave)) continue;
   vistos.add(chave);
 
-  const [alvo, frag] = bruto.split('#');
+  const [caminho, frag] = bruto.split('#');
+  const alvo = caminho.split('?')[0]; // ?v=... so avisa o navegador que o arquivo mudou
   const destino = alvo === '' ? doc : path.posix.join(path.posix.dirname(doc), alvo);
   const abs = path.join(RAIZ, destino);
 

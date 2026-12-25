@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { versionar } from '../versiona-aula.mjs';
 
 const RAIZ = path.resolve(new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 
@@ -25,7 +26,7 @@ function lerComScripts(docRelativo) {
     const src = m[1];
     if (/^(https?:)?\/\//i.test(src)) continue;
     try {
-      juntos += '\n' + fs.readFileSync(path.join(RAIZ, path.posix.join(base, src)), 'utf8');
+      juntos += '\n' + fs.readFileSync(path.join(RAIZ, path.posix.join(base, src.split('?')[0])), 'utf8');
     } catch { /* ausencia de arquivo e coberta pelo teste de links */ }
   }
   return juntos;
@@ -202,7 +203,8 @@ test('7. Integridade de links e âncoras locais em todos os documentos (check-li
 
     for (const alvo of alvos) {
       if (EXTERNO.test(alvo)) continue;
-      const [parteArq, ancora] = alvo.split('#');
+      const [comVersao, ancora] = alvo.split('#');
+      const parteArq = comVersao.split('?')[0]; // ?v=... não faz parte do arquivo
       let alvoAbs = parteArq ? path.resolve(path.dirname(abs), parteArq) : abs;
 
       if (!fs.existsSync(alvoAbs)) {
@@ -419,6 +421,18 @@ test('15. Comando de terminal continua na linha seguinte com uma barra só', () 
     for (const nome of fs.readdirSync(path.join(RAIZ, dir)).filter((n) => n.endsWith('.html'))) {
       fs.readFileSync(path.join(RAIZ, dir, nome), 'utf8').split(/\r?\n/)
         .forEach((l, i) => { if (/\\\\\s*$/.test(l)) erros.push(`${dir}/${nome}:${i + 1}`); });
+    }
+  }
+  assert.deepEqual(erros, []);
+});
+
+test('16. aula.css e aula.js mudaram: a versão no endereço muda junto', () => {
+  // Corrigir com: node scripts/versiona-aula.mjs
+  const erros = [];
+  for (const dir of ['trilhas', 'cadernos']) {
+    for (const nome of fs.readdirSync(path.join(RAIZ, dir)).filter((n) => n.endsWith('.html'))) {
+      const html = fs.readFileSync(path.join(RAIZ, dir, nome), 'utf8');
+      if (versionar(html) !== html) erros.push(`${dir}/${nome}`);
     }
   }
   assert.deepEqual(erros, []);

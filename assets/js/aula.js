@@ -53,18 +53,69 @@ document.addEventListener("DOMContentLoaded",function(){
 
   /* ---------- partes de cada assunto ---------- */
   /* seletor, titulo e funcao da parte: a funcao da a cor (ver .f-* em aula.css) */
-  var PARTES=[[".caso>b:first-child","Um caso para começar","caso"],[".p-oque>.pilar-header","O que é?","entender"],[".p-serve>h4","Para que serve?","entender"],[".p-importa>h4","Por que importa?","entender"],
+  var PARTES=[[".caso>b:first-child","Um caso para começar","caso"],[".p-oque>.pilar-header","O que é?","entender"],[".p-serve>h4,.p-serve>.pilar-header","Para que serve?","entender"],[".p-importa>h4,.p-importa>.pilar-header","Por que importa?","entender"],
     [".p-usar>.pilar-header","Como usar?","fazer"],[".p-funciona>.pilar-header","Como funciona por dentro?","fazer"],[".p-exemplo>.pilar-header","Como fica no código?","fazer"],
-    [".gotcha>b:first-child","Onde quebra em produção?","quebra"],[".topico-revisao>.tr-header","Recapitulando","caso"],[".topico-exercicio>.te-header","Exercício: escolha uma alternativa","exercicio"],[".topico-flashcard>.tf-card","Teste a memória: toque no cartão para virar","memoria"]];
+    [".gotcha>b:first-child","Onde quebra em produção?","quebra"],[".topico-revisao>.tr-header","Recapitulando","caso"],[".topico-exercicio>:first-child","Exercício: escolha uma alternativa","exercicio"],[".topico-flashcard>.tf-card","Teste a memória: toque no cartão para virar","memoria"]];
+  /* em algumas paginas a pergunta e a resposta vinham soltas, uma embaixo da outra: viram o mesmo cartao das demais */
+  qa(".topico-flashcard").forEach(function(f){
+    var p=q(".tf-pergunta",f),r=q(".tf-resposta",f);
+    if(q(".tf-card",f)||!p||!r)return;
+    var c=el("div","tf-card"),fr=el("div","tf-face tf-front"),ve=el("div","tf-face tf-back"),volta=q(".tf-hint",r);
+    if(volta)volta.remove();
+    fr.appendChild(p);fr.appendChild(el("span","tf-hint","Pense na resposta antes de virar"));
+    ve.appendChild(r);ve.appendChild(volta||el("span","tf-hint","← Toque para voltar à pergunta"));
+    c.appendChild(fr);c.appendChild(ve);f.appendChild(c);
+  });
+  /* "Como usar." sozinho num paragrafo em negrito e um titulo */
+  qa("article.topic>p>b:only-child").forEach(function(b){
+    if(b.textContent.trim()===b.parentNode.textContent.trim()&&b.textContent.length<40)b.parentNode.replaceWith(el("h4","",b.textContent.trim().replace(/[.:]$/,"")));
+  });
+
+  /* titulos proprios da pagina ("Como surgiu", "O mecanismo"...): a cor sai do que o titulo pergunta */
+  function funcao(t){
+    if(/armadilha|quebra|\berr(o|ad)/i.test(t))return "quebra";
+    if(/como (usar|funciona|aplicar)|mecanismo|por dentro|passo|procedimento|a ordem|dia a dia|na prática|código|setup/i.test(t))return "fazer";
+    return "entender";
+  }
+  function limpo(t){t=t.replace(/^[^\p{L}\p{N}@]+/u,"").replace(/^\d+\.\s*/,"").replace(/\s+/g," ").trim();return t.charAt(0).toUpperCase()+t.slice(1)}
+  function titulo(t,txt,f){var h=el("h4","al-t f-"+f,txt);h.dataset.f=f;h.id=t.id+"-p"+(titulo.n=(titulo.n||0)+1);return h}
+  /* cada pagina diz na abertura como chama os erros comuns; o titulo usa as mesmas palavras */
+  var erros=q(".perguntas .q-quebra");
+  PARTES.forEach(function(p){if(p[2]==="quebra"&&erros)p[1]=erros.textContent.trim()});
+  function maiuscula(n){if(n&&n.nodeType===3)n.data=n.data.replace(/^[\s:]*(\S)/,function(_,c){return c.toUpperCase()})}
+  qa("article.topic .direto .direto,article.topic .pilar-card .direto").forEach(function(d){
+    var b=q("b:first-child,strong:first-child",d);
+    if(b&&/^direto:?$/i.test(b.textContent.trim())){var n=b.nextSibling;b.remove();maiuscula(n)}
+  });
   var assuntos=qa("article.topic").map(function(t){
     var l=[];
     PARTES.forEach(function(p){
       var x=q(p[0],t);if(!x)return;
       var h=el("h4","al-t f-"+p[2],p[1]);h.dataset.f=p[2];h.id=t.id+"-"+(PARTES.indexOf(p)+1);
+      /* o complemento entre parenteses, como "(A Regra PECS)", continua no titulo */
+      var extra=/pilar-header/.test(p[0])&&/\(([^)]+)\)/.exec(x.textContent);
+      if(extra)h.appendChild(el("span","al-extra"," "+extra[1]));
       /* revisao, exercicio e cartao mantem o cabecalho original, que o script do exercicio atualiza */
-      if(/tr-header|te-header|tf-card/.test(p[0]))x.parentNode.insertBefore(h,x);else x.replaceWith(h);
+      if(/tr-header|topico-exercicio|tf-card/.test(p[0]))x.parentNode.insertBefore(h,x);else x.replaceWith(h);
       l.push(h);
     });
+    qa(":scope>h4,:scope>.duo h4,:scope>.blk>h4,:scope>.trio h4,:scope>.conta>b:first-child",t).forEach(function(x){
+      if(x.classList.contains("al-t"))return;
+      var h=titulo(t,limpo(x.textContent),x.closest(".conta")?"fazer":funcao(x.textContent));
+      x.replaceWith(h);l.push(h);
+    });
+    /* "Direto:" e "O que é:" no comeco da resposta curta viram o titulo dela */
+    var dir=q(":scope>.direto",t),db=dir&&q("b:first-child,strong:first-child",dir);
+    if(dir){
+      var oque=db&&/^o que é/i.test(db.textContent.trim()),hd=titulo(t,oque?"O que é?":"A ideia em uma frase","entender");
+      t.insertBefore(hd,dir);l.push(hd);
+      if(db&&!(db.previousSibling&&db.previousSibling.data&&db.previousSibling.data.trim())&&/^(o que é|direto|em uma frase)[:.?]?$/i.test(db.textContent.trim())){
+        var dt=db.nextSibling;db.remove();
+        maiuscula(dt);
+      }
+    }
+    var pj=q(":scope>.projeto",t);
+    if(pj){var hp=titulo(t,"Mão na massa","fazer");t.insertBefore(hp,pj);l.push(hp)}
     l.sort(function(a,b){return a.compareDocumentPosition(b)&4?-1:1});
     return {t:t,partes:l,palavras:t.textContent.split(/\s+/).length,nome:q("h3",t).textContent.trim()};
   });
@@ -73,8 +124,9 @@ document.addEventListener("DOMContentLoaded",function(){
   qa("article.topic .caso>p>b:first-child").forEach(function(b){
     var t=b.nextSibling;
     if(!/^cenário hipotético:?$/i.test(b.textContent.trim())||!t||t.nodeType!==3)return;
-    b.remove();t.data=t.data.replace(/^[\s:]*(\S)/,function(_,c){return c.toUpperCase()});
+    b.remove();maiuscula(t);
   });
+  qa("article.topic .caso>.al-t+p").forEach(function(p){var b=p.firstElementChild;if(b&&b.tagName==="B"&&!b.textContent.trim())b.remove();p.normalize();maiuscula(p.firstChild)});
 
   /* de que capitulo e o assunto: o numero sai do lado do titulo e vira uma linha acima dele */
   caps.forEach(function(c){
@@ -85,7 +137,8 @@ document.addEventListener("DOMContentLoaded",function(){
       var marcas=qa(".badge",t).map(function(b){return b.textContent.trim()});
       var h=q("h3",t),link=q('a[data-k="'+t.id+'"]',nav),feito=q(".done",t);
       /* o numero fica em atributo: outros scripts leem o texto do titulo */
-      h.dataset.n=cap+"."+(i+1);if(link)link.dataset.n=h.dataset.n;
+      if(/^\d\w*\.\d+/.test(h.textContent.trim()))h.classList.add("al-numerado"); /* a trilha de IA ja traz o proprio numero, citado nos textos */
+      else{h.dataset.n=cap+"."+(i+1);if(link)link.dataset.n=h.dataset.n}
       if(feito){var fim=el("div","al-fim");feito.replaceWith(fim);fim.appendChild(feito)}
       h.parentNode.insertBefore(el("span","al-qual",["Assunto "+(i+1)+" de "+ts.length].concat(marcas).join(" · ")),h);
     });
@@ -94,7 +147,7 @@ document.addEventListener("DOMContentLoaded",function(){
   assuntos.forEach(function(a,i){
     var fim=q(".al-fim",a.t),p=assuntos[i+1];
     if(!fim||!p)return;
-    var l=el("a","","Próximo: "+q("h3",p.t).dataset.n+" "+p.nome);l.href="#"+p.t.id;fim.appendChild(l);
+    var l=el("a","","Próximo: "+((q("h3",p.t).dataset.n||"")+" "+p.nome).trim());l.href="#"+p.t.id;fim.appendChild(l);
   });
 
   /* ---------- codigo ---------- */
@@ -121,8 +174,8 @@ document.addEventListener("DOMContentLoaded",function(){
     var lendo=!!s;
     if(!s)s=assuntos.filter(function(a){var k=q('a[data-k="'+a.t.id+'"]',nav);return k&&!k.classList.contains("ok")})[0]||assuntos[0];
     if(mostrado!==s){
-      mostrado=s;nome.textContent=(q("h3",s.t).dataset.n||"")+" "+s.nome;ol.textContent="";
-      s.partes.forEach(function(h){var li=el("li"),a=el("a","f-"+h.dataset.f,h.textContent.split(":")[0]);a.href="#"+h.id;li.appendChild(a);ol.appendChild(li)});
+      mostrado=s;nome.textContent=((q("h3",s.t).dataset.n||"")+" "+s.nome).trim();ol.textContent="";
+      s.partes.forEach(function(h){var li=el("li"),a=el("a","f-"+h.dataset.f,h.firstChild.data.split(":")[0]);a.href="#"+h.id;li.appendChild(a);ol.appendChild(li)});
     }
     rot.textContent=lendo?"Neste assunto":"Próximo assunto";
     var i=-1;

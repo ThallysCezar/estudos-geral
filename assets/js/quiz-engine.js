@@ -156,6 +156,13 @@
       var errouAgora = false;
       var opts = ex.querySelectorAll('.te-opt');
       var feedback = ex.querySelector('.te-feedback');
+      /* Financas, Governanca e Python nao traziam o lugar da explicacao: sem isso a resposta certa nao explicava nada. */
+      if (!feedback && ex.querySelector('.te-options')) {
+        feedback = document.createElement('div');
+        feedback.className = 'te-feedback';
+        feedback.hidden = true;
+        ex.querySelector('.te-options').after(feedback);
+      }
       var statusEl = ex.querySelector('.te-status');
       var xpBadge = ex.querySelector('.te-xp-badge');
 

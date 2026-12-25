@@ -37,7 +37,7 @@ Em 2026-12-06 tudo está commitado e publicado no `main` (último commit: `8555b
 
 ## 2. Onde paramos
 
-- **2026-12-25 — Nuvem, Java, Spring, Arquitetura, Docker/Kubernetes e Mensageria reescritas no tópico modelo.** Só texto. Detalhes em `Context.md`. Próxima trilha no mesmo formato: System Design.
+- **2026-12-25 — Nuvem, Java, Spring, Arquitetura, Docker/Kubernetes, Mensageria e System Design reescritas no tópico modelo.** Só texto. Detalhes em `Context.md`. Próxima trilha no mesmo formato: IA.
 - **2026-12-25 — Docker e Kubernetes com texto direto e correções técnicas.** Só conteúdo, sem mexer no visual. Detalhes em `Context.md`.
 - **2026-12-25 — Arquitetura com texto direto, correções técnicas e exercícios refeitos.** Só conteúdo, sem mexer no visual. Detalhes em `Context.md`.
 - **2026-12-25 — Spring com texto direto, correções técnicas e exercícios refeitos.** Detalhes em `Context.md`. Entrega por commit direto na `main` (decisão do Thallys, por enquanto), sem PR.

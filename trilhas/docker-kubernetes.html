@@ -4813,6 +4813,199 @@ spec:
         </div>
         <button class="done" type="button" data-k="f4">marcar dominado</button>
       </article>
+
+      <!-- f5 -->
+      <article class="topic" id="f5">
+        <div class="th"><h3>Job e CronJob: o que roda, termina e não volta</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
+        <div class="caso">
+          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
+            <p>Todo mês, o OrderFlow gera um relatório de vendas. O time fez um Deployment para isso. O relatório termina, o Pod fecha, e o Kubernetes o abre de novo. Em uma noite, o mesmo relatório saiu 40 vezes. O cluster fez exatamente o que foi pedido. O que foi pedido errado?</p>
+          </div>
+
+        <div class="topic-split">
+          <div class="topic-split-left">
+            <div class="pilar-card p-oque">
+          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
+            <p>Um Deployment quer dizer "mantenha isto rodando para sempre". Quando o programa termina, ele entende que caiu e abre outro. Um relatório tem fim.</p>
+            <p>Para o que tem fim existe o <b>Job</b>: ele roda até dar certo e para. Se precisa se repetir em um horário, use o <b>CronJob</b>, que cria um Job a cada vez.</p>
+          </div>
+
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> O Deployment é o porteiro: se um sai, outro entra no lugar, sempre. O Job é o pintor: faz o serviço, vai embora, e ninguém chama outro porque ele terminou.</p></div>
+
+            <div class="duo">
+          <div class="pilar-box p-serve">
+            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
+            <p>Trabalhos que começam e acabam:</p>
+            <ul>
+              <li>Gerar um relatório ou uma cópia de segurança.</li>
+              <li>Apagar dados antigos.</li>
+              <li>Mudar o banco antes de publicar uma versão.</li>
+            </ul>
+          </div>
+          <div class="pilar-box p-importa">
+            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
+            <p>Porque todo sistema tem tarefas assim. E a solução caseira, um <code>@Scheduled</code> dentro da aplicação, roda uma vez <b>em cada cópia</b>. Com três Pods, são três relatórios.</p>
+          </div>
+        </div>
+          </div>
+          <div class="topic-split-right">
+            <div class="pilar-card p-usar">
+          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
+            <p>Um relatório todo dia 1º, às 3h da manhã:</p>
+            <pre><code class="language-yaml">apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: relatorio-de-vendas
+spec:
+  schedule: "0 3 1 * *"            # minuto, hora, dia, mês, dia da semana
+  timeZone: America/Sao_Paulo
+  concurrencyPolicy: Forbid        # o anterior ainda roda? pula este
+  jobTemplate:
+    spec:
+      backoffLimit: 2              # se falhar, tenta mais duas vezes
+      activeDeadlineSeconds: 7200  # passou de 2 horas, para
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: relatorio
+              image: orderflow/api:b02c
+              env:
+                - { name: SPRING_PROFILES_ACTIVE, value: relatorio }</code></pre>
+          </div>
+            <div class="pilar-card p-funciona">
+          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
+            <p>São três peças, uma criando a outra:</p>
+            <ol>
+              <li>Na hora marcada, o CronJob cria um Job.</li>
+              <li>O Job cria um Pod.</li>
+              <li>O programa termina e devolve um número. <b>Zero</b> quer dizer que deu certo, e o Job acaba.</li>
+              <li>Qualquer outro número quer dizer que falhou. O Job cria outro Pod, até o limite de <code>backoffLimit</code>.</li>
+            </ol>
+            <p>O Kubernetes só conhece esse número. Se o seu programa engole o erro e termina com zero, para ele deu tudo certo.</p>
+          </div>
+          </div>
+        </div>
+        <div class="topic-bottom-full">
+          <div class="pilar-card p-exemplo">
+          <div class="pilar-header code-studio-header">
+       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
+       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Comandos Operacionais de Rollout e Rollback</b></div>
+       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
+     </div>
+            <p>No Spring Boot, o mesmo projeto da API roda o relatório com outro perfil. Uma exceção aqui faz o programa terminar com um número diferente de zero:</p>
+            <pre><code class="language-java">@Component
+@Profile("relatorio")
+class GerarRelatorio implements CommandLineRunner {
+    private final RelatorioDeVendas relatorio;
+
+    GerarRelatorio(RelatorioDeVendas relatorio) { this.relatorio = relatorio; }
+
+    @Override
+    public void run(String... args) {
+        relatorio.gerar(YearMonth.now().minusMonths(1));   // deu erro? não esconda
+    }
+}</code></pre>
+            <p>Para testar sem esperar o dia 1º, crie um Job a partir do CronJob:</p>
+            <pre><code class="language-bash">kubectl create job teste-relatorio --from=cronjob/relatorio-de-vendas
+kubectl logs -f job/teste-relatorio</code></pre>
+          </div>
+          <div class="gotcha">
+          <b>⚠️ 7. Onde "quebra" em produção?</b>
+            <ul>
+              <li><b>Rodar duas vezes.</b> Acontece, mesmo com tudo certo: o Pod pode cair depois de gravar e antes de terminar. Faça o relatório substituir o do mesmo mês, e não criar outro.</li>
+              <li><b>O programa que não termina.</b> Um projeto web continua no ar esperando chamadas. Neste perfil, use <code>spring.main.web-application-type=none</code>.</li>
+              <li><b>Ninguém percebe a falha.</b> O Job para de tentar e fica quieto. Crie um aviso para Jobs que falharam.</li>
+            </ul>
+          </div>
+          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
+          <div class="topico-fechamento">
+
+            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
+              </div>
+              
+              <div class="tr-grid">
+                <div class="tr-item">
+                  <span class="tr-dot teal"></span>
+                  <div class="tr-corpo">
+                    <b>Deployment</b>
+                    <p>Para o que fica sempre no ar.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot purple"></span>
+                  <div class="tr-corpo">
+                    <b>Job</b>
+                    <p>Para o que tem fim. Se falhar, tenta de novo.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>CronJob</b>
+                    <p>Cria um Job em cada horário marcado.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
+            <div class="topico-exercicio" data-exercise-id="ex-dk-f5">
+              <div class="te-header">
+                <div class="te-badge">
+                  <span class="te-icon">🎮</span>
+                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #f5</span>
+                </div>
+                <div class="te-reward">
+                  <span class="te-xp-badge">⭐ +50 XP</span>
+                  <span class="te-status">Aguardando resposta</span>
+                </div>
+              </div>
+
+              <div class="te-body">
+                <p class="te-pergunta">O sistema de entregas tem quatro cópias. Dentro dele, um método com <code>@Scheduled</code> manda, às 8h, um e-mail com as rotas do dia. Os motoristas recebem quatro e-mails iguais.</p>
+                <p class="te-instrucao">Qual é a melhor correção?</p>
+
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Continuam sendo quatro e-mails. Só chegam em horários diferentes.">
+                    <span class="te-letter">A</span> Mudar o horário em cada cópia, para os e-mails não saírem juntos.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Um só lugar decide a hora, e não importa quantas cópias da aplicação existem.">
+                    <span class="te-letter">B</span> Tirar o envio da aplicação e criar um CronJob que roda uma vez às 8h.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O e-mail sai uma vez, mas o sistema para quando essa cópia cair.">
+                    <span class="te-letter">C</span> Reduzir para uma cópia só, para o método rodar uma única vez.
+                  </button>
+                </div>
+
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
+                  <p class="tf-pergunta">Por que não usar um Deployment para um programa que termina?</p>
+                  <span class="tf-hint">Dica: pense no porteiro e no pintor →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
+                  <p class="tf-resposta">Porque ele entende o fim como uma queda e <b>abre o programa de novo</b>. Para o que tem fim, use um Job.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <button class="done" type="button" data-k="f5">marcar dominado</button>
+      </article>
     </section>
 
 
@@ -7153,6 +7346,199 @@ helm upgrade --install api ./chart -f valores/producao.yaml --atomic</code></pre
           </div>
         </div>
         <button class="done" type="button" data-k="j4">marcar dominado</button>
+      </article>
+
+      <!-- j6 -->
+      <article class="topic" id="j6">
+        <div class="th"><h3>GitOps com Argo CD: o cluster segue o Git</h3><div class="badges"><span class="badge b-prof">aprofundamento</span></div></div>
+        <div class="caso">
+          <b>💻 CENÁRIO HIPOTÉTICO DE PRODUÇÃO</b>
+            <p>Às 22h, um erro no OrderFlow. Alguém corrige direto no cluster, com <code>kubectl edit</code>, e vai dormir. Na manhã seguinte, outra pessoa publica uma versão com os arquivos do Git. A correção some, e o erro volta. Ninguém sabe dizer o que está rodando de verdade. Onde deveria estar a resposta?</p>
+          </div>
+
+        <div class="topic-split">
+          <div class="topic-split-left">
+            <div class="pilar-card p-oque">
+          <div class="pilar-header"><span class="pilar-icon">🎯</span> <b>1. O que é?</b></div>
+            <p>No Git, e só nele. Essa ideia se chama <b>GitOps</b>: o que está no repositório é o que deve estar no cluster. Ninguém muda o cluster à mão. Quem quer mudar altera o arquivo.</p>
+            <p>Um programa dentro do cluster compara os dois o tempo todo e corrige a diferença. O mais usado é o <b>Argo CD</b>.</p>
+          </div>
+
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É a partitura de uma orquestra. Se um músico resolve mudar uma nota só no ensaio, ninguém mais fica sabendo. Quem quer mudar altera a partitura, e todos tocam pela mesma.</p></div>
+
+            <div class="duo">
+          <div class="pilar-box p-serve">
+            <h4><span class="pilar-mini">🚀</span> 2. Para que serve?</h4>
+            <p>Com o Git como única fonte:</p>
+            <ul>
+              <li><b>Saber</b> o que está no ar: é só ler o repositório.</li>
+              <li><b>Voltar</b>: desfaça o commit.</li>
+              <li><b>Revisar</b> uma mudança no cluster como se revisa código.</li>
+            </ul>
+          </div>
+          <div class="pilar-box p-importa">
+            <h4><span class="pilar-mini">💎</span> 4. Porque importa?</h4>
+            <p>Porque a esteira de publicação deixa de precisar da senha do cluster. Ela só grava no Git. Quem aplica é o Argo CD, que já está do lado de dentro.</p>
+          </div>
+        </div>
+          </div>
+          <div class="topic-split-right">
+            <div class="pilar-card p-usar">
+          <div class="pilar-header"><span class="pilar-icon">🛠️</span> <b>3. Como usar / Como aplicar?</b></div>
+            <p>Instale o Argo CD e diga qual pasta de qual repositório ele deve seguir:</p>
+            <pre><code class="language-yaml">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orderflow
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/orderflow/cluster.git
+    targetRevision: main
+    path: producao
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orderflow
+  syncPolicy:
+    automated:
+      prune: true      # apagou do Git? apaga do cluster
+      selfHeal: true   # mudaram à mão? volta ao que está no Git</code></pre>
+          </div>
+            <div class="pilar-card p-funciona">
+          <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
+            <p>Uma versão nova, do começo ao fim:</p>
+            <ol>
+              <li>A esteira testa o código e monta a imagem <code>orderflow/api:c31f</code>.</li>
+              <li>Ela troca a versão no arquivo do repositório <code>cluster</code> e faz o commit.</li>
+              <li>O Argo CD percebe a mudança em poucos minutos.</li>
+              <li>Compara, aplica a diferença e acompanha a troca das cópias.</li>
+              <li>A tela mostra o resultado: igual ao Git e funcionando, ou não.</li>
+            </ol>
+            <p>E o <code>kubectl edit</code> das 22h? Com <code>selfHeal</code>, seria desfeito logo, e a pessoa saberia na hora que o caminho é outro.</p>
+          </div>
+          </div>
+        </div>
+        <div class="topic-bottom-full">
+          <div class="pilar-card p-exemplo">
+          <div class="pilar-header code-studio-header">
+       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
+       <div class="cs-title"><span class="pilar-icon">☕</span> <b>6. Helm vs Kustomize: A Decisão Arquitetural</b></div>
+       <span class="cs-badge">CÓDIGO &amp; PRÁTICA</span>
+     </div>
+            <p>Como tudo é arquivo, até soltar uma versão para poucos vira um commit. A <b>Gateway API</b>, sucessora do <a href="#g2">Ingress</a>, aceita um peso para cada versão. Aqui, 10% dos clientes vão para a nova:</p>
+            <pre><code class="language-yaml">apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: pedidos
+spec:
+  parentRefs:
+    - name: entrada            # o Gateway, a porta do cluster
+  hostnames: [loja.com]
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /api/pedidos }
+      backendRefs:
+        - { name: pedidos-atual, port: 80, weight: 90 }
+        - { name: pedidos-nova,  port: 80, weight: 10 }</code></pre>
+            <p>Deu certo? O próximo commit troca para 50 e 50. Deu errado? Desfaça o commit. Isso se chama <b>canary</b>.</p>
+          </div>
+          <div class="gotcha">
+          <b>⚠️ 7. Onde "quebra" em produção?</b>
+            <ul>
+              <li><b>Senha no Git.</b> Tudo vai para o repositório, menos os segredos. Guarde lá só uma referência, e o valor em um cofre.</li>
+              <li><b><code>prune</code> sem cuidado.</b> Apagar uma pasta por engano apaga o que ela criou, inclusive discos. Proteja o que guarda dados.</li>
+              <li><b>Desfazer com <code>kubectl rollout undo</code>.</b> O Argo CD aplica de novo a versão ruim, porque ela ainda está no Git. Desfaça lá.</li>
+            </ul>
+          </div>
+          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
+          <div class="topico-fechamento">
+
+            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
+              </div>
+              
+              <div class="tr-grid">
+                <div class="tr-item">
+                  <span class="tr-dot teal"></span>
+                  <div class="tr-corpo">
+                    <b>O Git manda</b>
+                    <p>O repositório diz o que deve estar no cluster.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot purple"></span>
+                  <div class="tr-corpo">
+                    <b>Argo CD</b>
+                    <p>Compara os dois e corrige a diferença.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Voltar</b>
+                    <p>É desfazer o commit, e não mexer no cluster.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
+            <div class="topico-exercicio" data-exercise-id="ex-dk-j6">
+              <div class="te-header">
+                <div class="te-badge">
+                  <span class="te-icon">🎮</span>
+                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #j6</span>
+                </div>
+                <div class="te-reward">
+                  <span class="te-xp-badge">⭐ +50 XP</span>
+                  <span class="te-status">Aguardando resposta</span>
+                </div>
+              </div>
+
+              <div class="te-body">
+                <p class="te-pergunta">O sistema de estoque usa Argo CD, com <code>selfHeal: true</code>. No pico, alguém roda <code>kubectl scale deployment/estoque --replicas=8</code>. Um minuto depois, há 3 cópias de novo.</p>
+                
+                <p class="te-instrucao">O que aconteceu, e o que fazer?</p>
+
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Pods sem lugar ficam esperando, e o número pedido continua 8. Aqui o próprio pedido voltou a 3.">
+                    <span class="te-letter">A</span> As 5 cópias novas caíram por falta de memória. É preciso mais máquinas.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ele fez o que foi configurado: voltou o cluster ao que está no Git.">
+                    <span class="te-letter">B</span> O Argo CD está com defeito. É preciso reiniciá-lo e repetir o comando.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Com 8 no arquivo, o cluster chega a 8 e fica. Se a carga varia sempre, use um HPA e tire o número do arquivo.">
+                    <span class="te-letter">C</span> O Argo CD voltou ao número do Git. É preciso mudar o arquivo de lá.
+                  </button>
+                </div>
+
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
+                  <p class="tf-pergunta">No GitOps, como se volta à versão anterior?</p>
+                  <span class="tf-hint">Dica: pense em quem guarda a partitura →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
+                  <p class="tf-resposta">Desfazendo o <b>commit</b> no Git. O Argo CD percebe e aplica a versão anterior.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <button class="done" type="button" data-k="j6">marcar dominado</button>
       </article>
 
       <!-- j5 -->

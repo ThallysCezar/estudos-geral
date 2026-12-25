@@ -4329,16 +4329,175 @@ long tbCincoAnos = gbPorDia * 365 * 5 / 1_000;          // 9</code></pre>
           </div>
         <button class="done" type="button" data-k="j2">marcar dominado</button>
       </article>
+
+      <!-- j3 -->
+      <article class="topic" id="j3">
+        <div class="th"><h3>Uma entrevista inteira, com os erros e as correções</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
+
+        <div class="caso">
+          <b>Um caso para começar</b>
+          <p>"Projete um sistema de cupons para o OrderFlow. O cupom NATAL vale para os 10 mil primeiros." É a entrevista de Lia, e ela tem 45 minutos. Lia sabe a matéria. Mesmo assim, começa mal, percebe e conserta. O que ela faz para virar o jogo?</p>
+        </div>
+
+        <div class="direto">
+          <b>O que é:</b>
+          <p>Volta às perguntas. A entrevista não procura quem acerta de primeira. Procura quem <b>percebe o próprio erro e corrige em voz alta</b>.</p>
+            <p>Abaixo está a conversa, com os tropeços. Leia uma fala por vez e pense no que você diria antes de ver a resposta de Lia.</p>
+        </div>
+
+        <div class="analogia">
+          <i class="ic">≈</i>
+          <p><b>Analogia do mundo real:</b> É como um professor de direção ao lado do aluno. Ele não espera que nenhuma curva saia torta. Ele olha se o aluno percebe e endireita o volante.</p>
+        </div>
+
+        <div class="duo">
+          <div>
+            <h4>Para que serve?</h4>
+            <p>Preste atenção em três momentos:</p>
+            <ul>
+              <li><b>O tropeço 1:</b> Lia propõe antes de perguntar.</li>
+              <li><b>O tropeço 2:</b> uma solução que parece certa e deixa passar cupom demais.</li>
+              <li><b>A virada:</b> ela usa uma conta para decidir, e não um palpite.</li>
+            </ul>
+          </div>
+          <div class="o">
+            <h4>Por que importa?</h4>
+            <p>Porque ler uma solução pronta engana. Tudo parece óbvio depois de escrito. Na hora, o difícil é decidir o próximo passo, e isso só se treina passo a passo.</p>
+          </div>
+        </div>
+
+        <div class="blk">
+          <h4>Como usar?</h4>
+          <p>Para treinar sozinho com qualquer sistema do catálogo:</p>
+            <ol>
+              <li>Leia só o caso e feche a página.</li>
+              <li>Marque 45 minutos e fale em voz alta, gravando.</li>
+              <li>Siga os <a href="#j1">oito passos</a>.</li>
+              <li>Abra a página e compare. Anote <b>uma</b> coisa para melhorar.</li>
+              <li>Repita o mesmo sistema uma semana depois.</li>
+            </ol>
+        </div>
+
+        <div class="blk">
+          <h4>Como funciona por dentro?</h4>
+          <p>A conversa:</p>
+            <ol>
+              <li><b>Lia:</b> "Coloco um Redis com um contador." <b>Entrevistador:</b> "Por que Redis?" <b>Lia:</b> "Boa pergunta. Fui direto à solução. Posso voltar um passo?"</li>
+              <li><b>Lia:</b> "Pode passar de 10 mil?" <b>Ele:</b> "Não. Cada uso a mais é prejuízo." <b>Lia:</b> "Um cliente usa mais de uma vez?" <b>Ele:</b> "Uma só." <b>Lia:</b> "E como as pessoas ficam sabendo?" <b>Ele:</b> "Um aviso no celular de 2 milhões."</li>
+              <li><b>Lia:</b> "Se 10% abrem em 10 minutos, são 200 mil em 600 segundos, uns 330 por segundo. No começo, suponho cinco vezes mais: 1.700 por segundo. Todos no mesmo cupom."</li>
+              <li><b>Lia:</b> "Leio quantos foram usados. Se for menos de 10 mil, somo um." <b>Ele:</b> "E se dois lerem 9.999 ao mesmo tempo?" <b>Lia:</b> "Os dois passam. Está errado. Preciso conferir e somar em um comando só."</li>
+              <li><b>Ele:</b> "E o banco aguenta?" <b>Lia:</b> "Todos disputam a mesma linha, um de cada vez. Se cada um leva 2 milésimos, são 500 por segundo. Preciso de 1.700. Não aguenta."</li>
+              <li><b>Lia:</b> "Divido o cupom em 10 linhas de mil usos. Cada pessoa cai em uma, por sorteio. São 10 filas em vez de uma, perto de 5 mil por segundo."</li>
+              <li><b>Ele:</b> "O que acontece quando acaba?" <b>Lia:</b> "Guardo em memória que esgotou e respondo sem ir ao banco. E, se o pagamento falhar, devolvo o uso."</li>
+            </ol>
+            <p>Repare no item 5. Foi a conta que mostrou o problema, e foi ela que escolheu a solução.</p>
+        </div>
+
+        <div class="blk">
+          <h4>Como fica no código?</h4>
+          <p>O coração do desenho cabe em um comando. O banco confere e soma sem deixar ninguém entrar no meio:</p>
+            <pre><code class="language-java">@Transactional
+public boolean usar(String cupom, long cliente) {
+    // a chave única (cupom, cliente) recusa o segundo uso
+    int novo = jdbc.sql("""
+            INSERT INTO usos (cupom, cliente) VALUES (:cupom, :cliente)
+            ON CONFLICT DO NOTHING
+            """).param("cupom", cupom).param("cliente", cliente).update();
+    if (novo == 0) return false;
+
+    for (int parte : partesSorteadas()) {          // de 0 a 9, em ordem sorteada
+        int somou = jdbc.sql("""
+                UPDATE cupons SET usados = usados + 1
+                WHERE codigo = :cupom AND parte = :parte AND usados &lt; limite
+                """).param("cupom", cupom).param("parte", parte).update();
+        if (somou == 1) return true;
+    }
+    throw new CupomEsgotado();                     // desfaz também o INSERT
+}</code></pre>
+            <p>E o Redis do começo? Também serviria, com um comando que some e confira junto. Lia ficou com o banco porque o pedido já é gravado nele, e tudo vale ou nada vale.</p>
+        </div>
+
+        <div class="gotcha">
+          <b>Onde quebra em produção?</b>
+          <ul>
+              <li><b>Defender a primeira ideia.</b> O entrevistador perguntou "por quê?" para abrir uma porta. Entre por ela.</li>
+              <li><b>Fazer a conta e não usar.</b> Um número que não muda nenhuma decisão é enfeite.</li>
+              <li><b>Ficar em silêncio.</b> Lia errou duas vezes, e cada erro virou ponto a favor, porque ela explicou o conserto.</li>
+            </ul>
+        </div>
+
+        <div class="topico-fechamento">
+
+            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">🧠 RECAPITULANDO O ASSUNTO</span>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
+              </div>
+              
+              <div class="tr-grid">
+              <div class="tr-item"><span class="tr-dot teal"></span><div class="tr-corpo"><b>Percebeu o erro?</b><p>Diga em voz alta, volte e corrija.</p></div></div>
+              <div class="tr-item"><span class="tr-dot purple"></span><div class="tr-corpo"><b>A conta decide</b><p>500 por segundo não atendem 1.700. Daí veio a divisão.</p></div></div>
+              <div class="tr-item"><span class="tr-dot rose"></span><div class="tr-corpo"><b>Conferir e somar juntos</b><p>Um comando só, para dois não passarem no fim.</p></div></div>
+            </div>
+            </div>
+
+            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
+            <div class="topico-exercicio" data-exercise-id="ex-sd-j3">
+              <div class="te-header">
+                <div class="te-badge">
+                  <span class="te-icon">🎮</span>
+                  <span>DESAFIO PRÁTICO DE FIXAÇÃO #j3</span>
+                </div>
+                <div class="te-reward">
+                  <span class="te-xp-badge">⭐ +50 XP</span>
+                  <span class="te-status">Aguardando resposta</span>
+                </div>
+              </div>
+
+              <div class="te-body">
+                <p class="te-pergunta">Agora é você. "Projete a inscrição de um curso com 300 vagas, que abre às 9h." Você propõe ler as vagas e, se houver, gravar a inscrição. O entrevistador pergunta: "E se duas pessoas pedirem a última vaga?"</p>
+            <p class="te-instrucao">O que responder?</p>
+
+                <div class="te-options">
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Às 9h, todos pedem juntos. É justamente quando acontece, e alguém recebe uma vaga que não existe."><span class="te-letter">A</span> "É raro. Com 300 vagas, quase nunca acontece, e dá para cancelar uma depois."</button>
+              <button class="te-opt" type="button" data-correct="true" data-rationale="Você reconhece o erro e conserta no lugar certo. O banco atende uma e recusa a outra."><span class="te-letter">B</span> "As duas passariam. Vou conferir e descontar a vaga em um só comando no banco."</button>
+              <button class="te-opt" type="button" data-correct="false" data-rationale="Mais servidores aumentam a disputa pela mesma vaga. O problema não é falta de capacidade."><span class="te-letter">C</span> "Coloco mais servidores, para atender as duas pessoas ao mesmo tempo."</button>
+            </div>
+
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">🃏 FLASHCARD 3D · TOQUE PARA VIRAR</div>
+                  <p class="tf-pergunta">O que fazer quando você percebe, na entrevista, que começou errado?</p>
+                  <span class="tf-hint">Dica: pense no aluno que endireita o volante →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">✓ RESPOSTA TÉCNICA</div>
+                  <p class="tf-resposta"><b>Dizer em voz alta</b>, voltar às perguntas e corrigir. Perceber o erro conta a favor.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        <button class="done" type="button" data-k="j3">marcar dominado</button>
+      </article>
     </section>
 
 
     <!-- ===================== PARTE 10 ===================== -->
     <section class="part" id="p11">
-      <div class="ph"><span class="num">10</span><div><h2>O Catálogo dos 17 Sistemas do Mundo Real (Deep-Dive Prático)</h2><p>Dezessete sistemas que você usa todo dia, e a ideia principal que faz cada um funcionar.</p></div></div>
+      <div class="ph"><span class="num">10</span><div><h2>O Catálogo dos 17 Sistemas do Mundo Real (Deep-Dive Prático)</h2><p>Dezessete sistemas que você usa todo dia, e a ideia principal que faz cada um funcionar. Estude primeiro os seis marcados com "comece por este". Os outros são opcionais.</p></div></div>
 
       <!-- 1. URL SHORTENER -->
       <article class="topic" id="k1">
-        <div class="th"><h3>01 · Encurtador de URL (TinyURL, Bitly)</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">caso canônico</span></div></div>
+        <div class="th"><h3>01 · Encurtador de URL (TinyURL, Bitly)</h3><div class="badges"><span class="badge b-ess">comece por este</span><span class="badge b-caso">caso canônico</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -4527,7 +4686,7 @@ p ≈ 1</code>
 
       <!-- 2. WHATSAPP -->
       <article class="topic" id="k2">
-        <div class="th"><h3>02 · WhatsApp e chat messenger em tempo real</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">tempo real</span></div></div>
+        <div class="th"><h3>02 · WhatsApp e chat messenger em tempo real</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">tempo real</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -4675,7 +4834,7 @@ p ≈ 1</code>
 
       <!-- 3. UBER -->
       <article class="topic" id="k3">
-        <div class="th"><h3>03 · Uber e rastreamento geoespacial</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">geoespacial</span></div></div>
+        <div class="th"><h3>03 · Uber e rastreamento geoespacial</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">geoespacial</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -4829,7 +4988,7 @@ Optional&lt;Long&gt; oferecer(double lon, double lat) {
 
       <!-- 4. NETFLIX / YOUTUBE -->
       <article class="topic" id="k4">
-        <div class="th"><h3>04 · Netflix e YouTube (streaming de vídeo em escala global)</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">streaming &amp; cdn</span></div></div>
+        <div class="th"><h3>04 · Netflix e YouTube (streaming de vídeo em escala global)</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">streaming &amp; cdn</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -4980,7 +5139,7 @@ saida_1/pedacos.m3u8</code></pre>
 
       <!-- 5. GOOGLE MAPS -->
       <article class="topic" id="k5">
-        <div class="th"><h3>05 · Google Maps e serviços de proximidade (Yelp)</h3><div class="badges"><span class="badge b-prof">grafos &amp; mapas</span></div></div>
+        <div class="th"><h3>05 · Google Maps e serviços de proximidade (Yelp)</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">grafos &amp; mapas</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -5138,7 +5297,7 @@ saida_1/pedacos.m3u8</code></pre>
 
       <!-- 6. GOOGLE SEARCH / CRAWLER -->
       <article class="topic" id="k6">
-        <div class="th"><h3>06 · Google Search e web crawler distribuído</h3><div class="badges"><span class="badge b-prof">busca &amp; big data</span></div></div>
+        <div class="th"><h3>06 · Google Search e web crawler distribuído</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">busca &amp; big data</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -5294,7 +5453,7 @@ WHERE to_tsvector('portuguese', nome || ' ' || descricao)
 
       <!-- 7. E-COMMERCE FLASH SALE -->
       <article class="topic" id="k7">
-        <div class="th"><h3>07 · Amazon e-commerce e flash sale (Black Friday / ingressos)</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">alta concorrência</span></div></div>
+        <div class="th"><h3>07 · Amazon e-commerce e flash sale (Black Friday / ingressos)</h3><div class="badges"><span class="badge b-ess">comece por este</span><span class="badge b-caso">alta concorrência</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -5453,7 +5612,7 @@ return -1</code></pre>
 
       <!-- 8. TWITTER FEED -->
       <article class="topic" id="k8">
-        <div class="th"><h3>08 · Twitter e Instagram (feed social)</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">fanout</span></div></div>
+        <div class="th"><h3>08 · Twitter e Instagram (feed social)</h3><div class="badges"><span class="badge b-ess">comece por este</span><span class="badge b-caso">fanout</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -5607,7 +5766,7 @@ List&lt;Publicacao&gt; abrir(long pessoa) {
 
       <!-- 9. NOTIFICAÇÕES -->
       <article class="topic" id="k9">
-        <div class="th"><h3>09 · Sistema de notificações distribuído em grande escala</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">resiliência</span></div></div>
+        <div class="th"><h3>09 · Sistema de notificações distribuído em grande escala</h3><div class="badges"><span class="badge b-ess">comece por este</span><span class="badge b-caso">resiliência</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -5758,7 +5917,7 @@ void enviar(Aviso a) {
 
       <!-- 10. GOOGLE DRIVE / DROPBOX -->
       <article class="topic" id="k10">
-        <div class="th"><h3>10 · Google Drive e Dropbox (armazenamento e sincronização)</h3><div class="badges"><span class="badge b-prof">storage &amp; deduplicação</span></div></div>
+        <div class="th"><h3>10 · Google Drive e Dropbox (armazenamento e sincronização)</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">storage &amp; deduplicação</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -5913,7 +6072,7 @@ void sincronizar(Path arquivo) throws Exception {
 
       <!-- 11. RATE LIMITER -->
       <article class="topic" id="k11">
-        <div class="th"><h3>11 · Distributed rate limiter</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">proteção de api</span></div></div>
+        <div class="th"><h3>11 · Distributed rate limiter</h3><div class="badges"><span class="badge b-ess">comece por este</span><span class="badge b-caso">proteção de api</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -6071,7 +6230,7 @@ KeyResolver porCliente() {
 
       <!-- 12. DISTRIBUTED CACHE -->
       <article class="topic" id="k12">
-        <div class="th"><h3>12 · Cache distribuído de alta performance (Redis / Memcached)</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">resiliência</span></div></div>
+        <div class="th"><h3>12 · Cache distribuído de alta performance (Redis / Memcached)</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-prof">resiliência</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -6224,7 +6383,7 @@ public Produto porId(long id) { return repo.findById(id).orElseThrow(); }</code>
 
       <!-- 13. AUTOCOMPLETE / TYPEAHEAD -->
       <article class="topic" id="k13">
-        <div class="th"><h3>13 · Autocomplete e typeahead (Google Suggest)</h3><div class="badges"><span class="badge b-prof">estruturas de dados</span></div></div>
+        <div class="th"><h3>13 · Autocomplete e typeahead (Google Suggest)</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">estruturas de dados</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -6379,7 +6538,7 @@ async function sugerir(texto) {
 
       <!-- 14. MÉTRICAS E TSDB -->
       <article class="topic" id="k14">
-        <div class="th"><h3>14 · Métricas e observabilidade em tempo real (Prometheus / Datadog)</h3><div class="badges"><span class="badge b-prof">observabilidade</span></div></div>
+        <div class="th"><h3>14 · Métricas e observabilidade em tempo real (Prometheus / Datadog)</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">observabilidade</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -6534,7 +6693,7 @@ log.info("compra cliente={} ms={}",
 
       <!-- 15. STRIPE / LEDGER FINANCEIRO -->
       <article class="topic" id="k15">
-        <div class="th"><h3>15 · Stripe e ledger financeiro de pagamentos</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">consistência crítica</span></div></div>
+        <div class="th"><h3>15 · Stripe e ledger financeiro de pagamentos</h3><div class="badges"><span class="badge b-ess">comece por este</span><span class="badge b-caso">consistência crítica</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -6691,7 +6850,7 @@ GROUP BY operacao_id HAVING sum(centavos) &lt;&gt; 0;    -- deve voltar vazia</c
 
       <!-- 16. YOUTUBE / VIDEO UGC & DAG -->
       <article class="topic" id="k16">
-        <div class="th"><h3>16 · YouTube: ingestão de vídeo UGC, DAG de transcodificação e sharding Vitess</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-caso">video ugc &amp; dag</span></div></div>
+        <div class="th"><h3>16 · YouTube: ingestão de vídeo UGC, DAG de transcodificação e sharding Vitess</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">video ugc &amp; dag</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>
@@ -6842,7 +7001,7 @@ void converter(Converter t) {
 
       <!-- 17. SPOTIFY / AUDIO STREAMING & REAL-TIME SYNC -->
       <article class="topic" id="k17">
-        <div class="th"><h3>17 · Spotify: streaming de áudio de baixa latência, cache local e Spotify Connect</h3><div class="badges"><span class="badge b-prof">streaming &amp; sync</span><span class="badge b-caso">tempo real</span></div></div>
+        <div class="th"><h3>17 · Spotify: streaming de áudio de baixa latência, cache local e Spotify Connect</h3><div class="badges"><span class="badge b-prof">opcional</span><span class="badge b-caso">streaming &amp; sync</span><span class="badge b-caso">tempo real</span></div></div>
 
         <div class="caso">
           <b>Um caso para começar</b>

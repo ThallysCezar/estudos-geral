@@ -6537,6 +6537,576 @@ return entrega.getParadas().size();</code></pre>
         <button class="done" type="button" data-k="e6">marcar dominado</button>
       </article>
 
+      <!-- e7 -->
+      <article class="topic" id="e7">
+        <div class="th"><h3>Relacionamentos no JPA: ligar pedido, cliente e itens</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">dados e jpa</span></div></div>
+        <div class="caso">
+          <b>Caso hipotético</b>
+            <p>O OrderFlow salva um pedido com três canecas. O código cria o pedido, coloca o item na lista e chama <code>save</code>. O banco responde com um erro: <code>pedido_id</code> está vazio. Mas o item está na lista do pedido, dá para ver no depurador. Por que o JPA não ligou os dois?</p>
+          </div>
+
+        <div class="topic-split">
+          <div class="topic-split-left">
+            <div class="pilar-card p-oque">
+          <div class="pilar-header"><b>O que é</b></div>
+            <p>Porque a lista não é a ligação. No banco, quem aponta é o item: a coluna <code>pedido_id</code> fica na tabela <code>itens_pedido</code>. O JPA olha só para o campo que representa essa coluna, e ele ficou vazio.</p>
+            <p>O lado que tem a coluna se chama <b>dono</b> da relação. O outro lado, a lista, é só um jeito cômodo de ler.</p>
+          </div>
+
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Em um prédio, o que vale é o número do apartamento escrito na encomenda. O porteiro pode até ter uma lista de moradores, mas anotar um nome nela não muda o endereço da caixa.</p></div>
+
+            <div class="duo">
+          <div class="pilar-box p-serve">
+            <h4>Para que serve</h4>
+            <p>Três anotações cobrem quase tudo:</p>
+            <ul>
+              <li><code>@ManyToOne</code>: vários itens para um pedido. Fica no lado dono.</li>
+              <li><code>@OneToMany(mappedBy = ...)</code>: a lista, no outro lado.</li>
+              <li><code>cascade</code>: salvar o pedido salva os itens junto.</li>
+            </ul>
+          </div>
+          <div class="pilar-box p-importa">
+            <h4>Por que importa</h4>
+            <p>Porque quase toda tela junta tabelas. Ligar errado causa itens perdidos, consultas demais ou, no pior caso, apagar um cliente ao apagar um pedido. As tabelas usadas aqui são as de <a href="java.html#g8">Modelar tabelas</a>.</p>
+          </div>
+        </div>
+          </div>
+          <div class="topic-split-right">
+            <div class="pilar-card p-usar">
+          <div class="pilar-header"><b>Como usar</b></div>
+            <p>O item é o dono. O pedido tem a lista e um método que ajusta os dois lados:</p>
+            <pre><code class="language-java">@Entity
+@Table(name = "itens_pedido")
+public class ItemPedido {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "pedido_id")
+    private Pedido pedido;
+
+    private int quantidade;
+    // construtores, getters e setters
+}
+
+@Entity
+@Table(name = "pedidos")
+public class Pedido {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL,
+               orphanRemoval = true)
+    private List&lt;ItemPedido&gt; itens = new ArrayList&lt;&gt;();
+
+    public void adicionar(ItemPedido item) {
+        itens.add(item);
+        item.setPedido(this);
+    }
+}</code></pre>
+          </div>
+            <div class="pilar-card p-funciona">
+          <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
+            <p>O que acontece ao salvar um pedido novo:</p>
+            <ol>
+              <li>O JPA grava o pedido e recebe o id 88.</li>
+              <li>Por causa do <code>cascade</code>, ele passa por cada item da lista.</li>
+              <li>Para preencher <code>pedido_id</code>, lê <code>item.getPedido()</code>.</li>
+              <li>Se o campo aponta para o pedido, grava 88. Se está vazio, grava vazio, e o banco recusa.</li>
+            </ol>
+            <p>O <code>mappedBy = "pedido"</code> diz isto: "a ligação está no campo <code>pedido</code> do item, não aqui". O <code>orphanRemoval</code> completa o conjunto: um item tirado da lista é apagado do banco.</p>
+          </div>
+          </div>
+        </div>
+        <div class="topic-bottom-full">
+          <div class="pilar-card p-exemplo">
+          <div class="pilar-header code-studio-header">
+       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
+       <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
+       <span class="cs-badge">Código</span>
+     </div>
+            <p>O código do caso e a correção:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Só na lista</div><pre><code class="language-java">var item = new ItemPedido(3);
+
+pedido.getItens().add(item);
+
+pedidos.save(pedido);
+// pedido_id vazio: erro</code></pre></div>
+              <div class="depois"><div class="lab">Pelo método</div><pre><code class="language-java">var item = new ItemPedido(3);
+
+pedido.adicionar(item);
+
+pedidos.save(pedido);
+// pedido_id = 88</code></pre></div>
+            </div>
+            <p>Com o método, ninguém precisa lembrar dos dois lados. Melhor ainda é não deixar a lista ser alterada por fora.</p>
+          </div>
+          <div class="gotcha">
+          <b>Onde quebra em produção</b>
+            <ul>
+              <li><b><code>cascade = ALL</code> no <code>@ManyToOne</code>.</b> Apagar um pedido tenta apagar o cliente junto. Use <code>cascade</code> só de quem manda para quem não existe sozinho.</li>
+              <li><b>Esquecer o <code>LAZY</code>.</b> O <code>@ManyToOne</code> busca o outro lado sempre, mesmo sem ninguém pedir. Escreva <code>fetch = FetchType.LAZY</code>.</li>
+              <li><b>Devolver a entidade na API.</b> O pedido mostra os itens, que mostram o pedido, que mostra os itens. Devolva um DTO.</li>
+              <li><b><code>toString</code> gerado com os dois lados.</b> É a mesma volta sem fim, agora no log.</li>
+            </ul>
+          </div>
+          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
+          <div class="topico-fechamento">
+
+            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">Recapitulando</span>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
+              </div>
+              
+              <div class="tr-grid">
+                <div class="tr-item">
+                  <span class="tr-dot teal"></span>
+                  <div class="tr-corpo">
+                    <b>O dono</b>
+                    <p>É o lado que tem a coluna com o id do outro.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot purple"></span>
+                  <div class="tr-corpo">
+                    <b>mappedBy</b>
+                    <p>Marca a lista, que serve para ler e não grava a ligação.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Um método para ligar</b>
+                    <p>Ele ajusta os dois lados de uma vez.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
+            <div class="topico-exercicio" data-exercise-id="ex-spring-e7">
+              <div class="te-header">
+                <div class="te-badge">
+                  <span class="te-icon"></span>
+                  <span>Exercício</span>
+                </div>
+                <div class="te-reward">
+                  <span class="te-xp-badge">⭐ +50 XP</span>
+                  <span class="te-status">Aguardando resposta</span>
+                </div>
+              </div>
+
+              <div class="te-body">
+                <p class="te-pergunta">No sistema da escola, a tabela <code>matriculas</code> tem a coluna <code>aluno_id</code>. O código abaixo falha ao salvar, porque <code>aluno_id</code> fica vazio:</p>
+                <pre class="te-code"><code class="language-java">aluno.getMatriculas().add(matricula);
+alunos.save(aluno);</code></pre>
+                <p class="te-instrucao">O que falta?</p>
+
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="A coluna está em `matriculas`. O JPA lê o campo `aluno` da matrícula para preenchê-la.">
+                    <span class="te-letter">A</span> Chamar <code>matricula.setAluno(aluno)</code>, que é o lado dono da relação.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Isso muda quando a lista é lida, e não o que é gravado na coluna.">
+                    <span class="te-letter">B</span> Trocar a lista para <code>FetchType.EAGER</code>, para o JPA enxergar os itens.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Sem dizer mais nada, o JPA entende que é outra ligação e procura uma tabela no meio.">
+                    <span class="te-letter">C</span> Tirar o <code>mappedBy</code>, para a lista passar a mandar na mesma coluna.
+                  </button>
+                </div>
+
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">Flashcard · toque para virar</div>
+                  <p class="tf-pergunta">Em uma relação do JPA, qual lado grava a ligação no banco?</p>
+                  <span class="tf-hint">Dica: pense no endereço escrito na encomenda →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">✓ Resposta</div>
+                  <p class="tf-resposta">O lado que tem a <b>coluna</b> com o id do outro. É o do <code>@ManyToOne</code>. A lista com <code>mappedBy</code> só serve para ler.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <button class="done" type="button" data-k="e7">marcar dominado</button>
+      </article>
+
+      <!-- e8 -->
+      <article class="topic" id="e8">
+        <div class="th"><h3>Spring Data: paginar, filtrar e trazer só o necessário</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">dados e jpa</span></div></div>
+        <div class="caso">
+          <b>Caso hipotético</b>
+            <p>A tela de pedidos do OrderFlow mostra 20 linhas. Ela sempre abriu rápido. Hoje, com 800 mil pedidos, o servidor ficou sem memória quando alguém abriu a tela. O código chama <code>findAll()</code> e corta os 20 primeiros no Java. Como pedir só 20 ao banco?</p>
+          </div>
+
+        <div class="topic-split">
+          <div class="topic-split-left">
+            <div class="pilar-card p-oque">
+          <div class="pilar-header"><b>O que é</b></div>
+            <p>Dizendo isso na consulta. O Spring Data aceita um <code>Pageable</code>: qual página, de que tamanho e em que ordem. Ele põe esses limites no SQL, e só 20 linhas saem do banco.</p>
+            <p>A ideia deste assunto cabe em uma frase: <b>peça só as linhas e só as colunas que a tela mostra</b>.</p>
+          </div>
+
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Você procura uma receita em uma biblioteca. Não leva todos os livros para casa para escolher um. Pede os vinte primeiros da estante de culinária e, se não achar, pede os vinte seguintes.</p></div>
+
+            <div class="duo">
+          <div class="pilar-box p-serve">
+            <h4>Para que serve</h4>
+            <p>O Spring Data resolve os três pedidos mais comuns sem você escrever SQL:</p>
+            <ul>
+              <li><b>Filtrar:</b> <code>findByStatus</code> vira um <code>WHERE status = ?</code>.</li>
+              <li><b>Paginar:</b> o <code>Pageable</code> vira <code>LIMIT</code> e <code>OFFSET</code>.</li>
+              <li><b>Trazer menos colunas:</b> o retorno pode ser um <code>record</code> com só o que a tela usa.</li>
+            </ul>
+          </div>
+          <div class="pilar-box p-importa">
+            <h4>Por que importa</h4>
+            <p>Porque <code>findAll()</code> funciona no seu computador, com 30 pedidos, e derruba o servidor em produção. Esse é um dos erros mais comuns com JPA, e a correção é pequena.</p>
+          </div>
+        </div>
+          </div>
+          <div class="topic-split-right">
+            <div class="pilar-card p-usar">
+          <div class="pilar-header"><b>Como usar</b></div>
+            <p>O nome do método diz o filtro. O <code>record</code> diz as colunas:</p>
+            <pre><code class="language-java">public record LinhaPedido(Long id, Status status, Instant criadoEm) {}
+
+public interface PedidoRepository extends JpaRepository&lt;Pedido, Long&gt; {
+
+    Slice&lt;LinhaPedido&gt; findByStatus(Status status, Pageable pagina);
+}</code></pre>
+            <pre><code class="language-java">var pagina = PageRequest.of(0, 20,
+        Sort.by("criadoEm").descending().and(Sort.by("id")));
+
+Slice&lt;LinhaPedido&gt; pedidos = repo.findByStatus(Status.PAGO, pagina);
+
+pedidos.getContent(); // as 20 linhas
+pedidos.hasNext();    // existe próxima página?</code></pre>
+          </div>
+            <div class="pilar-card p-funciona">
+          <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
+            <p>O que o Spring Data faz com <code>findByStatus</code>:</p>
+            <ol>
+              <li>Quando a aplicação sobe, lê o nome do método e confere se <code>Pedido</code> tem o campo <code>status</code>. Se não tiver, ela nem sobe.</li>
+              <li>Vê que o retorno é um <code>record</code> e pede só aquelas três colunas.</li>
+              <li>Na chamada, acrescenta a ordem e o limite.</li>
+            </ol>
+            <p>Há dois tipos de retorno. O <code>Page</code> faz uma segunda consulta para contar o total, e isso custa caro em tabela grande. O <code>Slice</code> busca uma linha a mais, 21 em vez de 20, só para saber se há próxima página.</p>
+          </div>
+          </div>
+        </div>
+        <div class="topic-bottom-full">
+          <div class="pilar-card p-exemplo">
+          <div class="pilar-header code-studio-header">
+       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
+       <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
+       <span class="cs-badge">Código</span>
+     </div>
+            <p>A tela do caso, no controller:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Traz 800 mil</div><pre><code class="language-java">@GetMapping("/pedidos")
+List&lt;Pedido&gt; listar() {
+    return repo.findAll()
+        .stream()
+        .limit(20)
+        .toList();
+}</code></pre></div>
+              <div class="depois"><div class="lab">Traz 21</div><pre><code class="language-java">@GetMapping("/pedidos")
+List&lt;LinhaPedido&gt; listar(
+        @RequestParam Status status,
+        @PageableDefault(size = 20)
+        Pageable pagina) {
+    return repo
+        .findByStatus(status, pagina)
+        .getContent();
+}</code></pre></div>
+            </div>
+            <p>O Spring monta o <code>Pageable</code> com o que vier no endereço: <code>/pedidos?status=PAGO&amp;page=2&amp;sort=criadoEm,desc</code>.</p>
+          </div>
+          <div class="gotcha">
+          <b>Onde quebra em produção</b>
+            <ul>
+              <li><b>Ordenar só pela data.</b> Se dois pedidos têm a mesma data, a ordem entre eles pode mudar, e um deles aparece em duas páginas. Termine sempre pelo <code>id</code>.</li>
+              <li><b>Aceitar qualquer tamanho.</b> Alguém pede <code>size=2000</code>. Ponha um teto com <code>spring.data.web.pageable.max-page-size</code>.</li>
+              <li><b><code>JOIN FETCH</code> de uma lista com paginação.</b> O Hibernate traz tudo e corta na memória, o mesmo problema do caso. Busque primeiro os ids da página.</li>
+              <li><b>Ir muito longe.</b> A página 40.000 obriga o banco a pular 800 mil linhas. Para isso existe a <a href="java.html#g6">paginação por keyset</a>.</li>
+            </ul>
+          </div>
+          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
+          <div class="topico-fechamento">
+
+            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">Recapitulando</span>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
+              </div>
+              
+              <div class="tr-grid">
+                <div class="tr-item">
+                  <span class="tr-dot teal"></span>
+                  <div class="tr-corpo">
+                    <b>Pageable</b>
+                    <p>Leva página, tamanho e ordem para dentro do SQL.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot purple"></span>
+                  <div class="tr-corpo">
+                    <b>Record no retorno</b>
+                    <p>Traz só as colunas que a tela mostra.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Page ou Slice</b>
+                    <p>O primeiro conta o total. O segundo só diz se há mais.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
+            <div class="topico-exercicio" data-exercise-id="ex-spring-e8">
+              <div class="te-header">
+                <div class="te-badge">
+                  <span class="te-icon"></span>
+                  <span>Exercício</span>
+                </div>
+                <div class="te-reward">
+                  <span class="te-xp-badge">⭐ +50 XP</span>
+                  <span class="te-status">Aguardando resposta</span>
+                </div>
+              </div>
+
+              <div class="te-body">
+                <p class="te-pergunta">O aplicativo da escola mostra os avisos em uma lista sem fim: quem chega ao final carrega mais 20. Ele nunca mostra o total. A tabela tem 3 milhões de avisos, e cada carga faz duas consultas, uma delas <code>SELECT count(*)</code>.</p>
+                <p class="te-instrucao">Qual mudança tira a consulta que ninguém usa?</p>
+
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="A contagem some, mas agora 3 milhões de avisos vêm para a memória.">
+                    <span class="te-letter">A</span> Trocar <code>Page</code> por <code>List</code> com <code>findAll()</code>, e cortar os 20 no Java.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="A tela só precisa saber se há mais. O `Slice` descobre isso buscando uma linha extra.">
+                    <span class="te-letter">B</span> Trocar <code>Page</code> por <code>Slice</code>, que só informa se existe próxima página.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Cada carga continua contando os 3 milhões, e agora ainda traz dez vezes mais avisos.">
+                    <span class="te-letter">C</span> Manter <code>Page</code> e aumentar o tamanho para 200, com menos cargas.
+                  </button>
+                </div>
+
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">Flashcard · toque para virar</div>
+                  <p class="tf-pergunta">O que o <code>Page</code> faz que o <code>Slice</code> não faz?</p>
+                  <span class="tf-hint">Dica: pense no total de resultados →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">✓ Resposta</div>
+                  <p class="tf-resposta">Uma segunda consulta para <b>contar o total</b>. Use <code>Slice</code> quando a tela só precisa saber se há mais.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <button class="done" type="button" data-k="e8">marcar dominado</button>
+      </article>
+
+      <!-- e9 -->
+      <article class="topic" id="e9">
+        <div class="th"><h3>Flyway: mudar o banco sem parar o sistema</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">dados e jpa</span></div></div>
+        <div class="caso">
+          <b>Caso hipotético</b>
+            <p>O time renomeia a coluna <code>nome</code> para <code>nome_completo</code> e publica o OrderFlow. Durante a troca, a versão nova já subiu, e a antiga ainda atende metade dos clientes. Por quatro minutos, a antiga procura uma coluna que não existe mais, e os pedidos falham. Como mudar o banco sem derrubar quem ainda está no ar?</p>
+          </div>
+
+        <div class="topic-split">
+          <div class="topic-split-left">
+            <div class="pilar-card p-oque">
+          <div class="pilar-header"><b>O que é</b></div>
+            <p>Em passos pequenos, e cada um deles funciona com as duas versões do código. Primeiro você <b>acrescenta</b> a coluna nova. Só bem depois <b>tira</b> a antiga.</p>
+            <p>Para o passo certo rodar em cada ambiente, existe o <b>Flyway</b>. Cada mudança no banco vira um arquivo numerado, guardado junto do código. Ao subir, a aplicação roda os que faltam.</p>
+          </div>
+
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Para trocar uma ponte sem parar a estrada, constrói-se a nova ao lado. Os carros passam a usar a nova aos poucos. A velha só é derrubada quando ninguém mais passa por ela.</p></div>
+
+            <div class="duo">
+          <div class="pilar-box p-serve">
+            <h4>Para que serve</h4>
+            <p>Com as mudanças em arquivos:</p>
+            <ul>
+              <li>Todo banco chega ao <b>mesmo estado</b>: o seu, o de teste e o de produção.</li>
+              <li>O time <b>revisa</b> a mudança antes, como revisa o código.</li>
+              <li>Fica o <b>histórico</b> de quando cada coluna apareceu.</li>
+            </ul>
+          </div>
+          <div class="pilar-box p-importa">
+            <h4>Por que importa</h4>
+            <p>Porque a alternativa é alguém rodar um comando à mão e esquecer de rodar no outro ambiente. E porque voltar o código para a versão anterior leva um minuto, mas uma coluna apagada só volta com o backup.</p>
+          </div>
+        </div>
+          </div>
+          <div class="topic-split-right">
+            <div class="pilar-card p-usar">
+          <div class="pilar-header"><b>Como usar</b></div>
+            <p>No Spring Boot 4, acrescente o <code>spring-boot-starter-flyway</code>. Para o PostgreSQL, inclua também o <code>flyway-database-postgresql</code>. Depois, crie os arquivos em <code>src/main/resources/db/migration</code>:</p>
+            <pre><code class="language-text">V1__cria_clientes.sql
+V2__cria_pedidos.sql
+V3__cria_coluna_nome_completo.sql</code></pre>
+            <pre><code class="language-properties"># o JPA só confere se as tabelas batem com as classes
+spring.jpa.hibernate.ddl-auto=validate</code></pre>
+            <p>O nome tem um formato fixo: <code>V</code>, o número, <b>dois</b> sublinhados e a descrição.</p>
+          </div>
+            <div class="pilar-card p-funciona">
+          <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
+            <p>Quando a aplicação sobe:</p>
+            <ol>
+              <li>O Flyway abre a tabela <code>flyway_schema_history</code>, que ele mesmo criou no banco.</li>
+              <li>Compara a lista de lá com os arquivos do projeto.</li>
+              <li>Confere se algum arquivo já aplicado foi alterado. Se foi, a aplicação não sobe.</li>
+              <li>Roda os que faltam, em ordem, e anota cada um.</li>
+            </ol>
+            <p>Se duas cópias da aplicação sobem juntas, uma espera a outra terminar.</p>
+          </div>
+          </div>
+        </div>
+        <div class="topic-bottom-full">
+          <div class="pilar-card p-exemplo">
+          <div class="pilar-header code-studio-header">
+       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
+       <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
+       <span class="cs-badge">Código</span>
+     </div>
+            <p>A mudança do caso, em três publicações com alguns dias entre elas:</p>
+            <pre><code class="language-sql">-- 1ª publicação: V3__cria_coluna_nome_completo.sql
+-- o código passa a gravar nas duas colunas e ainda lê a antiga
+ALTER TABLE clientes ADD COLUMN nome_completo TEXT;
+
+-- 2ª publicação: V4__copia_nomes.sql
+-- o código passa a ler a nova e continua gravando nas duas
+UPDATE clientes SET nome_completo = nome WHERE nome_completo IS NULL;
+
+-- 3ª publicação: V5__solta_coluna_nome.sql e o código que só usa a nova
+ALTER TABLE clientes ALTER COLUMN nome DROP NOT NULL;</code></pre>
+            <p>A coluna antiga só é apagada depois, em uma quarta mudança, quando nenhuma versão no ar a usa mais. Em cada momento, a versão que está saindo e a que está entrando funcionam com o mesmo banco.</p>
+          </div>
+          <div class="gotcha">
+          <b>Onde quebra em produção</b>
+            <ul>
+              <li><b>Editar um arquivo que já rodou.</b> O Flyway percebe e a aplicação não sobe. Para corrigir, crie um arquivo novo.</li>
+              <li><b>Criar índice em tabela grande.</b> O <code>CREATE INDEX</code> comum segura as gravações até acabar. No PostgreSQL, use <code>CREATE INDEX CONCURRENTLY</code>, em um arquivo só dele, e ligue <code>spring.flyway.postgresql.transactional-lock=false</code>.</li>
+              <li><b>Achar que voltar a versão volta o banco.</b> Só o código volta. Por isso cada passo precisa funcionar com a versão anterior.</li>
+            </ul>
+          </div>
+          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
+          <div class="topico-fechamento">
+
+            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">Recapitulando</span>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
+              </div>
+              
+              <div class="tr-grid">
+                <div class="tr-item">
+                  <span class="tr-dot teal"></span>
+                  <div class="tr-corpo">
+                    <b>Mudança em arquivo</b>
+                    <p>Numerada, revisada e igual em todos os ambientes.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot purple"></span>
+                  <div class="tr-corpo">
+                    <b>Primeiro acrescenta</b>
+                    <p>A coluna antiga só sai quando ninguém a usa.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Arquivo aplicado não muda</b>
+                    <p>Corrigir é criar o próximo.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
+            <div class="topico-exercicio" data-exercise-id="ex-spring-e9">
+              <div class="te-header">
+                <div class="te-badge">
+                  <span class="te-icon"></span>
+                  <span>Exercício</span>
+                </div>
+                <div class="te-reward">
+                  <span class="te-xp-badge">⭐ +50 XP</span>
+                  <span class="te-status">Aguardando resposta</span>
+                </div>
+              </div>
+
+              <div class="te-body">
+                <p class="te-pergunta">O sistema de estoque tem três cópias no ar, trocadas uma de cada vez. O time quer tirar a coluna <code>corredor</code>, que o código atual ainda lê. Alguém preparou uma publicação só, com o código novo e o <code>DROP COLUMN</code> juntos.</p>
+                <p class="te-instrucao">Qual é o jeito seguro?</p>
+
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Diminui quantos sentem, mas as cópias antigas ainda falham até serem trocadas.">
+                    <span class="te-letter">A</span> Publicar tudo junto, mas de madrugada, quando há menos gente usando.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Aí as três cópias que estão no ar falham de uma vez, porque ainda leem a coluna.">
+                    <span class="te-letter">B</span> Rodar o <code>DROP COLUMN</code> à mão antes, para o código novo já subir limpo.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Quando a coluna some, nenhuma cópia no ar precisa dela.">
+                    <span class="te-letter">C</span> Publicar o código que não lê a coluna e, na próxima vez, apagar a coluna.
+                  </button>
+                </div>
+
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">Flashcard · toque para virar</div>
+                  <p class="tf-pergunta">Por que não renomear uma coluna de uma vez, com o sistema no ar?</p>
+                  <span class="tf-hint">Dica: pense na ponte velha e na nova →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">✓ Resposta</div>
+                  <p class="tf-resposta">Porque, durante a troca, a <b>versão antiga</b> ainda procura o nome antigo. Crie a nova, copie e só depois tire a velha.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <button class="done" type="button" data-k="e9">marcar dominado</button>
+      </article>
+
     </section>
 
 
@@ -9757,6 +10327,208 @@ class FechamentoTest { /* ... */ }</code></pre>
           </div>
         </div>
         <button class="done" type="button" data-k="h3">marcar dominado</button>
+      </article>
+
+      <!-- h10 -->
+      <article class="topic" id="h10">
+        <div class="th"><h3>Contrato entre sistemas: WireMock e OpenAPI</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">testes e observabilidade</span></div></div>
+        <div class="caso">
+          <b>Caso hipotético</b>
+            <p>Para calcular o frete, o OrderFlow chama o sistema da transportadora. Os testes também chamam. Na sexta à tarde, a transportadora saiu do ar, 14 testes falharam, e ninguém conseguiu publicar uma correção que não tinha nada a ver com frete. Como testar sem depender do sistema dos outros?</p>
+          </div>
+
+        <div class="topic-split">
+          <div class="topic-split-left">
+            <div class="pilar-card p-oque">
+          <div class="pilar-header"><b>O que é</b></div>
+            <p>Usando o <b>contrato</b>. É a descrição do que entra e do que sai: qual endereço chamar, com que dados e o que volta. Com ele em mãos, o teste sobe uma transportadora de mentira, que responde do mesmo jeito.</p>
+            <p>O contrato vale nos dois sentidos. Quem chama o OrderFlow também precisa do seu.</p>
+          </div>
+
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É como a tomada. Quem fabrica a geladeira não precisa da sua casa para testar. Basta conhecer o padrão da tomada e montar uma igual na bancada. Se cada casa tivesse uma tomada diferente, nada seria testado antes de chegar.</p></div>
+
+            <div class="duo">
+          <div class="pilar-box p-serve">
+            <h4>Para que serve</h4>
+            <p>Cada lado tem uma ferramenta:</p>
+            <ul>
+              <li><b>WireMock:</b> um servidor de mentira para os testes, com as respostas que você escolher.</li>
+              <li><b>springdoc:</b> lê os seus controllers e publica o contrato da sua API, no formato OpenAPI.</li>
+            </ul>
+          </div>
+          <div class="pilar-box p-importa">
+            <h4>Por que importa</h4>
+            <p>Porque as falhas mais sérias acontecem quando o outro lado demora ou responde errado, e a transportadora de verdade não vai falhar só para o seu teste. A de mentira falha quando você mandar.</p>
+          </div>
+        </div>
+          </div>
+          <div class="topic-split-right">
+            <div class="pilar-card p-usar">
+          <div class="pilar-header"><b>Como usar</b></div>
+            <p>Para testar, suba o servidor de mentira e aponte o seu cliente para ele:</p>
+            <pre><code class="language-java">class FreteClientTest {
+
+    @RegisterExtension
+    static WireMockExtension transportadora = WireMockExtension.newInstance()
+            .options(wireMockConfig().dynamicPort())
+            .build();
+
+    @Test
+    void buscaOValorDoFrete() {
+        transportadora.stubFor(get("/fretes/01001000")
+                .willReturn(okJson("{\"valor\": 18.90}")));
+
+        var client = new FreteClient(transportadora.baseUrl());
+
+        assertThat(client.valor("01001000")).isEqualByComparingTo("18.90");
+    }
+}</code></pre>
+            <p>Para publicar o seu contrato no Spring Boot 4, acrescente o <code>springdoc-openapi-starter-webmvc-ui</code>, na versão 3. A página fica em <code>/swagger-ui.html</code>, e o arquivo, em <code>/v3/api-docs</code>.</p>
+          </div>
+            <div class="pilar-card p-funciona">
+          <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
+            <p>No teste, a chamada é de verdade. O que muda é quem atende:</p>
+            <ol>
+              <li>O WireMock abre uma porta livre no seu computador.</li>
+              <li><code>stubFor</code> guarda a regra: "se pedirem este endereço, responda isto".</li>
+              <li>O <code>FreteClient</code> faz a chamada HTTP e transforma o JSON em objeto, como faria em produção.</li>
+              <li>O teste confere o resultado.</li>
+            </ol>
+            <p>Por isso esse teste encontra erros que um <a href="#h1">mock de classe</a> não encontra, como um nome de campo errado no JSON.</p>
+          </div>
+          </div>
+        </div>
+        <div class="topic-bottom-full">
+          <div class="pilar-card p-exemplo">
+          <div class="pilar-header code-studio-header">
+       <div class="cs-dots"><span class="cs-dot r"></span><span class="cs-dot y"></span><span class="cs-dot g"></span></div>
+       <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
+       <span class="cs-badge">Código</span>
+     </div>
+            <p>O cliente do frete, e o teste que mais importa, o da demora:</p>
+            <pre><code class="language-java">public class FreteClient {
+    public record Frete(BigDecimal valor) {}
+    private final RestClient http;
+
+    public FreteClient(String endereco) {
+        var fabrica = new SimpleClientHttpRequestFactory();
+        fabrica.setConnectTimeout(Duration.ofSeconds(1));
+        fabrica.setReadTimeout(Duration.ofSeconds(1));
+        this.http = RestClient.builder()
+                .baseUrl(endereco).requestFactory(fabrica).build();
+    }
+
+    public BigDecimal valor(String cep) {
+        return http.get().uri("/fretes/{cep}", cep)
+                .retrieve().body(Frete.class).valor();
+    }
+}</code></pre>
+            <pre><code class="language-java">@Test
+void desisteQuandoATransportadoraDemora() {
+    transportadora.stubFor(get("/fretes/01001000")
+            .willReturn(okJson("{\"valor\": 18.90}").withFixedDelay(3000)));
+
+    var client = new FreteClient(transportadora.baseUrl());
+
+    assertThatThrownBy(() -&gt; client.valor("01001000"))
+            .isInstanceOf(ResourceAccessException.class);
+}</code></pre>
+          </div>
+          <div class="gotcha">
+          <b>Onde quebra em produção</b>
+            <ul>
+              <li><b>A resposta de mentira fica velha.</b> A transportadora muda um campo, e seus testes continuam passando. Mantenha um teste à parte que chama a de verdade, uma vez por dia, sem travar a publicação.</li>
+              <li><b>Só testar a resposta certa.</b> Simule também a demora, o erro 500 e a resposta sem o campo esperado.</li>
+              <li><b>Deixar a página do contrato aberta em produção sem pensar.</b> Se a API é só interna, proteja <code>/swagger-ui.html</code> e <code>/v3/api-docs</code>.</li>
+            </ul>
+          </div>
+          <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
+          <div class="topico-fechamento">
+
+            <!-- A. REVISÃO / RECAPITULANDO EM SÍNTESE -->
+            <div class="topico-revisao">
+              <div class="tr-header">
+                <span class="tr-badge">Recapitulando</span>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
+              </div>
+              
+              <div class="tr-grid">
+                <div class="tr-item">
+                  <span class="tr-dot teal"></span>
+                  <div class="tr-corpo">
+                    <b>O contrato</b>
+                    <p>Diz o que entra e o que sai, para os dois lados.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot purple"></span>
+                  <div class="tr-corpo">
+                    <b>WireMock</b>
+                    <p>Faz o papel do outro sistema, inclusive quando ele falha.</p>
+                  </div>
+                </div>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>springdoc</b>
+                    <p>Publica o contrato da sua API a partir do código.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- B. EXERCÍCIO INTERATIVO DE FIXAÇÃO COM GAMIFICAÇÃO -->
+            <div class="topico-exercicio" data-exercise-id="ex-spring-h10">
+              <div class="te-header">
+                <div class="te-badge">
+                  <span class="te-icon"></span>
+                  <span>Exercício</span>
+                </div>
+                <div class="te-reward">
+                  <span class="te-xp-badge">⭐ +50 XP</span>
+                  <span class="te-status">Aguardando resposta</span>
+                </div>
+              </div>
+
+              <div class="te-body">
+                <p class="te-pergunta">O sistema de pagamentos consulta um banco parceiro. O time troca a classe <code>BancoClient</code> por um mock do Mockito em todos os testes. Tudo passa. Em produção, a consulta falha: o banco devolve <code>saldo_atual</code>, e o código espera <code>saldoAtual</code>.</p>
+                <p class="te-instrucao">Qual teste teria mostrado o erro?</p>
+
+                <div class="te-options">
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O mock já devolve o objeto pronto. O JSON nunca é lido, com um teste ou com cem.">
+                    <span class="te-letter">A</span> Mais testes com o mock, para cobrir todos os valores de saldo.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="A chamada passa pela leitura do JSON, e o campo com outro nome aparece no teste.">
+                    <span class="te-letter">B</span> Um teste com WireMock, que devolve o JSON descrito no contrato.
+                  </button>
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ele prova que houve chamada, mas não que a resposta foi entendida.">
+                    <span class="te-letter">C</span> Um teste que confere se <code>BancoClient</code> foi chamado uma vez só.
+                  </button>
+                </div>
+
+                <div class="te-feedback" hidden></div>
+              </div>
+            </div>
+
+            <!-- C. FLASHCARD INTERATIVO (ACTIVE RECALL) -->
+            <div class="topico-flashcard">
+              <div class="tf-card">
+                <div class="tf-face tf-front">
+                  <div class="tf-tag">Flashcard · toque para virar</div>
+                  <p class="tf-pergunta">Por que simular o servidor com WireMock, em vez de usar um mock da classe?</p>
+                  <span class="tf-hint">Dica: pense no nome do campo no JSON →</span>
+                </div>
+                <div class="tf-face tf-back">
+                  <div class="tf-tag ok">✓ Resposta</div>
+                  <p class="tf-resposta">Porque a chamada HTTP e a <b>leitura do JSON</b> acontecem de verdade. O mock da classe pula essa parte.</p>
+                  <span class="tf-hint">← Toque para voltar à pergunta</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <button class="done" type="button" data-k="h10">marcar dominado</button>
       </article>
 
       <!-- h4 -->

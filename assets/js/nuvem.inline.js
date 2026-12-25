@@ -26,7 +26,7 @@ var T=[
  {t:"Autoscaling",x:"crescer e encolher",oq:"Adicionar/remover instâncias automaticamente conforme a carga, entre um mínimo e um máximo.",ps:"Aguentar pico sem pagar pelo vale; substituir instância que morreu.",cf:"Defina a métrica (CPU, requisições, fila) e os limites. Precisa de app stateless para escalar horizontal sem dor.",map:[["AWS","Auto Scaling Group"],["Azure","VM Scale Sets"],["GCP","Managed Instance Group"],["Oracle","Instance Pool + Autoscaling"],["VMware","DRS + HA (Aria Automation)"]]},
  {t:"Kubernetes gerenciado",x:"orquestração pronta",oq:"Cluster Kubernetes operado pela nuvem: o control plane é gerenciado, você só cuida das cargas.",ps:"Rodar containers em escala sem operar o control plane do K8s.",cf:"Mesmo Kubernetes que você já conhece; a nuvem cuida do api-server/etcd e integra rede, storage e IAM.",map:[["AWS","EKS"],["Azure","AKS"],["GCP","GKE"],["Oracle","OKE"],["VMware","Tanzu Kubernetes Grid"]]},
  {t:"Serverless (funções)",x:"só o código",oq:"Você sobe uma função; a nuvem executa sob evento e escala a zero. Sem servidor para gerenciar.",ps:"Cargas esporádicas ou orientadas a evento, pagando só quando roda.",cf:"Escala a zero (barato ocioso) mas tem limites: tempo de execução, cold start, estado externo. Ótimo para glue/event-driven.",map:[["AWS","Lambda"],["Azure","Functions"],["GCP","Cloud Functions / Cloud Run"],["Oracle","OCI Functions"],["VMware","Knative no Tanzu"]]},
- {t:"Containers gerenciados",x:"container sem K8s",oq:"Rodar containers sem administrar um cluster: você entrega a imagem, a nuvem executa.",ps:"Simplicidade do container com menos operação que Kubernetes.",cf:"Bom para serviços simples/stateless. Escala por requisição ou métrica; menos flexível que K8s, muito menos trabalho.",map:[["AWS","ECS / Fargate / App Runner"],["Azure","Container Apps / ACI"],["GCP","Cloud Run"],["Oracle","Container Instances"],["VMware","Tanzu Application Service"]]},
+ {t:"Containers gerenciados",x:"container sem K8s",oq:"Rodar containers sem administrar um cluster: você entrega a imagem, a nuvem executa.",ps:"Simplicidade do container com menos operação que Kubernetes.",cf:"Bom para serviços simples/stateless. Escala por requisição ou métrica; menos flexível que K8s, muito menos trabalho.",map:[["AWS","ECS / Fargate"],["Azure","Container Apps / ACI"],["GCP","Cloud Run"],["Oracle","Container Instances"],["VMware","Tanzu Application Service"]]},
  {t:"PaaS de aplicação",x:"suba o app e pronto",oq:"Plataforma que roda seu app (jar, código) sem você tocar em VM ou container.",ps:"Time pequeno que quer publicar rápido sem operar infraestrutura.",cf:"Você faz deploy do código; a plataforma cuida de SO, escala e balanceamento. Menos controle, máxima velocidade.",map:[["AWS","Elastic Beanstalk / App Runner"],["Azure","App Service"],["GCP","App Engine"],["Oracle","OCI + APEX"],["VMware","Tanzu Application Service"]]}
 ]},
 {g:"03",n:"Rede",s:"quem alcança o quê",c:"var(--purple)",cs:"var(--purple-soft)",items:[
@@ -519,43 +519,43 @@ paint();onScroll();
 
   if(btn1) btn1.addEventListener("click",function(){
     runScenario([
-      {node:0, logs:[{cls:"vh-info",txt:"[Cliente Web] Requisição HTTPS enviada para https://app.empresa.com. Consulta DNS Route 53 aponta para o ALB na Subnet Pública."}], delay:700},
-      {node:1, status:"ok", logs:[{cls:"vh-ok",txt:"[Subnet Pública - ALB] Internet Gateway encaminha pacote. Application Load Balancer realiza TLS Termination e inspeciona headers."}], delay:800},
-      {node:2, status:"ok", logs:[{cls:"vh-ok",txt:"[Subnet Privada - Spring API] ALB encaminha HTTP para o Pod/Instância (10.0.11.45:8080). Security Group autoriza porta 8080 com origem no SG do ALB."}], delay:850},
-      {node:3, status:"ok", logs:[{cls:"vh-ok",txt:"✅ [Subnet Isolada - PostgreSQL RDS] Spring Boot conecta via JDBC na porta 5432 (10.0.21.80). SG do RDS autoriza tráfego exclusivamente do SG da App. Transação executada com sucesso!"}], delay:500}
+      {node:0, logs:[{cls:"vh-info",txt:"O cliente envia o pedido. O endereço do OrderFlow leva ao balanceador, na sub-rede pública."}], delay:700},
+      {node:1, status:"ok", logs:[{cls:"vh-ok",txt:"O balanceador recebe o pedido em HTTPS e escolhe uma máquina da aplicação."}], delay:800},
+      {node:2, status:"ok", logs:[{cls:"vh-ok",txt:"A aplicação recebe na porta 8080. O grupo dela aceita só o balanceador."}], delay:850},
+      {node:3, status:"ok", logs:[{cls:"vh-ok",txt:"✅ A aplicação grava no banco, na porta 5432. O grupo do banco aceita só a aplicação."}], delay:500}
     ]);
   });
 
   if(btn2) btn2.addEventListener("click",function(){
     runScenario([
-      {node:0, logs:[{cls:"vh-info",txt:"[Atacante Externo] Varredura automatizada na internet tenta conexão direta na porta 5432 do IP privado do PostgreSQL (10.0.21.80)."}], delay:700},
-      {node:1, status:"err", logs:[{cls:"vh-err",txt:"[Internet Gateway / VPC Edge] O bloco 10.0.21.0/24 é privado (RFC 1918). A Tabela de Rotas da Subnet de Dados não possui entrada 0.0.0.0/0 para o IGW."}], delay:850},
-      {node:3, status:"err", logs:[{cls:"vh-err",txt:"🚫 [DROP SILENCIOSO] Subnet Isolada sem rota externa e sem IP público. Pacotes descartados na borda da VPC. Banco de dados completamente invisível na internet pública!"}], delay:500}
+      {node:0, logs:[{cls:"vh-info",txt:"Alguém na internet tenta chegar ao banco, na porta 5432."}], delay:700},
+      {node:1, status:"err", logs:[{cls:"vh-err",txt:"O endereço do banco é privado, e a sub-rede dele não tem rota para a internet."}], delay:850},
+      {node:3, status:"err", logs:[{cls:"vh-err",txt:"🚫 A conexão não chega. Não há caminho de fora até o banco."}], delay:500}
     ]);
   });
 
   if(btn3) btn3.addEventListener("click",function(){
     runScenario([
-      {node:0, logs:[{cls:"vh-info",txt:"[Cliente Web] Requisição normal recebida no ALB."}], delay:600},
-      {node:1, status:"ok", logs:[{cls:"vh-ok",txt:"[Subnet Pública - ALB] ALB repassa requisição para a Spring Boot API."}], delay:700},
-      {node:2, status:"warn", logs:[{cls:"vh-warn",txt:"[Subnet Privada - App] Spring Boot tenta estabelecer conexão TCP na porta 5432 com o RDS (10.0.21.80)."}], delay:800},
-      {node:3, status:"err", logs:[{cls:"vh-err",txt:"⚠️ [Security Group DROP] O Security Group do RDS NÃO possui regra de Ingress liberando a porta 5432 para o SG da aplicação. Pacote descartado silenciosamente (DROP L4)."}], delay:850},
-      {node:2, status:"err", logs:[{cls:"vh-err",txt:"💥 [HikariCP ConnectionTimeout] Falha na aplicação: Connection to 10.0.21.80:5432 timed out (3000ms). Falhas de Security Group causam timeout por descarte silencioso, não Connection Refused!"}], delay:500}
+      {node:0, logs:[{cls:"vh-info",txt:"O cliente envia um pedido, e ele chega ao balanceador."}], delay:600},
+      {node:1, status:"ok", logs:[{cls:"vh-ok",txt:"O balanceador passa o pedido para a aplicação."}], delay:700},
+      {node:2, status:"warn", logs:[{cls:"vh-warn",txt:"A aplicação tenta abrir uma conexão com o banco, na porta 5432."}], delay:800},
+      {node:3, status:"err", logs:[{cls:"vh-err",txt:"⚠️ O grupo do banco não tem a regra que aceita a aplicação. A conexão é descartada, sem resposta."}], delay:850},
+      {node:2, status:"err", logs:[{cls:"vh-err",txt:"💥 A aplicação espera 3 segundos e desiste. Como ninguém respondeu, o erro é de tempo esgotado, e não de conexão recusada."}], delay:500}
     ]);
   });
 
   if(btn4) btn4.addEventListener("click",function(){
     runScenario([
-      {node:2, logs:[{cls:"vh-info",txt:"[Subnet Privada - App] Worker Spring Boot precisa chamar API externa da Stripe (https://api.stripe.com/v1) para confirmar pagamento."}], delay:700},
-      {node:4, status:"ok", logs:[{cls:"vh-ok",txt:"[Subnet Pública - NAT Gateway] Tabela de rotas da subnet privada direciona 0.0.0.0/0 para o NAT Gateway (10.0.1.100). NAT realiza Source NAT (SNAT), alocando seu IP público elástico."}], delay:850},
-      {node:0, status:"ok", logs:[{cls:"vh-ok",txt:"🌐 [Internet Pública] Pacote cruza o IGW, alcança a Stripe e recebe resposta 200 OK. NAT Gateway consulta sua connection tracking table e desfaz o NAT para 10.0.11.45."}], delay:800},
-      {node:2, status:"ok", logs:[{cls:"vh-ok",txt:"✅ [Retorno Seguro] Spring Boot recebe resposta da Stripe. Nenhum serviço externo conseguiu iniciar conexão para a rede privada!"}], delay:500}
+      {node:2, logs:[{cls:"vh-info",txt:"A aplicação precisa chamar o serviço de pagamento, que fica na internet."}], delay:700},
+      {node:4, status:"ok", logs:[{cls:"vh-ok",txt:"A rota de saída da sub-rede leva ao NAT Gateway. Ele troca o endereço da aplicação pelo dele e anota a troca."}], delay:850},
+      {node:0, status:"ok", logs:[{cls:"vh-ok",txt:"🌐 O serviço de pagamento responde ao NAT, que consulta a anotação e devolve à aplicação."}], delay:800},
+      {node:2, status:"ok", logs:[{cls:"vh-ok",txt:"✅ A aplicação recebe a resposta. Ninguém de fora conseguiu iniciar uma conversa com ela."}], delay:500}
     ]);
   });
 
   if(btnReset) btnReset.addEventListener("click",function(){
     clearState();
-    setHud([{cls:"vh-info",txt:"[VPC Ativa · 10.0.0.0/16] Simulador resetado. Selecione um cenário para iniciar novo rastreamento de pacotes."}]);
+    setHud([{cls:"vh-info",txt:"Escolha um caso acima para ver o caminho."}]);
   });
 })();
 
@@ -890,43 +890,43 @@ paint();onScroll();
 
   if(btnNormal) btnNormal.addEventListener("click", function(){
     runScenario([
-      { node: 0, logs: [{ cls: 'vh-info', txt: '[Cliente Web] Requisição HTTPS enviada para https://app.empresa.com. Consulta DNS Route 53 aponta para o ALB na Subnet Pública.' }], delay: 500 },
-      { node: 1, status: 'ok', logs: [{ cls: 'vh-ok', txt: '[Subnet Pública - ALB] Internet Gateway encaminha pacote. Application Load Balancer realiza TLS Termination e inspeciona headers.' }], delay: 550 },
-      { node: 2, status: 'ok', logs: [{ cls: 'vh-ok', txt: '[Subnet Privada - Spring API] ALB encaminha HTTP para o Pod/Instância (10.0.11.45:8080). Security Group autoriza porta 8080 com origem no SG do ALB.' }], delay: 600 },
-      { node: 3, status: 'ok', logs: [{ cls: 'vh-ok', txt: '✅ [Subnet Isolada - PostgreSQL RDS] Spring Boot conecta via JDBC na porta 5432 (10.0.21.80). SG do RDS autoriza tráfego exclusivamente do SG da App. Transação executada com sucesso!' }], delay: 500 }
+      { node: 0, logs: [{ cls: 'vh-info', txt: 'O cliente envia o pedido. O endereço do OrderFlow leva ao balanceador, na sub-rede pública.' }], delay: 500 },
+      { node: 1, status: 'ok', logs: [{ cls: 'vh-ok', txt: 'O balanceador recebe o pedido em HTTPS e escolhe uma máquina da aplicação.' }], delay: 550 },
+      { node: 2, status: 'ok', logs: [{ cls: 'vh-ok', txt: 'A aplicação recebe na porta 8080. O grupo dela aceita só o balanceador.' }], delay: 600 },
+      { node: 3, status: 'ok', logs: [{ cls: 'vh-ok', txt: '✅ A aplicação grava no banco, na porta 5432. O grupo do banco aceita só a aplicação.' }], delay: 500 }
     ]);
   });
 
   if(btnDirectDb) btnDirectDb.addEventListener("click", function(){
     runScenario([
-      { node: 0, logs: [{ cls: 'vh-info', txt: '[Atacante Externo] Varredura automatizada na internet tenta conexão direta na porta 5432 do IP privado do PostgreSQL (10.0.21.80).' }], delay: 500 },
-      { node: 1, status: 'err', logs: [{ cls: 'vh-err', txt: '[Internet Gateway / VPC Edge] O bloco 10.0.21.0/24 é privado (RFC 1918). A Tabela de Rotas da Subnet de Dados não possui entrada 0.0.0.0/0 para o IGW.' }], delay: 600 },
-      { node: 3, status: 'err', logs: [{ cls: 'vh-err', txt: '🚫 [DROP SILENCIOSO] Subnet Isolada sem rota externa e sem IP público. Pacotes descartados na borda da VPC. Banco de dados completamente invisível na internet pública!' }], delay: 500 }
+      { node: 0, logs: [{ cls: 'vh-info', txt: 'Alguém na internet tenta chegar ao banco, na porta 5432.' }], delay: 500 },
+      { node: 1, status: 'err', logs: [{ cls: 'vh-err', txt: 'O endereço do banco é privado, e a sub-rede dele não tem rota para a internet.' }], delay: 600 },
+      { node: 3, status: 'err', logs: [{ cls: 'vh-err', txt: '🚫 A conexão não chega. Não há caminho de fora até o banco.' }], delay: 500 }
     ]);
   });
 
   if(btnSgDrop) btnSgDrop.addEventListener("click", function(){
     runScenario([
-      { node: 0, logs: [{ cls: 'vh-info', txt: '[Cliente Web] Requisição normal recebida no ALB.' }], delay: 500 },
-      { node: 1, status: 'ok', logs: [{ cls: 'vh-ok', txt: '[Subnet Pública - ALB] ALB repassa requisição para a Spring Boot API.' }], delay: 500 },
-      { node: 2, status: 'warn', logs: [{ cls: 'vh-warn', txt: '[Subnet Privada - App] Spring Boot tenta estabelecer conexão TCP na porta 5432 com o RDS (10.0.21.80).' }], delay: 550 },
-      { node: 3, status: 'err', logs: [{ cls: 'vh-err', txt: '⚠️ [Security Group DROP] O Security Group do RDS NÃO possui regra de Ingress liberando a porta 5432 para o SG da aplicação. Pacote descartado silenciosamente (DROP L4).' }], delay: 600 },
-      { node: 2, status: 'err', logs: [{ cls: 'vh-err', txt: '💥 [HikariCP ConnectionTimeout] Falha na aplicação: Connection to 10.0.21.80:5432 timed out (3000ms). Falhas de Security Group causam timeout por descarte silencioso, não Connection Refused!' }], delay: 500 }
+      { node: 0, logs: [{ cls: 'vh-info', txt: 'O cliente envia um pedido, e ele chega ao balanceador.' }], delay: 500 },
+      { node: 1, status: 'ok', logs: [{ cls: 'vh-ok', txt: 'O balanceador passa o pedido para a aplicação.' }], delay: 500 },
+      { node: 2, status: 'warn', logs: [{ cls: 'vh-warn', txt: 'A aplicação tenta abrir uma conexão com o banco, na porta 5432.' }], delay: 550 },
+      { node: 3, status: 'err', logs: [{ cls: 'vh-err', txt: '⚠️ O grupo do banco não tem a regra que aceita a aplicação. A conexão é descartada, sem resposta.' }], delay: 600 },
+      { node: 2, status: 'err', logs: [{ cls: 'vh-err', txt: '💥 A aplicação espera 3 segundos e desiste. Como ninguém respondeu, o erro é de tempo esgotado, e não de conexão recusada.' }], delay: 500 }
     ]);
   });
 
   if(btnNat) btnNat.addEventListener("click", function(){
     runScenario([
-      { node: 2, logs: [{ cls: 'vh-info', txt: '[Subnet Privada - App] Worker Spring Boot precisa chamar API externa da Stripe (https://api.stripe.com/v1) para confirmar pagamento.' }], delay: 500 },
-      { node: 4, status: 'ok', logs: [{ cls: 'vh-ok', txt: '[Subnet Pública - NAT Gateway] Tabela de rotas da subnet privada direciona 0.0.0.0/0 para o NAT Gateway (10.0.1.100). NAT realiza Source NAT (SNAT), alocando seu IP público elástico.' }], delay: 600 },
-      { node: 0, status: 'ok', logs: [{ cls: 'vh-ok', txt: '🌐 [Internet Pública] Pacote cruza o IGW, alcança a Stripe e recebe resposta 200 OK. NAT Gateway consulta sua connection tracking table e desfaz o NAT para 10.0.11.45.' }], delay: 550 },
-      { node: 2, status: 'ok', logs: [{ cls: 'vh-ok', txt: '✅ [Retorno Seguro] Spring Boot recebe resposta da Stripe. Nenhum serviço externo conseguiu iniciar conexão para a rede privada!' }], delay: 500 }
+      { node: 2, logs: [{ cls: 'vh-info', txt: 'A aplicação precisa chamar o serviço de pagamento, que fica na internet.' }], delay: 500 },
+      { node: 4, status: 'ok', logs: [{ cls: 'vh-ok', txt: 'A rota de saída da sub-rede leva ao NAT Gateway. Ele troca o endereço da aplicação pelo dele e anota a troca.' }], delay: 600 },
+      { node: 0, status: 'ok', logs: [{ cls: 'vh-ok', txt: '🌐 O serviço de pagamento responde ao NAT, que consulta a anotação e devolve à aplicação.' }], delay: 550 },
+      { node: 2, status: 'ok', logs: [{ cls: 'vh-ok', txt: '✅ A aplicação recebe a resposta. Ninguém de fora conseguiu iniciar uma conversa com ela.' }], delay: 500 }
     ]);
   });
 
   if(btnReset) btnReset.addEventListener("click", function(){
     clearState();
-    setHud([{ cls: 'vh-info', txt: '[VPC Ativa · 10.0.0.0/16] Escolha um cenário acima para disparar o rastreamento de pacotes e regras de roteamento...' }]);
+    setHud([{ cls: 'vh-info', txt: 'Escolha um caso acima para ver o caminho.' }]);
   });
 })();
 

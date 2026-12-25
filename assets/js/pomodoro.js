@@ -6,24 +6,33 @@
   var SUGGESTED={focusMinutes:25,shortBreakMinutes:5,longBreakMinutes:15,focusesPerCycle:4};
   var PHASE_NAMES={focus:"Foco",short:"Pausa curta",long:"Pausa longa"};
   var script=document.currentScript;
-  var settingsUrl=script?new URL("../../ferramentas/pomodoro.html",script.src).href:"ferramentas/pomodoro.html";
   var originalTitle=document.title;
   var root=document.getElementById("pomodoro");
   if(!root){root=document.createElement("aside");root.id="pomodoro";document.body.appendChild(root)}
   root.className="pomodoro";
   root.setAttribute("aria-label","Técnica Pomodoro");
   root.innerHTML='<button class="pomodoro-summary" id="pomodoroToggle" type="button" aria-expanded="false" aria-controls="pomodoroPanel">'
-    +'<span class="pomodoro-indicator" aria-hidden="true"></span><span class="pomodoro-summary-copy"><span class="pomodoro-phase" id="pomodoroSummaryPhase">Técnica Pomodoro</span><span class="pomodoro-summary-time mono" id="pomodoroSummaryTime" hidden>25:00</span></span><span class="pomodoro-chevron" aria-hidden="true">⌃</span></button>'
-    +'<section class="pomodoro-panel" id="pomodoroPanel" aria-labelledby="pomodoroTitle" hidden>'
-    +'<div class="pomodoro-heading"><div><span class="pomodoro-kick">ferramenta de estudo</span><h2 id="pomodoroTitle">Técnica Pomodoro</h2></div><span class="pomodoro-cycle mono" id="pomodoroCycle" hidden>foco 1 de 4</span></div>'
-    +'<div class="pomodoro-intro" id="pomodoroIntro"><p>Alterne períodos de foco com pausas. Configure as etapas para começar; a contagem fica oculta até você iniciar.</p><a class="pomodoro-config-link" id="pomodoroConfigIntro" href="'+settingsUrl+'">Configurar etapas</a></div>'
-    +'<div class="pomodoro-ready" id="pomodoroReady" hidden><p id="pomodoroSettingsSummary"></p><div class="pomodoro-controls"><button type="button" class="pomodoro-primary pomodoroStart">Iniciar Pomodoro</button><a class="pomodoro-config-link" href="'+settingsUrl+'">Alterar etapas</a></div></div>'
-    +'<div class="pomodoro-active" id="pomodoroActive" hidden><div class="pomodoro-clock mono" id="pomodoroClock" role="timer" aria-label="25 minutos restantes">25:00</div><p class="pomodoro-phase-detail" id="pomodoroPhaseDetail">Hora de estudar</p><div class="pomodoro-progress" role="progressbar" aria-label="Progresso da etapa" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="pomodoroProgress"></span></div><div class="pomodoro-controls"><button type="button" class="pomodoro-primary pomodoroStart">Pausar contador</button><button type="button" id="pomodoroReset">Encerrar sessão</button><button type="button" id="pomodoroSkip">Pular etapa</button></div><p class="pomodoro-settings-note" id="pomodoroSettingsNote"></p><a class="pomodoro-config-link" href="'+settingsUrl+'">Configurações</a></div>'
-    +'<button type="button" class="pomodoro-close" id="pomodoroClose">Recolher</button><p class="pomodoro-live" id="pomodoroLive" role="status" aria-live="polite"></p></section>';
+    +'<span class="pomodoro-indicator" aria-hidden="true"></span><span class="pomodoro-phase" id="pomodoroSummaryPhase"></span><span class="pomodoro-summary-time" id="pomodoroSummaryTime"></span></button>'
+    +'<section class="pomodoro-panel" id="pomodoroPanel" aria-label="Controles do Pomodoro" hidden>'
+    +'<div class="pomodoro-progress" role="progressbar" aria-label="Progresso da etapa" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="pomodoroProgress"></span></div>'
+    +'<p class="pomodoro-cycle" id="pomodoroCycle"></p>'
+    +'<div class="pomodoro-controls"><button type="button" class="pomodoro-primary" id="pomodoroStart">Pausar</button><button type="button" id="pomodoroSkip">Pular</button><button type="button" id="pomodoroReset">Encerrar</button><button type="button" id="pomodoroOpenConfig">Configurar</button></div>'
+    +'</section><p class="pomodoro-live" id="pomodoroLive" role="status" aria-live="polite"></p>';
+
+  /* As configuracoes ficam num modal, aberto por qualquer .abre-pomo ou link para a antiga pagina do Pomodoro. */
+  var FIELDS={focusMinutes:["Foco","minutos",1,120],shortBreakMinutes:["Pausa curta","minutos",1,60],longBreakMinutes:["Pausa longa","minutos",1,60],focusesPerCycle:["Pausa longa a cada","focos",2,12]};
+  var modal=document.createElement("dialog");
+  modal.id="pomodoroModal";modal.className="pomodoro-modal";modal.setAttribute("aria-labelledby","pomodoroModalTitle");
+  modal.innerHTML='<form id="pomodoroForm" novalidate><div class="pomodoro-modal-head"><h2 id="pomodoroModalTitle">Pomodoro</h2><button type="button" id="pomodoroModalClose" aria-label="Fechar">✕</button></div>'
+    +Object.keys(FIELDS).map(function(k){var f=FIELDS[k];return '<label class="pomodoro-field"><span>'+f[0]+'</span><input name="'+k+'" type="number" inputmode="numeric" min="'+f[2]+'" max="'+f[3]+'" step="1" required><small>'+f[1]+'</small></label>'}).join("")
+    +'<p class="pomodoro-error" id="pomodoroError" role="alert"></p>'
+    +'<div class="pomodoro-modal-actions"><button type="submit" class="pomodoro-primary" id="pomodoroBegin">Começar</button><button type="button" id="pomodoroSave">Só salvar</button><button type="button" id="pomodoroTest">Testar som</button></div></form>';
+  document.body.appendChild(modal);
 
   var cssUrl=script?new URL("../css/pomodoro.css",script.src).href:"assets/css/pomodoro.css";
   if(!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(function(link){return link.href===cssUrl})){var stylesheet=document.createElement("link");stylesheet.rel="stylesheet";stylesheet.href=cssUrl;document.head.appendChild(stylesheet)}
-  var els={toggle:document.getElementById("pomodoroToggle"),panel:document.getElementById("pomodoroPanel"),summaryPhase:document.getElementById("pomodoroSummaryPhase"),summaryTime:document.getElementById("pomodoroSummaryTime"),cycle:document.getElementById("pomodoroCycle"),intro:document.getElementById("pomodoroIntro"),ready:document.getElementById("pomodoroReady"),active:document.getElementById("pomodoroActive"),settingsSummary:document.getElementById("pomodoroSettingsSummary"),start:root.querySelectorAll(".pomodoroStart"),reset:document.getElementById("pomodoroReset"),skip:document.getElementById("pomodoroSkip"),close:document.getElementById("pomodoroClose"),clock:document.getElementById("pomodoroClock"),detail:document.getElementById("pomodoroPhaseDetail"),progress:document.getElementById("pomodoroProgress"),progressTrack:root.querySelector(".pomodoro-progress"),settingsNote:document.getElementById("pomodoroSettingsNote"),live:document.getElementById("pomodoroLive")};
+  function byId(id){return document.getElementById(id)}
+  var els={toggle:byId("pomodoroToggle"),panel:byId("pomodoroPanel"),summaryPhase:byId("pomodoroSummaryPhase"),summaryTime:byId("pomodoroSummaryTime"),cycle:byId("pomodoroCycle"),start:byId("pomodoroStart"),reset:byId("pomodoroReset"),skip:byId("pomodoroSkip"),progress:byId("pomodoroProgress"),progressTrack:root.querySelector(".pomodoro-progress"),live:byId("pomodoroLive"),form:byId("pomodoroForm"),error:byId("pomodoroError"),begin:byId("pomodoroBegin")};
   var config=readConfig();
   var session=null;
   var ticker=null,audioContext=null;
@@ -44,15 +53,38 @@
   function secondsFor(phase){return durations()[phase]}
   function remaining(){return session.status==="running"?Math.max(0,(session.endsAt-Date.now())/1000):session.remaining}
   function timeText(seconds){var total=Math.max(0,Math.ceil(seconds));return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0")}
-  function configSummary(){return config.focusMinutes+" min de foco · "+config.shortBreakMinutes+" min de pausa curta · "+config.longBreakMinutes+" min de pausa longa a cada "+config.focusesPerCycle+" focos"}
   function announce(message){els.live.textContent="";window.setTimeout(function(){els.live.textContent=message},20)}
   function open(){els.panel.hidden=false;root.dataset.open="true";els.toggle.setAttribute("aria-expanded","true")}
   function close(){els.panel.hidden=true;delete root.dataset.open;els.toggle.setAttribute("aria-expanded","false")}
-  function render(){var configured=!!config,active=!!session&&session.status!=="idle",running=!!session&&session.status==="running",left=active?remaining():0,d=configured?durations():null,full=active?d[session.phase]:1,percent=active?Math.max(0,Math.min(100,(full-left)/full*100)):0;root.dataset.state=!configured?"unconfigured":running?"running":active?"paused":"ready";root.dataset.phase=active?session.phase:"focus";els.intro.hidden=configured;els.ready.hidden=!configured||active;els.active.hidden=!active;els.summaryTime.hidden=!active;els.cycle.hidden=!active;els.toggle.setAttribute("aria-expanded",String(!els.panel.hidden));
-    if(!configured){els.summaryPhase.textContent="Técnica Pomodoro";document.title=originalTitle;return}
-    els.settingsSummary.textContent=configSummary();els.settingsNote.textContent="Foco "+config.focusMinutes+" min · pausa "+config.shortBreakMinutes+" min · pausa longa "+config.longBreakMinutes+" min após "+config.focusesPerCycle+" focos";
-    if(active){els.summaryPhase.textContent=PHASE_NAMES[session.phase]+(running?"":" · pausado");els.summaryTime.textContent=timeText(left);els.cycle.textContent="foco "+session.cycle+" de "+config.focusesPerCycle;els.clock.textContent=timeText(left);els.clock.setAttribute("aria-label",timeText(left)+" restantes");els.detail.textContent=session.phase==="focus"?"Hora de estudar":session.phase==="short"?"Pausa curta antes do próximo foco":"Pausa longa para recuperar";els.progress.style.width=percent+"%";els.progressTrack.setAttribute("aria-valuenow",String(Math.round(percent)));root.querySelectorAll(".pomodoroStart").forEach(function(button){button.textContent=running?"Pausar contador":"Retomar contador"});document.title=(running?timeText(left)+" · ":"")+"Pomodoro · Estudos"}
-    else{els.summaryPhase.textContent="Técnica Pomodoro";document.title=originalTitle}
+  /* parado, o relogio nao aparece na pagina */
+  function render(){
+    var active=!!session&&session.status!=="idle",running=active&&session.status==="running";
+    root.hidden=!active;
+    if(!active){close();document.title=originalTitle;return}
+    var left=remaining(),full=durations()[session.phase],percent=Math.max(0,Math.min(100,(full-left)/full*100));
+    root.dataset.state=running?"running":"paused";root.dataset.phase=session.phase;
+    els.summaryPhase.textContent=PHASE_NAMES[session.phase]+(running?"":" · pausado");els.summaryTime.textContent=timeText(left);
+    els.cycle.textContent="Foco "+session.cycle+" de "+config.focusesPerCycle;
+    els.progress.style.width=percent+"%";els.progressTrack.setAttribute("aria-valuenow",String(Math.round(percent)));
+    els.start.textContent=running?"Pausar":"Continuar";
+    document.title=(running?timeText(left)+" · ":"")+originalTitle;
+  }
+  function openModal(){
+    var value=config||SUGGESTED;
+    Object.keys(FIELDS).forEach(function(k){var i=els.form.elements[k];i.value=value[k];i.removeAttribute("aria-invalid")});
+    els.error.textContent="";
+    els.begin.textContent=session&&session.status!=="idle"?"Salvar e continuar":"Começar";
+    if(!modal.open)modal.showModal();
+  }
+  function saveForm(){
+    var value={},wrong=null;
+    Object.keys(FIELDS).forEach(function(k){
+      var i=els.form.elements[k],f=FIELDS[k],ok=i.value!==""&&wholeNumber(i.value,f[2],f[3]);
+      value[k]=Number(i.value);i.setAttribute("aria-invalid",String(!ok));if(!ok&&!wrong)wrong=k;
+    });
+    if(wrong){els.error.textContent=FIELDS[wrong][0]+": use um número de "+FIELDS[wrong][2]+" a "+FIELDS[wrong][3]+".";els.form.elements[wrong].focus();return false}
+    if(!writeConfig(value)){els.error.textContent="O navegador não deixou salvar. Confira a permissão de armazenamento do site.";return false}
+    applyConfig();return true;
   }
   function stopTicker(){if(ticker){clearInterval(ticker);ticker=null}}
   function beginTicker(){stopTicker();ticker=window.setInterval(syncTime,250)}
@@ -73,22 +105,30 @@
       })
     }catch(error){announce("Não foi possível iniciar o áudio do Pomodoro neste navegador.");return Promise.resolve(false)}
   }
-  window.PomodoroSound={test:function(){return sound("test")}};
   function nextPhase(){if(session.phase==="focus"){session.phase=session.cycle>=config.focusesPerCycle?"long":"short";session.remaining=secondsFor(session.phase)}else if(session.phase==="long"){session.phase="focus";session.cycle=1;session.remaining=secondsFor("focus")}else{session.phase="focus";session.cycle=Math.min(config.focusesPerCycle,session.cycle+1);session.remaining=secondsFor("focus")}}
   function completePhases(){if(!session||session.status!=="running")return;var now=Date.now(),boundary=session.endsAt,count=0,ended="";while(now>=boundary&&count<1000){ended=PHASE_NAMES[session.phase];nextPhase();boundary+=session.remaining*1000;count++}if(!count){render();return}session.status="running";session.endsAt=boundary;persist();render();sound(session.phase);announce(ended+" concluído. "+(session.phase==="focus"?"Começa o foco.":session.phase==="short"?"Começa a pausa curta.":"Começa a pausa prolongada."))}
   function syncTime(){if(!session||session.status!=="running")return;if(remaining()<=0)completePhases();else render()}
-  function startOrPause(){if(!config){open();return}if(session.status==="running"){session.remaining=remaining();session.status="paused";delete session.endsAt;stopTicker();persist();render();announce("Contagem pausada.");return}if(session.status==="idle")session=newSession();session.status="running";session.endsAt=Date.now()+session.remaining*1000;persist();sound("start");beginTicker();render();announce(session.phase==="focus"?"Contagem de foco iniciada.":"Contagem da pausa iniciada.")}
+  function startOrPause(){if(!config){openModal();return}if(session.status==="running"){session.remaining=remaining();session.status="paused";delete session.endsAt;stopTicker();persist();render();announce("Contagem pausada.");return}if(session.status==="idle")session=newSession();session.status="running";session.endsAt=Date.now()+session.remaining*1000;persist();sound("start");beginTicker();render();announce(session.phase==="focus"?"Contagem de foco iniciada.":"Contagem da pausa iniciada.")}
   function advance(){if(!session||!config)return;if(session.status==="running"&&remaining()<=0){completePhases();return}stopTicker();nextPhase();session.status="paused";delete session.endsAt;persist();render();announce(PHASE_NAMES[session.phase]+" selecionado; retome para iniciar a contagem.")}
-  function reset(){if(!config)return;stopTicker();session=newSession();persist();render();announce("Sessão encerrada. As etapas configuradas foram mantidas.")}
+  function reset(){if(!config)return;stopTicker();session=newSession();persist();render();announce("Sessão encerrada. Os tempos foram mantidos.")}
   function applyConfig(){var updated=readConfig();if(!updated){config=null;session=null;stopTicker();render();return}config=updated;if(session){session.cycle=Math.min(session.cycle,config.focusesPerCycle);if(session.status==="idle")session=newSession();persist()}else session=newSession();if(session.status==="running")beginTicker();render()}
   els.toggle.addEventListener("click",function(){if(els.panel.hidden)open();else close()});
-  els.close.addEventListener("click",close);
-  els.start.forEach(function(button){button.addEventListener("click",startOrPause)});
+  els.start.addEventListener("click",startOrPause);
+  els.form.addEventListener("submit",function(event){event.preventDefault();if(!saveForm())return;modal.close();if(session.status!=="running")startOrPause()});
+  byId("pomodoroSave").addEventListener("click",function(){if(saveForm())modal.close()});
+  byId("pomodoroModalClose").addEventListener("click",function(){modal.close()});
+  modal.addEventListener("click",function(event){if(event.target===modal)modal.close()});
+  byId("pomodoroOpenConfig").addEventListener("click",openModal);
+  byId("pomodoroTest").addEventListener("click",function(){els.error.textContent="";sound("test").then(function(ok){if(!ok)els.error.textContent="O som não tocou. Confira o volume e a permissão de som do site."})});
+  document.addEventListener("click",function(event){
+    if(event.ctrlKey||event.metaKey||event.shiftKey||!event.target.closest('.abre-pomo,a[href$="pomodoro.html"]'))return;
+    event.preventDefault();openModal();
+  });
+  if(location.hash==="#pomodoro"){history.replaceState(null,"",location.pathname+location.search);openModal()}
   els.reset.addEventListener("click",reset);
   els.skip.addEventListener("click",advance);
   document.addEventListener("visibilitychange",function(){if(!document.hidden)syncTime()});
   window.addEventListener("storage",function(event){if(event.key===SETTINGS_KEY){applyConfig();return}if(event.key===SESSION_KEY&&config){stopTicker();session=readSession()||newSession();if(session.status==="running")beginTicker();render()}});
-  window.addEventListener("pomodoro:config-changed",applyConfig);
   if(session&&session.status==="running"){if(remaining()<=0)completePhases();else beginTicker()}
   render();
 })();

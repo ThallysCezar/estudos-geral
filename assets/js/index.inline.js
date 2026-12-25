@@ -175,12 +175,6 @@ var SEM=[
   document.querySelectorAll(".atalhos a,.atalhos button").forEach(function(el){
     el.insertAdjacentHTML("afterbegin",icone(el.getAttribute("href")||"pomodoro"));
   });
-  q("btnPomodoro").addEventListener("click",function(){
-    var t=q("pomodoroToggle");
-    if(!t)return;
-    if(t.getAttribute("aria-expanded")!=="true")t.click();
-    t.focus();
-  });
 
   pintarHoje();
   window.addEventListener("pageshow",function(e){if(e.persisted)pintarHoje()});

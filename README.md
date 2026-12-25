@@ -47,7 +47,7 @@ Documentos de estudo e bancada prática organizados em trilhas especializadas, c
 |---|---|
 | [Prompt Studio](ferramentas/prompt-studio.html) | Engenharia de prompt em 5 princípios e compactação de contexto para LLMs |
 | [Formatador de Texto](ferramentas/refinador.html) | Refinador multi-provedor (Gemini, Groq, OpenRouter) para tasks, PRs e e-mails |
-| [Técnica Pomodoro](ferramentas/pomodoro.html) | Configuração de etapas para o timer flutuante compartilhado pelo site |
+| [Pomodoro](https://thallyscezar.github.io/estudos-geral/#pomodoro) | Relógio de foco e pausa, com as configurações em um modal que abre de qualquer página |
 | [Guia de APIs](ferramentas/tutorial-api.html) | Passo a passo para obter chaves gratuitas sem necessidade de cartão de crédito |
 | [Documentações IA (docs-md)](https://thallyscezar.github.io/docs-md/) | Repositório de documentações Markdown, modelos de Context e regras de IA |
 
@@ -59,7 +59,7 @@ Documentos de estudo e bancada prática organizados em trilhas especializadas, c
 - **Revisão espaçada**: cada exercício respondido volta depois de 1, 3, 7, 21 e 60 dias.
 - **Busca (Ctrl+K)** em todos os tópicos do acervo.
 - **Desafio de 3 minutos** na tela inicial, com contador de dias seguidos.
-- **Pomodoro Flutuante**: Timer recolhível nas páginas ativas com ciclos de foco e pausas salvos localmente.
+- **Pomodoro**: relógio de foco e pausa que só aparece na tela quando está em uso.
 - **📱 Responsividade Mobile-First com Drawer Navigation**: Menu off-canvas deslizante (`☰ Tópicos`), tabelas adaptativas e rolagem horizontal suave em snippets de código para celulares e tablets.
 - **🎯 Fixação Ativa & Exercícios**:
   - *Pontos Críticos & Recapitulando*: Síntese com pegadinhas de entrevista e modelos mentais de produção.

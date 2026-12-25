@@ -1,30 +1,12 @@
 /* Visual Painel das paginas de estudo, de pratica e das ferramentas (a tela inicial tem o proprio script).
- * Nas trilhas e nos cadernos, monta o cartao principal e troca os titulos em destaque pelos simples
+ * Trilhas e cadernos sao paginas de leitura: so o nome, a lista em partes que abrem e o texto, sem cartao principal.
+ * Os titulos em destaque viram os simples
  * (titulos-simples.js); o texto dos topicos nao muda. Depende de visual.js e roda depois do leitura.js. */
 (function(){
   "use strict";
 
-  /* Titulo e frase do cartao principal de cada trilha e caderno; o terceiro item, quando existe, e o nome curto. */
-  var TEXTO={
-    "trilhas/java.html":["Entenda o Java que você usa todos os dias","Do código que roda na JVM até concorrência e banco de dados, um tópico de cada vez.","Java"],
-    "trilhas/spring.html":["Crie APIs e entenda o que o Spring faz por você","Como o Spring liga as peças, cuida dos dados, protege a API e se comporta em produção.","Spring"],
-    "trilhas/arquitetura.html":["Aprenda a escolher como um sistema é construído","Como comparar opções, dividir responsabilidades e explicar a sua decisão ao time."],
-    "trilhas/docker-kubernetes.html":["Empacote a aplicação e coloque para rodar","Do primeiro container até a sua aplicação Spring em um cluster Kubernetes."],
-    "trilhas/nuvem.html":["Entenda a nuvem sem decorar um provedor","O que cada serviço faz, quanto custa e como se chama na AWS, no Azure e no Google.","Nuvem"],
-    "trilhas/mensageria.html":["Faça sistemas conversarem sem travar um ao outro","Aprenda a mandar mensagens entre sistemas sem perder nenhuma, com RabbitMQ e Kafka."],
-    "trilhas/system-design.html":["Desenhe sistemas que aguentam muita gente","Como fazer as contas, escolher cada peça e justificar o desenho."],
-    "trilhas/ia.html":["Use IA no seu trabalho sabendo onde ela falha","Como os modelos funcionam, como ligar a IA aos seus dados e como testar o resultado.","Inteligência Artificial"],
-    "cadernos/git.html":["Mude o código sem medo de perder nada","Como o Git guarda cada versão, como desfazer um erro e como trabalhar em equipe."],
-    "cadernos/linux.html":["Resolva problemas pelo terminal","Os comandos e conceitos que você usa quando algo para de funcionar no servidor."],
-    "cadernos/ingles.html":["Leia, ouça e fale inglês no trabalho","Um caminho que começa por entender e chega às reuniões e revisões de código."],
-    "cadernos/oratoria.html":["Explique suas ideias e seja ouvido","Como preparar uma fala, contar uma decisão técnica e responder perguntas difíceis."],
-    "cadernos/conceitos-backend.html":["Tire suas dúvidas de backend","As perguntas que mais aparecem no dia a dia, para consultar quando precisar.","Dúvidas de backend"],
-    "cadernos/biblioteca.html":["O que os melhores livros ensinam a decidir","O principal de cada livro de arquitetura, algoritmos e IA, e onde os autores discordam."],
-    "cadernos/financas-investimentos.html":["Comece a investir com calma","Como organizar o dinheiro, montar a reserva e entender cada investimento antes de comprar."],
-    "cadernos/governanca-seguranca.html":["Saiba quem decide e como proteger um sistema","Riscos, acessos, dados pessoais e o que fazer quando algo dá errado."],
-    "cadernos/micro-frontends.html":["Divida uma tela grande entre vários times","Quando vale a pena, como juntar as partes e como publicar cada uma sozinha."],
-    "cadernos/python-para-java.html":["Aprenda Python a partir do que você sabe de Java","Cada tópico mostra o jeito do Java, o do Python e o erro mais comum na troca."]
-  };
+  /* Nome curto das paginas em que o da barra lateral e longo ou tecnico. */
+  var NOME={"trilhas/java.html":"Java","trilhas/spring.html":"Spring","trilhas/nuvem.html":"Nuvem","trilhas/ia.html":"Inteligência Artificial","cadernos/conceitos-backend.html":"Dúvidas de backend"};
 
   var S=' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var url=location.pathname.split("/").slice(-2).join("/"),paginas=ESTUDOS_VISUAL.paginas;
@@ -57,25 +39,22 @@
 
   /* ---------- trilhas e cadernos ---------- */
   function estudo(){
-    var T=(window.ESTUDOS_TITULOS||{})[url]||{},hero=q("main .hero"),h1=q("h1",hero),nome=TEXTO[url][2]||q(".side .brand b").textContent.trim();
-    qa(".side .brand b,.mh-title").forEach(function(b){b.textContent=nome});
+    var T=(window.ESTUDOS_TITULOS||{})[url]||{},hero=q("main .hero"),nome=NOME[url]||q(".side .brand b").textContent.trim();
+    qa(".mh-title").forEach(function(b){b.textContent=nome});
+    q(".side .brand b").innerHTML="";
+    var marca=q(".side .brand b").appendChild(el("a"));marca.href=location.pathname;marca.textContent=nome;
     q(".side").insertBefore(el("a","voltar","Voltar ao início"),q(".side").firstChild).href="../index.html";
 
-    hero.classList.add("pn");
-    h1.textContent=TEXTO[url][0];
-    hero.insertBefore(el("p","tema"),hero.firstChild).textContent=(url.indexOf("cadernos")?"Trilha: ":"Caderno: ")+nome;
-    var frase=el("p","frase");frase.textContent=TEXTO[url][1];h1.after(frase);
-    hero.appendChild(el("div","acoes",'<a class="ir"></a><a class="outra" href="#trilha">Revisar de memória</a>'));
-    hero.insertAdjacentHTML("beforeend",ESTUDOS_VISUAL.arte(v));
+    hero.classList.add("simples");
+    q("h1",hero).textContent=nome;
+    q("h1",hero).insertAdjacentHTML("afterbegin",'<svg class="ic"'+S+v[1]+"</svg>");
+    q("h1",hero).after(el("p","resumo","<span></span><a></a>"));
     var aviso=q(".callout",hero);
     if(aviso)hero.after(aviso);
+    var mapa=q(".lt-mapa");
+    if(mapa){var caixa=el("details","lt-mapa-caixa","<summary>Ver o mapa mental</summary>");mapa.before(caixa);caixa.appendChild(mapa)}
 
-    qa(".lt-lista a[data-t]").forEach(function(a){
-      var tecnico=a.textContent,s=el("span");
-      s.textContent=T[a.dataset.t]||tecnico;
-      if(T[a.dataset.t])s.appendChild(el("small")).textContent=tecnico;
-      a.textContent="";a.appendChild(s);
-    });
+    qa(".lt-lista a[data-t]").forEach(function(a){a.textContent=T[a.dataset.t]||a.textContent});
     qa("article.topic").forEach(function(t){
       var cab=el("header","topo-topico"),th=q(".th",t),h=q("h3",t),onde=q(".lt-onde",t);
       t.insertBefore(cab,t.firstChild);
@@ -88,6 +67,8 @@
         var w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),n;
         while(n=w.nextNode()){var x=n.data.replace(/^\s*[\u2600-\u27bf\ufe0f\ud83c-\ud83e\udc00-\udfff]+\s*/,"");if(x!==n.data){n.data=x;break}if(n.data.trim())break}
       });
+      var fim=q(".topico-fechamento",t);
+      if(fim){var praticar=el("details","praticar","<summary>Praticar este tópico</summary>");t.insertBefore(praticar,q(".done",t));praticar.appendChild(fim)}
       qa(".lt-pe a",t).forEach(function(a){var k=T[a.hash.slice(1)];if(k)q("b",a).textContent=k});
     });
     /* a barra lateral usa o mesmo titulo simples */
@@ -97,18 +78,26 @@
     function limpar(){qa(".side .tools button").forEach(function(b){var t=b.textContent.replace(/^[^\wÀ-ú]+/,"");if(t!==b.textContent)b.textContent=t})}
     limpar();
     q(".side .tools").appendChild(el("button","abre-pomo","pomodoro")).type="button";
+    var opcoes=el("details","opcoes","<summary>Mais opções</summary>");
+    q(".side .tools").before(opcoes);opcoes.appendChild(q(".side .tools"));
 
-    var titulos=qa(".lt-lista h2").map(function(h){return h.textContent});
+    qa(".lt-lista section").forEach(function(s){
+      var h=q("h2",s),b=el("button",null,"<span></span><small></small>");
+      b.type="button";b.firstChild.textContent=h.textContent;h.textContent="";h.appendChild(b);
+      b.addEventListener("click",function(){abrir(s,!s.classList.contains("aberta"))});
+    });
+    function abrir(s,sim){s.classList.toggle("aberta",sim);q("h2 button",s).setAttribute("aria-expanded",sim)}
     function pintar(){
-      var todos=qa(".lt-lista a[data-t]"),feitos=todos.filter(function(a){return a.classList.contains("ok")}),ir=q(".pn .ir");
-      var prox=todos.filter(function(a){return !a.classList.contains("ok")})[0]||todos[0];
+      var todos=qa(".lt-lista a[data-t]"),n=todos.filter(function(a){return a.classList.contains("ok")}).length;
+      var prox=todos.filter(function(a){return !a.classList.contains("ok")})[0]||todos[0],ir=q(".resumo a");
+      q(".resumo span").textContent=n?n+" de "+todos.length+" tópicos concluídos":todos.length+" tópicos";
       ir.href=prox.getAttribute("href");
-      ir.textContent=!feitos.length?"Começar pelo primeiro tópico":feitos.length===todos.length?"Reler desde o começo":"Ir para o próximo tópico";
-      qa(".lt-lista section").forEach(function(s,i){
-        var n=qa("a[data-t]",s).length,f=qa("a.ok",s).length,h=q("h2",s),x=el("span");
-        x.textContent=titulos[i];
-        x.appendChild(el("small")).textContent=f?f+" de "+n+" dominados":n+(n>1?" tópicos":" tópico");
-        h.innerHTML=anel(n?f/n:0,"<b>"+(i+1)+"</b>");h.appendChild(x);
+      ir.textContent=!n?"Começar pelo primeiro":n===todos.length?"Reler desde o começo":"Ir para o próximo";
+      var foco=location.hash.slice(1);
+      qa(".lt-lista section").forEach(function(s){
+        var t=qa("a[data-t]",s).length,f=qa("a.ok",s).length;
+        q("h2 small",s).textContent=f===t?"concluída":f?f+" de "+t:t+(t>1?" tópicos":" tópico");
+        abrir(s,s.contains(prox)||s.dataset.parte===foco);
       });
     }
     pintar();
@@ -147,14 +136,6 @@
     doEndereco();window.addEventListener("hashchange",doEndereco);
     document.addEventListener("change",function(e){if(e.target.matches(".marco input[data-k]"))pintar()});
   }
-
-  document.addEventListener("click",function(e){
-    if(!e.target.closest(".abre-pomo"))return;
-    var t=document.getElementById("pomodoroToggle");
-    if(!t)return;
-    if(t.getAttribute("aria-expanded")!=="true")t.click();
-    t.focus();
-  });
 
   if(q(".lt-lista"))estudo();
   else{

@@ -1,7 +1,7 @@
 /* Busca (Ctrl+K) da tela inicial e do acervo: documentos e todos os topicos.
  * Os topicos vem de assets/js/indice.js, gerado por scripts/gera-indice.mjs. */
 var PALETTE_DATA = [
-  {t:"Técnica Pomodoro",sub:"Configurar períodos de foco, pausas e ciclo",cat:"FERRAMENTA",url:"ferramentas/pomodoro.html",cor:"var(--cyan)"},
+  {t:"Pomodoro",sub:"Abrir as configurações do relógio de foco",cat:"FERRAMENTA",url:"ferramentas/pomodoro.html",cor:"var(--cyan)"},
   {t:"Java completo",sub:"Java 21, JMM, Virtual Threads, HikariCP, GC e simulador de concorrência",cat:"TRILHA",url:"trilhas/java.html",cor:"var(--cyan)"},
   {t:"Spring Boot 3",sub:"Spring Boot 3, arquitetura interna, Testcontainers e observabilidade",cat:"TRILHA",url:"trilhas/spring.html",cor:"var(--purple)"},
   {t:"Mensageria e RabbitMQ",sub:"Topologia AMQP, Dead Letter Queue, Outbox Pattern e resiliência",cat:"TRILHA",url:"trilhas/mensageria.html",cor:"var(--pink)"},
@@ -89,7 +89,7 @@ var PALETTE_DATA = [
       els[sel].classList.remove("active");
       sel=(sel+(e.key==="ArrowDown"?1:-1)+els.length)%els.length;
       els[sel].classList.add("active");els[sel].scrollIntoView({block:"nearest"});
-    }else if(e.key==="Enter"){e.preventDefault();location.href=els[sel].href}
+    }else if(e.key==="Enter"){e.preventDefault();els[sel].click()}
   });
   if(botao)botao.addEventListener("click",function(){mostrar(true)});
   modal.addEventListener("click",function(e){if(e.target===modal)mostrar(false)});

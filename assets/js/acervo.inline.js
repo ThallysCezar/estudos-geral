@@ -98,12 +98,7 @@ var DOCS=[
    meta:"banco de questões · treino · simulado · caderno de erros",
    desc:"Banco de questões originais no estilo das provas de certificação, escritas a partir dos guias oficiais. Treino por domínio com correção imediata, simulado cronometrado com nota por domínio e caderno de erros.",
    tags:["simulados","questões","caderno de erros"],
-   chaves:"simulado simulados questões banco prova certificação az-900 ai-200 ai-103 aws treino caderno erros"},
- {n:"23",nome:"Técnica Pomodoro",curto:"Pomodoro",file:"ferramentas/pomodoro.html",cor:"var(--cyan)",hex:"#8be9fd",nos:0,top:0,radar:false,
-  meta:"Ferramenta · timer flutuante e etapas configuráveis",
-  desc:"Configure os períodos de foco, as pausas curtas e a pausa prolongada do timer compartilhado nas páginas do site de estudos.",
-  tags:["foco","pausas","timer"],
-  chaves:"pomodoro técnica timer foco estudo estudos produtividade pausa curta pausa longa ciclo etapas cronômetro contagem regressiva"}
+   chaves:"simulado simulados questões banco prova certificação az-900 ai-200 ai-103 aws treino caderno erros"}
 ];
 
 var FIO=[
@@ -148,7 +143,7 @@ function marcar(txt,termo){
 }
 
 /* índice */
-var GRUPOS=[["trilhas/","Trilhas"],["cadernos/","Cadernos"],["lab/","Prática"],["ferramentas/","Ferramentas"]];
+var GRUPOS=[["trilhas/","Trilhas"],["cadernos/","Cadernos"],["lab/","Prática"]];
 function linha(d){
   return '<a class="row" data-k="'+sn(d.nome+" "+d.chaves+" "+d.desc)+'" href="'+d.file+'">'
     +'<i data-ic="'+d.file+'"></i>'

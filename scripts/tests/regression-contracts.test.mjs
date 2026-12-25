@@ -55,8 +55,7 @@ const DOCUMENTOS_ESPERADOS = [
   'lab/projetos.html',
   'lab/plano-de-pratica.html',
   'lab/certificacoes.html',
-  'lab/simulados.html',
-  'ferramentas/pomodoro.html'
+  'lab/simulados.html'
 ];
 
 test('1. Existência e integridade de todos os 18 documentos fundamentais', () => {
@@ -64,8 +63,7 @@ test('1. Existência e integridade de todos os 18 documentos fundamentais', () =
     const abs = path.join(RAIZ, doc);
     assert.ok(fs.existsSync(abs), `Documento obrigatório não encontrado: ${doc}`);
     const stat = fs.statSync(abs);
-    const tamanhoMinimo = doc === 'ferramentas/pomodoro.html' ? 3000 : 5000;
-    assert.ok(stat.size > tamanhoMinimo, `Documento ${doc} parece truncado ou vazio (${stat.size} bytes)`);
+    assert.ok(stat.size > 5000, `Documento ${doc} parece truncado ou vazio (${stat.size} bytes)`);
   }
 });
 

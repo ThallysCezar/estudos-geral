@@ -5441,61 +5441,65 @@ void transferir(@RequestBody Transferencia t) {
         <div class="th"><h3>SQL: por que ele existe e por que não morre</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">1970 → hoje</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um relatório de fechamento financeiro trazia 800.000 linhas de vendas via JDBC para a memória da JVM para somar o faturamento em um loop em Java, consumindo 1.2GB de tráfego de rede e 45 segundos de execução. A substituição por uma consulta SQL nativa com <code>SUM(valor)</code> e índices adequados executou a agregação diretamente no PostgreSQL em 18 milissegundos.</p>
-        </div>
+            <p>O relatório do OrderFlow soma as vendas do ano. O código busca os 800 mil pedidos no banco, traz todos para o Java e soma em um laço. Leva quase um minuto. Alguém trocou tudo por uma linha de SQL, e a resposta veio em menos de um segundo. Por que o banco faz a mesma conta tão mais rápido?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b>SQL (Structured Query Language)</b> é a linguagem padronizada baseada na <b>Álgebra Relacional</b> de Edgar F. Codd (1970) para bancos de dados relacionais (RDBMS). Ele é uma linguagem puramente <b>declarativa</b>: você descreve matematicamente <i>qual</i> conjunto de dados deseja obter (projeções, filtros, junções, agregações), e o <b>Otimizador de Consultas (Query Planner / Cost-Based Optimizer)</b> do motor do banco analisa estatísticas de disco, índices B-Tree e histogramas para decidir <i>como</i> buscar os dados da forma mais rápida possível.</p>
-        </div>
+            <p>Porque os dados já estão lá. O código trazia 800 mil linhas pela rede para devolver <b>um número</b>. O banco soma onde os dados moram e envia só o resultado.</p>
+            <p>O <b>SQL</b> é a linguagem para fazer esses pedidos. Você diz <b>o que</b> quer, e o banco decide <b>como</b> buscar.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O cliente no restaurante vs a rota do cozinheiro na despensa.</b> Quando você vai a um restaurante, você diz ao garçom: "Quero um prato com filé mignon malpassado acompanhado de arroz e salada fresca" (a consulta SQL declarativa). Você não invade a cozinha e diz ao cozinheiro: "Abra a geladeira nº 2 na prateleira 3, dê 4 passos à esquerda, pegue a frigideira de ferro, acenda o fogo a 180ºC por 3 minutos..." (código imperativo procedural). O cozinheiro profissional (o motor do banco) sabe a rota mais curta e qual ingrediente pegar primeiro para entregar o prato em segundos.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Em um restaurante, você pede o prato. Não entra na cozinha para pegar cada ingrediente e cozinhar na mesa. A cozinha sabe onde tudo está e entrega pronto. Trazer todas as linhas para o Java é cozinhar na mesa.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Peça ao banco o que ele faz melhor:</p>
             <ul>
-              <li><b>Processamento de Conjuntos (Set-Based Processing):</b> Filtrar, ordenar e somar dentro do servidor de banco, sem trafegar as linhas pela rede até a aplicação Java.</li>
-              <li><b>Garantia de Integridade Referencial:</b> Constraints (Chaves Primárias, Chaves Estrangeiras, Unique, Check) que impedem que dados órfãos ou inconsistentes sejam gravados fisicamente no disco.</li>
-              <li><b>Independência Físico-Lógica:</b> A forma como as tabelas são organizadas no disco (páginas de 8KB, índices B-Tree, particionamento) pode ser otimizada pelos DBAs sem que as queries das aplicações precisem ser reescritas.</li>
+              <li><b>Filtrar:</b> só os pedidos pagos deste mês.</li>
+              <li><b>Juntar:</b> cada pedido com o nome do cliente.</li>
+              <li><b>Resumir:</b> somas, médias e contagens.</li>
+              <li><b>Garantir:</b> nenhum pedido sem cliente, nenhum e-mail repetido.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Por que o SQL sobreviveu a todas as ondas (NoSQL, NewSQL, Graph):</b> Bancos que nasceram sem SQL acabaram se aproximando dele: o Cassandra criou o CQL, de sintaxe parecida, e bancos distribuídos como o CockroachDB adotaram SQL desde o início.</li>
-              <li><b>A Ilusão do "Traga tudo para a memória e filtre no Java com Stream":</b> O maior pecado de performance de desenvolvedores é trazer 500.000 registros via <code>findAll()</code> para aplicar um <code>filter()</code> em Java. O banco de dados foi construído com décadas de engenharia de C e C++ justamente para filtrar em hardware usando índices de disco.</li>
-            </ul>
+            <p>Porque quase todo sistema guarda dados em tabelas, e o SQL existe desde os anos 1970 sem ser substituído. Mesmo que você use o <a href="#g7">JPA</a>, ele gera SQL por baixo. Quem não sabe ler o que foi gerado não descobre por que a página está lenta.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Escreva queries que aproveitam os índices B-Tree do banco:</p>
-          <pre><code>-- 1. Index-Friendly Query (Permite Index Seek rápido no índice de data_criacao)
-SELECT id, total, status 
-FROM pedidos 
-WHERE data_criacao >= '2026-01-01' AND data_criacao < '2026-02-01'
-  AND status = 'PAGO';
+            <p>Os comandos que resolvem a maior parte do dia a dia:</p>
+            <pre><code class="language-sql">-- pedidos pagos de dezembro, com o nome do cliente
+SELECT p.id, c.nome, p.total
+FROM pedidos p
+JOIN clientes c ON c.id = p.cliente_id
+WHERE p.status = 'PAGO'
+  AND p.criado_em &gt;= '2026-12-01'
+  AND p.criado_em &lt;  '2027-01-01'
+ORDER BY p.criado_em;
 
--- ❌ ANTI-PATTERN: Usar função na coluna destrói o uso do índice (força Full Table Scan)!
--- WHERE YEAR(data_criacao) = 2026 -- O banco precisa rodar a função YEAR() linha por linha!
-
--- 2. Projeção Estrita: NUNCA use SELECT * em produção!
--- Traga apenas as colunas que a tela ou o DTO de negócio precisa.</code></pre>
-        </div>
+-- total vendido por cliente
+SELECT cliente_id, SUM(total) AS vendido
+FROM pedidos
+WHERE status = 'PAGO'
+GROUP BY cliente_id;</code></pre>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O ciclo interno do motor SQL ao receber uma instrução:</p>
-          <ol>
-            <li><b>Parser e Lexer:</b> Valida a gramática SQL e checa se as tabelas e colunas existem no catálogo do banco.</li>
-            <li><b>Query Optimizer:</b> Gera centenas de planos de execução possíveis (combinações de Nested Loops, Hash Joins, Merge Joins e Index Scans). Com base nas estatísticas das tabelas, estima o custo de I/O de disco e escolhe o melhor plano (Plano de Execução).</li>
-            <li><b>Execution Engine:</b> Lê as páginas de disco de 8KB (ou Buffer Pool na RAM), aplica os predicados e retorna o fluxo de tuplas para o driver JDBC.</li>
-          </ol>
-        </div>
+            <p>Ao receber uma consulta, o banco:</p>
+            <ol>
+              <li>Confere se ela está escrita certo e se as tabelas existem.</li>
+              <li>Pensa em vários jeitos de buscar e estima o custo de cada um.</li>
+              <li>Escolhe o mais barato e executa.</li>
+            </ol>
+            <p>O que mais muda esse custo é um <b>índice</b>. Ele funciona como o do fim de um livro: em vez de ler todas as páginas, o banco vai direto às que interessam. Para ver o que ele escolheu, escreva <code>EXPLAIN</code> antes da consulta.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -5505,33 +5509,34 @@ WHERE data_criacao >= '2026-01-01' AND data_criacao < '2026-02-01'
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Cálculo Ingênuo na Memória do Java</div>
-              <pre><code>// ❌ Traz 200.000 pedidos pela rede!
-// Esgota a Heap com milhões de objetos
-List&lt;Pedido&gt; todos = repo.findAll();
+            <p>O relatório do caso:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Traz tudo e soma no Java</div><pre><code class="language-java">List&lt;Pedido&gt; todos = repo.findAll();
+
 BigDecimal total = todos.stream()
-    .filter(p -> p.isPago())
-    .map(Pedido::getValor)
-    .reduce(BigDecimal.ZERO, BigDecimal::add);</code></pre>
+        .filter(Pedido::pago)
+        .map(Pedido::total)
+        .reduce(BigDecimal.ZERO,
+                BigDecimal::add);</code></pre></div>
+              <div class="depois"><div class="lab">Pede só o total</div><pre><code class="language-java">BigDecimal total = jdbcClient
+        .sql("""
+            SELECT COALESCE(SUM(total), 0)
+            FROM pedidos
+            WHERE status = 'PAGO'
+            """)
+        .query(BigDecimal.class)
+        .single();</code></pre></div>
             </div>
-            <div class="depois">
-              <div class="lab">Agregação Direta no Motor do Banco</div>
-              <pre><code>// ✅ O banco soma diretamente nos blocos de disco
-// Trafega pela rede apenas um único número de 8 bytes!
-String sql = "SELECT COALESCE(SUM(valor), 0) FROM pedidos WHERE status = 'PAGO'";
-BigDecimal total = jdbcTemplate.queryForObject(sql, BigDecimal.class);</code></pre>
-            </div>
+            <p>O <code>COALESCE</code> devolve zero quando não há nenhum pedido.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>O Perigo do SELECT * em Produção:</b> Utilizar <code>SELECT *</code> em entidades com dezenas de colunas ou campos <code>TEXT</code> / <code>BLOB</code> pesados. Isso impede o uso de <b>Covering Indexes</b> (índices que contêm todas as colunas da busca na própria árvore sem precisar ir na tabela principal) e multiplica o tráfego de rede entre a aplicação e o banco em até 20 vezes.</li>
-            <li><b>Falta de Índices em Chaves Estrangeiras (FK):</b> O PostgreSQL não cria índice automático na coluna da chave estrangeira; o MySQL (InnoDB) cria. Sem o índice, cada <code>DELETE</code> na tabela pai obriga o banco a percorrer a tabela filha inteira para verificar a restrição, e os locks ficam presos por mais tempo.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b><code>SELECT *</code> por hábito.</b> Traz colunas que você não usa, algumas pesadas. Liste as que precisa.</li>
+              <li><b>Buscar por uma coluna sem índice.</b> Em uma tabela pequena, ninguém nota. Com milhões de linhas, o banco lê todas.</li>
+              <li><b>Índice em tudo.</b> Cada um deixa a gravação mais lenta e ocupa espaço. Crie os das buscas que você faz de verdade.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -5539,46 +5544,29 @@ BigDecimal total = jdbcTemplate.queryForObject(sql, BigDecimal.class);</code></p
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Fundamentos do Modelo Relacional e SQL</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Independência Física e Lógica</b>
-                    <p>O SQL declara o 'o que' você precisa (linguagem declarativa baseada em álgebra relacional), enquanto o motor do banco escolhe o 'como' através do otimizador de planos de execução.</p>
+                    <b>SQL</b>
+                    <p>Você diz o que quer, e o banco decide como buscar.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Consistência ACID em Sistemas Críticos</b>
-                    <p>Bancos relacionais garantem Atomicidade, Consistência, Isolamento e Durabilidade. Para livros-razão contábeis e transações de pagamento, consistência eventual NoSQL introduz riscos inaceitáveis de divergência financeira.</p>
+                    <b>Perto dos dados</b>
+                    <p>Filtre e some no banco, e traga só o resultado.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Normalização vs Desnormalização Consciente</b>
-                    <p>Modele até a 3ª Forma Normal (3FN) para eliminar anomalias de escrita e dados órfãos. Desnormalize apenas sob métricas comprovadas de gargalo em cenários analíticos (read-heavy).</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Erro de Decisão Arquitetural (NoSQL para Tudo):</b>
-                    <p>Adotar banco NoSQL documental (MongoDB) para sistemas de compras ou transações financeiras apenas por 'facilidade no início'. Quando os requisitos de relatórios cruzados, estornos e integridade referencial surgem, o time acaba reimplementando um motor relacional frágil e lento dentro do código Java.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Índices B-Tree aceleram buscas pontuais e ordenações, mas tornam inserções e updates mais lentos. Crie índices guiando-se estritamente pelas colunas usadas nos filtros <code>WHERE</code> e <code>JOIN</code> mais frequentes.</p>
+                    <b>Índice</b>
+                    <p>Leva direto às linhas certas, como o do fim de um livro.</p>
                   </div>
                 </div>
               </div>
@@ -5598,19 +5586,19 @@ BigDecimal total = jdbcTemplate.queryForObject(sql, BigDecimal.class);</code></p
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Uma startup de pagamentos modelou contas e transações em um banco NoSQL documental sem suporte a transações ACID multi-documento. Sob um pico de concorrência, uma operação de transferência debitou R$ 1.000,00 da Conta A, mas um timeout de rede impediu a gravação do crédito na Conta B.</p>
+                <p class="te-pergunta">No sistema de pagamentos, uma transferência tira R$ 1.000 de uma conta. Antes de colocar na outra, o programa cai. O banco usado não tem como juntar as duas gravações, e o dinheiro some.</p>
                 
-                <p class="te-instrucao">Qual princípio da sigla ACID foi violado nesse cenário e como um banco relacional previne essa anomalia?</p>
+                <p class="te-instrucao">O que um banco relacional oferece para evitar isso?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Durabilidade assegura a retenção de dados após confirmação (commit), enquanto o erro foi a execução incompleta.">
-                    <span class="te-letter">A</span> Violou Durabilidade (o D do ACID), pois o disco do banco sofreu pane de gravação física no log de transações do servidor.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Diminui o tempo, mas o programa ainda pode cair entre uma e outra.">
+                    <span class="te-letter">A</span> Um índice nas duas contas, para as gravações serem mais rápidas.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A inconsistência decorreu da não reversão de uma operação parcial, que é matéria de Atomicidade.">
-                    <span class="te-letter">B</span> Violou Isolamento (o I do ACID), permitindo que leituras sujas alterassem temporariamente os saldos das contas.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="A cópia teria o mesmo problema: a retirada foi feita, e o depósito, não.">
+                    <span class="te-letter">B</span> Uma cópia do banco, para recuperar a conta que não foi gravada.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Atomicidade garante o princípio do 'tudo ou nada'. Em bancos relacionais sob transação, se qualquer comando falhar antes do commit, o rollback restaura o estado inicial, evitando que débitos ocorram sem créditos correspondentes.">
-                    <span class="te-letter">C</span> Violou Atomicidade (o A do ACID); bancos relacionais agrupam as etapas em transação com rollback automático em falhas.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Se algo falhar no meio, a retirada é desfeita. Você verá isso em [transações](#g4).">
+                    <span class="te-letter">C</span> Uma transação, que grava as duas mudanças juntas ou não grava nenhuma.
                   </button>
                 </div>
 
@@ -5623,12 +5611,12 @@ BigDecimal total = jdbcTemplate.queryForObject(sql, BigDecimal.class);</code></p
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que diz a 3ª Forma Normal (3FN) na modelagem de banco de dados relacional?</p>
-                  <span class="tf-hint">Dica: Pense na relação entre atributos não-chave e a chave primária →</span>
+                  <p class="tf-pergunta">Por que somar no banco é mais rápido do que trazer os dados e somar no Java?</p>
+                  <span class="tf-hint">Dica: pense em quem entra na cozinha →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">A 3FN afirma que a tabela deve estar na 2FN e que <strong>nenhum atributo não-chave pode depender de outro atributo não-chave</strong> (eliminação de dependências transitivas). Todo campo deve depender <em>'da chave, de toda a chave e de nada além da chave'</em>.</p>
+                  <p class="tf-resposta">Porque os dados <b>já estão no banco</b>. Só o resultado passa pela rede, e não milhares de linhas.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -5644,59 +5632,63 @@ BigDecimal total = jdbcTemplate.queryForObject(sql, BigDecimal.class);</code></p
         <div class="th"><h3>JDBC: DataSource, driver, Connection e pool</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">a fundação de tudo</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma API abria conexões diretas com o banco via <code>DriverManager.getConnection()</code> a cada requisição HTTP recebida. O handshake TCP, negociação TLS e autenticação consumiam 90ms em cada request. A introdução do pool HikariCP com 20 conexões pré-aquecidas reduziu o tempo de obtenção de conexão para 0.15ms, permitindo atender 10x mais requisições por segundo.</p>
-        </div>
+            <p>O OrderFlow ficou lento, e alguém teve uma ideia: aumentar de 10 para 300 as conexões com o banco. Com mais gente atendendo, a fila deveria andar mais rápido. Ficou <b>mais lento</b>. O que são essas conexões, e por que mais delas piorou?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b>JDBC (Java Database Connectivity)</b> é a especificação padrão do JDK (interfaces dentro de <code>java.sql</code>) que define como o Java se comunica com bancos relacionais. O <b>Driver JDBC</b> é a implementação fornecida pelo fabricante do banco (PostgreSQL, MySQL, Oracle) que traduz chamadas de métodos Java para o protocolo binário de rede nativo do banco. E o <b>Connection Pool (HikariCP)</b> é o gerenciador de conexões em memória que mantém um conjunto de conexões físicas abertas e prontas para reuso instantâneo.</p>
-        </div>
+            <p>Uma <b>conexão</b> é uma linha direta entre o seu programa e o banco. Abrir uma demora: é preciso achar o servidor, combinar a segurança e conferir a senha.</p>
+            <p>Por isso, o programa abre algumas no começo e as reaproveita. Esse conjunto se chama <b>pool</b>. Quem precisa pega uma emprestada, usa e devolve.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A frota de táxis executivos no ponto vs fabricar um carro toda vez.</b> Abrir uma conexão física com o banco de dados é uma das operações mais caras da computação: exige abrir um socket TCP, fazer o handshake TLS, autenticar usuário e senha no banco, criar processos de backend no banco e alocar buffers de memória (leva de 50ms a 300ms). Se cada requisição HTTP abrisse uma conexão nova, sua API atenderia no máximo 20 requisições por segundo. O pool (HikariCP) é uma frota de 10 táxis ligados e esperando na porta da empresa: sua thread entra no táxi, faz a corrida de 3 milissegundos, desce e devolve o táxi intacto para a próxima pessoa da fila.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É um ponto de táxi com dez carros. Você pega um, faz a corrida, e ele volta para a fila. Se fossem trezentos carros em uma rua estreita, ninguém andaria. A rua é o banco: o que limita é ela, e não a quantidade de carros.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Quatro nomes aparecem sempre juntos:</p>
             <ul>
-              <li><b>A Fundação Universal de Persistência:</b> Tudo no ecossistema Java — Spring Data, JPA, Hibernate, jOOQ, MyBatis — executa sobre uma <code>Connection</code> do JDBC por baixo dos panos.</li>
-              <li><b>HikariCP: O Padrão de Alta Performance:</b> O connection pool padrão do Spring Boot. Projetado no nível de bytecode para minimizar a pegada de CPU com estruturas lock-free como <code>FastList</code> e <code>ConcurrentBag</code>.</li>
-              <li><b>Proteção do Banco de Dados contra Sobrecarga:</b> Um pool dimensionado corretamente (ex: 20 conexões) atua como um limitador de vazão natural: se chegarem 500 requisições simultâneas, elas esperam na fila do pool em vez de abrir 500 processos pesados no PostgreSQL, o que faria o servidor de banco entrar em colapso de I/O de disco.</li>
+              <li><b>JDBC:</b> o jeito padrão de o Java falar com um banco.</li>
+              <li><b>Driver:</b> a biblioteca que traduz para um banco específico, como o PostgreSQL.</li>
+              <li><b>DataSource:</b> o objeto a quem você pede uma conexão.</li>
+              <li><b>HikariCP:</b> o pool que vem com o Spring Boot.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Dimensionamento de Pool Inteligente (A Fórmula do HikariCP):</b> Mais conexões <b>não significa</b> mais velocidade. A fórmula matemática recomendada pelos criadores do HikariCP para bancos com disco SSD é: <b><code>poolSize = (cpu_cores * 2) + effective_spindle_count</code></b>. Em um servidor de banco com 8 cores de CPU, um pool de apenas 16 a 20 conexões entrega mais throughput do que um pool inflado de 200 conexões que causa disputa de cache de CPU (context switching) no banco.</li>
-            </ul>
+            <p>Porque tudo passa por aqui. JPA, Spring Data e qualquer outra biblioteca de banco usam JDBC e um pool. Quando as conexões acabam, o sistema inteiro para, até as páginas que não têm nada a ver com o problema.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Configuração do HikariCP para produção:</p>
-          <pre><code>HikariConfig config = new HikariConfig();
-config.setJdbcUrl("jdbc:postgresql://db.empresa.internal:5432/vendas");
-config.setUsername("app_user");
-config.setPassword(System.getenv("DB_PASSWORD"));
+            <p>No Spring Boot, bastam algumas linhas:</p>
+            <pre><code class="language-properties">spring.datasource.url=jdbc:postgresql://localhost:5432/orderflow
+spring.datasource.username=orderflow
+spring.datasource.password=${SENHA_DO_BANCO}
 
-// Parâmetros Críticos de Estabilidade:
-config.setMaximumPoolSize(20);          // Limite máximo de conexões físicas abertas
-config.setMinimumIdle(20);             // Pool fixo (evita instabilidade de criar conexões em picos)
-config.setConnectionTimeout(3000);      // 3 segundos: falha rápido se o pool esgotar em vez de empilhar threads
-config.setIdleTimeout(600000);          // 10 minutos
-config.setMaxLifetime(1800000);         // 30 minutos: descarta conexões antigas para evitar stale connections de rede
-config.setLeakDetectionThreshold(5000); // 5 segundos: ALERTA no log se uma thread segurar a conexão por muito tempo!
-
-DataSource dataSource = new HikariDataSource(config);</code></pre>
-        </div>
+spring.datasource.hikari.maximum-pool-size=10
+# espera no máximo 3 segundos por uma conexão livre
+spring.datasource.hikari.connection-timeout=3000
+# avisa no log se alguém ficar com uma por mais de 10 segundos
+spring.datasource.hikari.leak-detection-threshold=10000</code></pre>
+            <p>Comece com 10, que é o padrão. Só aumente depois de medir.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O que acontece quando você chama <code>connection.close()</code> em uma conexão do pool:</p>
-          <p>O HikariCP não devolve a conexão real do driver (como <code>org.postgresql.jdbc.PgConnection</code>). Ele devolve um <b>Proxy (uma casca decoradora)</b>. Quando o seu código executa <code>conn.close()</code>, o proxy <b>não fecha o socket TCP da rede</b>. Ele limpa o estado de warnings, reseta o auto-commit para true se necessário, marca o estado da conexão como livre dentro da estrutura <code>ConcurrentBag</code> e notifica a próxima thread que estava aguardando na fila. O fechamento é uma operação puramente em memória RAM que leva nanossegundos.</p>
-        </div>
+            <p>Uma consulta de 5 milissegundos, do começo ao fim:</p>
+            <ol>
+              <li>O código chama <code>dataSource.getConnection()</code>.</li>
+              <li>O pool entrega uma conexão livre, já aberta.</li>
+              <li>A consulta vai ao banco e volta.</li>
+              <li>O <code>close()</code> <b>não fecha</b> a conexão. Ele a devolve ao pool.</li>
+              <li>Outra thread já pode usá-la.</li>
+            </ol>
+            <p>Nesse ritmo, cada conexão atende até 200 consultas por segundo, e dez atendem 2.000. Por isso, poucas costumam bastar.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -5706,27 +5698,29 @@ DataSource dataSource = new HikariDataSource(config);</code></pre>
        <div class="cs-title"><b>Exemplos práticos com JDBC Puro</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <p>Consumo seguro de conexão do pool com fechamento automático via try-with-resources:</p>
-          <pre><code>// Pede uma conexão emprestada do pool HikariCP
-try (Connection conn = dataSource.getConnection();
-     PreparedStatement ps = conn.prepareStatement("SELECT saldo FROM contas WHERE id = ?")) {
-    
-    ps.setLong(1, 100L);
-    try (ResultSet rs = ps.executeQuery()) {
-        if (rs.next()) {
-            BigDecimal saldo = rs.getBigDecimal("saldo");
-            System.out.println("Saldo da conta: " + saldo);
+            <p>Usando JDBC direto, com o <a href="#e2">try</a> para devolver tudo:</p>
+            <pre><code class="language-java">String sql = "SELECT total FROM pedidos WHERE id = ?";
+
+try (Connection conexao = dataSource.getConnection();
+     PreparedStatement consulta = conexao.prepareStatement(sql)) {
+
+    consulta.setLong(1, pedidoId);
+
+    try (ResultSet resultado = consulta.executeQuery()) {
+        if (resultado.next()) {
+            System.out.println(resultado.getBigDecimal("total"));
         }
     }
-} // A conexão é devolvida automaticamente para o pool HikariCP AQUI!</code></pre>
-        </div>
+} // aqui a conexão volta para o pool</code></pre>
+          </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>Connection Leak (Vazamento de Conexão):</b> Abrir uma conexão fora de um bloco <code>try-with-resources</code> e estourar uma exceção antes do <code>close()</code> ser chamado. A conexão nunca é devolvida ao pool. Após 20 erros desses, o pool atinge a capacidade máxima (<code>maximumPoolSize=20</code>) e <b>a aplicação inteira trava com <code>SQLTransientConnectionException: Connection is not available, request timed out</code></b>. <i>Solução:</i> Ative <code>setLeakDetectionThreshold(5000)</code> no HikariCP para receber um stack trace no log apontando o método culpado.</li>
-            <li><b>Manter Conexão Aberta durante Chamadas HTTP Lentas:</b> Abrir uma transação de banco com conexão segura e, no meio dela, fazer uma chamada HTTP externa para uma API de terceiros que demora 8 segundos. Enquanto a thread espera a rede, a conexão do banco fica bloqueada sem fazer nada. Três requisições dessas esgotam o pool do seu microserviço. <i>Regra:</i> <b>Nunca faça I/O de rede externa com uma conexão de banco aberta.</b></li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Não devolver a conexão.</b> Sem o <code>try</code>, um erro no meio a deixa presa. Com dez erros, o pool acaba.</li>
+              <li><b>Segurar a conexão enquanto espera outro serviço.</b> Se a chamada leva 8 segundos, a conexão fica 8 segundos parada na sua mão.</li>
+              <li><b>Esquecer que há várias cópias do sistema.</b> Cinco servidores com pool de 10 são 50 conexões no mesmo banco.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -5734,46 +5728,29 @@ try (Connection conn = dataSource.getConnection();
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">JDBC, DataSource e Dimensionamento de Pool</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>DataSource vs DriverManager</b>
-                    <p>DriverManager cria uma conexão física nova a cada chamada (custando até 100ms de handshake TCP/TLS/Autenticação). DataSource abstrai pools de conexões pré-alocadas na memória.</p>
+                    <b>Pool</b>
+                    <p>Conexões abertas que o sistema reaproveita.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>HikariCP: o pool padrão do Spring Boot</b>
-                    <p>Pool de altíssima performance, com zero-overhead e eliminação de sincronização desnecessária. Mantém um conjunto de conexões ativas reutilizáveis pelas threads.</p>
+                    <b>Poucas bastam</b>
+                    <p>O limite é o banco. Conexões demais o deixam mais lento.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Fórmula de Sizing</b>
-                    <p>pool_size = (cpu_cores * 2) + effective_spindle_count. Configurar pools gigantescos (ex: 200 conexões) degrada o banco com trocas de contexto na CPU e contenção de locks de disco.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>O Mito do Pool Gigante (Mais Conexões = Mais Lento):</b>
-                    <p>Quando o banco fica lento, muita gente aumentam o pool de 20 para 100 conexões. O resultado? O banco colapsa de vez. O gargalo real é a CPU e o disco do servidor PostgreSQL. 10 a 20 conexões bem gerenciadas processam mais requisições por segundo do que 100 threads disputando o mesmo disco.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Sempre configure <code>connectionTimeout</code> no HikariCP (padrão 30s; em microsserviços rápidos, baixe para 5s). Se o pool esgotar, a aplicação deve falhar rápido em vez de congelar requisições indefinidamente.</p>
+                    <b>Devolver</b>
+                    <p>Use o <code>try</code>. No pool, <code>close()</code> devolve, e não fecha.</p>
                   </div>
                 </div>
               </div>
@@ -5793,19 +5770,19 @@ try (Connection conn = dataSource.getConnection();
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Uma API em Spring Boot foi configurada em um servidor com 4 cores de CPU e banco PostgreSQL dedicado de 4 vCPUs com SSD. O arquiteto configurou o pool HikariCP com o valor máximo de <code>maximum-pool-size: 300</code>. Sob carga alta, o tempo de resposta da API subiu de 15ms para 8.000ms e a CPU do banco atingiu 100% de uso.</p>
+                <p class="te-pergunta">O banco do sistema de estoque tem 4 processadores. O pool passou de 10 para 300 conexões. Agora o processador do banco está em 100%, e as respostas, que levavam 15 milissegundos, levam 8 segundos.</p>
                 
-                <p class="te-instrucao">Qual é o diagnóstico de engenharia para essa lentidão e a calibração recomendada?</p>
+                <p class="te-instrucao">O que explica a piora?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Com 4 cores de CPU, o banco só processa 4 instruções simultâneas. Alocar 300 conexões faz os núcleos gastarem a maior parte do tempo alternando processos (context switching). Um pool enxuto entrega menor contenção e latência muito menor.">
-                    <span class="te-letter">A</span> O excesso de conexões gerou tempestade de troca de contexto de CPU e saturação de disco; para 4 cores, dimensione entre 10 e 20 conexões.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="O banco gasta tempo trocando de uma para outra. Com perto de 10, a espera fica no pool, e cada consulta termina rápido.">
+                    <span class="te-letter">A</span> São consultas demais ao mesmo tempo, disputando os 4 processadores.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O banco aceita mais conexões se configurado, mas a contenção de hardware derruba a performance severamente.">
-                    <span class="te-letter">B</span> O driver PostgreSQL recusa mais de 50 conexões simultâneas quando o PgBouncer não está configurado na mesma rede privada do cluster gerenciado na nuvem.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Escolher uma conexão é quase instantâneo. O que está no limite é o processador do banco.">
+                    <span class="te-letter">B</span> O pool demora para procurar uma conexão livre entre as 300 abertas.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Classes de drivers são carregadas uma única vez pelo ClassLoader, não sobrecarregando o Metaspace.">
-                    <span class="te-letter">C</span> A JVM sofreu vazamento de memória permanente no Metaspace devido à alocação repetitiva da classe Connection para cada nova thread.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O sinal estaria no servidor da aplicação. Quem está em 100% é o banco.">
+                    <span class="te-letter">C</span> As 300 conexões encheram a memória do Java, que passou a travar.
                   </button>
                 </div>
 
@@ -5818,12 +5795,12 @@ try (Connection conn = dataSource.getConnection();
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que é 'Connection Leak' (Vazamento de Conexão) em um pool JDBC e como detectá-lo?</p>
-                  <span class="tf-hint">Dica: Pense em código que pega uma conexão do pool e esquece de chamar .close() →</span>
+                  <p class="tf-pergunta">O que acontece quando você chama <code>close()</code> em uma conexão que veio do pool?</p>
+                  <span class="tf-hint">Dica: pense no táxi depois da corrida →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Ocorre quando uma thread solicita uma conexão do pool (<code>dataSource.getConnection()</code>) e, devido a uma exceção não tratada ou falta de try-with-resources, <strong>nunca invoca conn.close() para devolvê-la</strong>. O pool vai esvaziando até que todas as conexões fiquem presas e o sistema trave. Detecta-se configurando o parâmetro <code>leakDetectionThreshold</code> do HikariCP.</p>
+                  <p class="tf-resposta">Ela <b>volta para o pool</b>, ainda aberta, pronta para a próxima consulta.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -5839,66 +5816,65 @@ try (Connection conn = dataSource.getConnection();
         <div class="th"><h3>PreparedStatement e ResultSet: SQL injection morre aqui</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">segurança</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Um desenvolvedor concatenou o parâmetro de busca do usuário diretamente na consulta SQL via <code>Statement</code> simples (<code>WHERE nome = '" + input + "'</code>). Uma exploração de SQL Injection com <code>' OR '1'='1</code> vazou a tabela completa de 650.000 cartões de crédito. A adoção estrita de <code>PreparedStatement</code> com bind de parâmetros parametrizados eliminou a vulnerabilidade em toda a base.</p>
-        </div>
+            <p>A busca do OrderFlow monta a consulta juntando o texto que o cliente digita. Alguém digitou <code>x' OR '1'='1</code> no lugar do nome. Em vez de "nada encontrado", apareceram <b>todos os clientes</b> da loja. Como um texto digitado virou um comando?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b><code>PreparedStatement</code></b> é a interface JDBC utilizada para executar instruções SQL pré-compiladas com parâmetros tipados através de placeholders de interrogação (<code>?</code>). E o <b><code>ResultSet</code></b> é o cursor de dados tabular retornado pelo banco após a execução de uma consulta (<code>SELECT</code>), permitindo iterar linha por linha pelas tuplas resultantes.</p>
-        </div>
+            <p>O código misturou as duas coisas em um texto só. O banco recebeu tudo junto e não tinha como saber onde acabava a consulta e começava o que foi digitado. Esse ataque se chama <b>SQL injection</b>.</p>
+            <p>A solução é mandar separado. Com o <b><code>PreparedStatement</code></b>, a consulta vai com um <code>?</code> no lugar do valor, e o valor vai à parte. O banco nunca o trata como comando.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O formulário impresso em papel carbono vs a carta em branco.</b> Concatenar strings em SQL (<code>"WHERE user = '" + user + "'"</code>) é como entregar uma folha de papel em branco para um estranho assinar. Se o estranho escrever: "Assinado: Fulano; Transfira todo o dinheiro do cofre para minha conta", o banco de dados executa tudo porque o texto foi misturado com a ordem. O <code>PreparedStatement</code> é um formulário impresso em gráfica com campos lacrados: a estrutura da ordem ("SELECT... WHERE user = ?") foi enviada antes e compilada pelo motor; o parâmetro chega separadamente e é tratado <b>exclusivamente como dado literal puro</b>. Mesmo se o usuário digitar <code>' OR 1=1 --</code>, o banco procura literalmente por um usuário cujo nome de batismo seja a frase com aspas, matando o ataque na raiz.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É um formulário impresso. No campo "nome", você pode escrever "transfira todo o dinheiro", e continua sendo só um nome estranho. Em uma folha em branco, a mesma frase poderia ser lida como uma ordem.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Além da segurança, o <code>PreparedStatement</code>:</p>
             <ul>
-              <li><b>Fim de SQL Injection (OWASP Top 10):</b> Parâmetros nunca são avaliados como comandos de código pelo interpretador do banco.</li>
-              <li><b>Statement Caching e Performance:</b> O banco de dados analisa o SQL, calcula o plano de execução e o armazena em cache na memória. Execuções repetidas com parâmetros diferentes reutilizam o mesmo plano pré-compilado instantaneamente.</li>
-              <li><b>Controle de Streaming de Dados com <code>fetchSize</code>:</b> Se uma consulta retorna 1 milhão de linhas, o <code>setFetchSize(500)</code> faz o driver buscar blocos de 500 em 500 linhas pelo socket de rede, evitando estourar a memória RAM da aplicação.</li>
+              <li><b>Cuida dos tipos.</b> Datas, números e textos com aspas chegam certos.</li>
+              <li><b>Pode ser reaproveitado.</b> A mesma consulta com outros valores dá menos trabalho ao banco.</li>
             </ul>
+            <p>O resultado vem em um <b><code>ResultSet</code></b>, que você percorre linha por linha.</p>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Segurança Jurídica e Proteção de Dados (LGPD / GDPR):</b> Uma única concatenação de String em um endpoint de login pode vazar o banco inteiro de clientes da empresa para atacantes.</li>
-              <li><b>Mapeamento Tipado Seguro:</b> O PreparedStatement cuida de converter datas do Java (<code>LocalDate</code>, <code>Instant</code>) e <code>BigDecimal</code> para os tipos binários nativos do banco sem erros de conversão textual de vírgula/ponto.</li>
-            </ul>
+            <p>Porque é um dos ataques mais antigos e mais simples, e um campo só já basta. Por ali se lê a tabela inteira e, às vezes, se altera ou apaga. E a defesa não custa nada: é usar o <code>?</code>.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Uso seguro com parâmetros posicionais e leitura fluente do ResultSet:</p>
-          <pre><code>String sql = "SELECT id, nome, email, saldo FROM clientes WHERE status = ? AND saldo >= ?";
+            <p>Coloque um <code>?</code> em cada valor e preencha na ordem, começando do 1:</p>
+            <pre><code class="language-java">String sql = "SELECT id, nome FROM clientes WHERE nome = ? AND cidade = ?";
 
-try (PreparedStatement ps = conn.prepareStatement(sql)) {
-    // Parâmetros indexados a partir de 1 (1-based index)
-    ps.setString(1, "ATIVO");
-    ps.setBigDecimal(2, new BigDecimal("1000.00"));
-    
-    // Otimização para streaming de muitas linhas:
-    ps.setFetchSize(100);
+try (PreparedStatement consulta = conexao.prepareStatement(sql)) {
+    consulta.setString(1, nomeDigitado);
+    consulta.setString(2, cidade);
 
-    try (ResultSet rs = ps.executeQuery()) {
-        while (rs.next()) {
-            Long id = rs.getLong("id");
-            String nome = rs.getString("nome");
-            BigDecimal saldo = rs.getBigDecimal("saldo");
-            
-            processarCliente(id, nome, saldo);
+    try (ResultSet resultado = consulta.executeQuery()) {
+        while (resultado.next()) {
+            System.out.println(resultado.getLong("id") + " " + resultado.getString("nome"));
         }
     }
 }</code></pre>
-        </div>
+            <p>O JPA e o Spring Data fazem o mesmo, com <code>:nome</code> no lugar do <code>?</code>.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O protocolo de rede entre o PreparedStatement e o banco (ex: PostgreSQL Wire Protocol):</p>
-          <p>O driver JDBC envia uma mensagem de <b>Parse</b> contendo apenas o template SQL (com marcadores de parâmetro <code>$1</code> ou <code>?</code>). O banco compila o plano de execução e associa a um <i>Prepared Statement Name</i> na sessão. Em seguida, a cada execução, o driver envia mensagens de <b>Bind</b> contendo apenas o array de bytes binários dos valores dos parâmetros, e uma mensagem de <b>Execute</b>. O motor do banco executa o plano pré-compilado diretamente sobre os valores do Bind sem nunca passar o texto pelo analisador sintático SQL.</p>
-        </div>
+            <p>Com o texto <code>x' OR '1'='1</code>:</p>
+            <ol>
+              <li>O Java envia a consulta com o espaço reservado: <code>WHERE nome = ?</code>.</li>
+              <li>O banco a entende. A partir daí, ela não muda mais.</li>
+              <li>O Java envia o valor.</li>
+              <li>O banco procura um cliente chamado, literalmente, <code>x' OR '1'='1</code>.</li>
+              <li>Não existe ninguém com esse nome, e o resultado vem vazio.</li>
+            </ol>
+            <p>As aspas do texto não fecham nada, porque a consulta já foi entendida no passo 2.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -5908,34 +5884,35 @@ try (PreparedStatement ps = conn.prepareStatement(sql)) {
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Vulnerabilidade (Statement com Concatenação)</div>
-              <pre><code>// ❌ NUNCA FAÇA ISSO! SQL INJECTION ABERTO!
-String sql = "SELECT * FROM users WHERE user = '" + input + "'";
-Statement stmt = conn.createStatement();
-ResultSet rs = stmt.executeQuery(sql);
-// Se input for: ' OR 1=1 --
-// Retorna todos os usuários do sistema!</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Seguro (PreparedStatement)</div>
-              <pre><code>// ✅ Parâmetro pré-compilado e seguro
-String sql = "SELECT * FROM users WHERE user = ?";
-PreparedStatement ps = conn.prepareStatement(sql);
-ps.setString(1, input);
-ResultSet rs = ps.executeQuery();
-// Impossível de injetar comando SQL!</code></pre>
+            <p>Os dois jeitos:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">O texto vira comando</div><pre><code class="language-java">String sql =
+    "SELECT * FROM clientes "
+    + "WHERE nome = '" + nome + "'";
+
+conexao.createStatement()
+       .executeQuery(sql);
+
+// WHERE nome = 'x' OR '1'='1'
+// verdadeiro para todas as linhas</code></pre></div>
+              <div class="depois"><div class="lab">O texto é só um valor</div><pre><code class="language-java">String sql =
+    "SELECT * FROM clientes "
+    + "WHERE nome = ?";
+
+var consulta =
+    conexao.prepareStatement(sql);
+consulta.setString(1, nome);
+consulta.executeQuery();</code></pre></div>
             </div>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>A Pegadinha do <code>getInt()</code> retornando zero para NULL:</b> Em SQL, uma coluna inteira pode ter o valor <code>NULL</code>. Se você chamar <code>int idade = rs.getInt("idade");</code> em uma coluna nula, o JDBC retorna <b>0 (zero primitivo)</b>. O seu sistema assume que a pessoa tem 0 anos em vez de não ter idade cadastrada. <i>Solução:</i> Sempre que a coluna for anulável, use <code>rs.getObject("idade", Integer.class)</code> para receber <code>null</code> ou cheque com <code>rs.wasNull()</code> logo após o get.</li>
-            <li><b>O Mito da Cláusula <code>IN (...)</code> Dinâmica:</b> O PreparedStatement não aceita uma coleção como parâmetro único de <code>IN (?)</code>. Se você fizer <code>ps.setString(1, "1,2,3")</code>, o banco procura por um único registro cujo ID seja o texto literal "1,2,3". <i>Solução:</i> Gere pontos de interrogação dinâmicos conforme o tamanho da lista (<code>IN (?, ?, ?)</code>) ou passe um array SQL nativo com <code>conn.createArrayOf("INTEGER", array)</code>.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Usar <code>prepareStatement</code> e juntar o texto mesmo assim.</b> O nome do método não protege. Quem protege é o <code>?</code>.</li>
+              <li><b>Nome de coluna vindo do cliente.</b> O <code>?</code> serve só para valores. Para escolher a ordem, compare com uma lista de nomes permitidos.</li>
+              <li><b><code>getInt</code> em uma coluna vazia.</b> Ele devolve zero, e não <code>null</code>. Use <code>getObject("idade", Integer.class)</code>.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -5943,46 +5920,29 @@ ResultSet rs = ps.executeQuery();
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">PreparedStatement, ResultSet e Defesa Anti-SQLi</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>SQL Injection Morre no PreparedStatement</b>
-                    <p>PreparedStatement pré-compila a árvore sintática do comando no banco antes de receber os parâmetros. Os dados são passados como valores binários puros, tornando impossível alterar a semântica da query.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Cache de Planos de Execução</b>
-                    <p>Ao reutilizar a mesma estrutura SQL com placeholders '?', o motor do banco reaproveita o plano de execução compilado, economizando CPU e memória em milhões de chamadas idênticas.</p>
+                    <b>SQL injection</b>
+                    <p>Um texto digitado que o banco lê como comando.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Gestão Estrita de Recursos</b>
-                    <p>Connection, PreparedStatement e ResultSet abrem cursores e alocam buffers no banco. Devem ser sempre encapsulados em try-with-resources ordenado para evitar vazamento de cursores.</p>
+                    <b>O <code>?</code></b>
+                    <p>Manda a consulta e o valor separados.</p>
                   </div>
                 </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Vulnerabilidade Número 1 da OWASP (SQL Injection):</b>
-                    <p>Nunca, sob hipótese alguma, concatene strings para montar queries SQL: <code>"SELECT * FROM usr WHERE email = '" + input + "'"</code>. Um usuário que envie <code>' OR '1'='1</code> ganha acesso irrestrito a todos os dados do banco de dados.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Em leitura de <code>ResultSet</code>, prefira referenciar colunas pelo nome do campo (<code>rs.getString("email")</code>) em vez de índice numérico ordinal (<code>rs.getString(2)</code>), garantindo que alterações na ordem das colunas da tabela não quebrem o código.</p>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>Só valores</b>
+                    <p>Nomes de tabela e coluna precisam de uma lista permitida.</p>
                   </div>
                 </div>
               </div>
@@ -6002,28 +5962,26 @@ ResultSet rs = ps.executeQuery();
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Considere os dois métodos de consulta a seguir implementados em um repositório legado:</p>
-                <pre class="te-code"><code>// Consulta 1
-String sql1 = "SELECT * FROM contas WHERE titular = '" + nome + "'";
-Statement st = conn.createStatement();
-ResultSet rs1 = st.executeQuery(sql1);
+                <p class="te-pergunta">No sistema de entregas, duas buscas recebem o nome digitado pelo cliente:</p>
+                <pre class="te-code"><code class="language-java">// busca 1
+conexao.createStatement().executeQuery(
+        "SELECT * FROM entregas WHERE cliente = '" + nome + "'");
 
-// Consulta 2
-String sql2 = "SELECT * FROM contas WHERE titular = ?";
-PreparedStatement ps = conn.prepareStatement(sql2);
-ps.setString(1, nome);
-ResultSet rs2 = ps.executeQuery();</code></pre>
-                <p class="te-instrucao">Por que a Consulta 2 é imune ao envio de 'José' OR '1'='1' como parâmetro 'nome'?</p>
+// busca 2
+var consulta = conexao.prepareStatement("SELECT * FROM entregas WHERE cliente = ?");
+consulta.setString(1, nome);
+consulta.executeQuery();</code></pre>
+                <p class="te-instrucao">Por que a segunda é segura?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="PreparedStatement não realiza sanitização por substituição de texto simples; ele vincula parâmetros no protocolo binário.">
-                    <span class="te-letter">A</span> O PreparedStatement remove aspas simples e caracteres especiais da string antes de realizar o envio da instrução SQL pela rede para execução no banco.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ele não apaga nada. Um cliente chamado D&#x27;Ávila é encontrado normalmente.">
+                    <span class="te-letter">A</span> O Java apaga as aspas do nome antes de enviar a consulta ao banco.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="No PreparedStatement a árvore sintática do SQL é compilada previamente pelo banco de dados. Os parâmetros vinculados via ps.setString() são interpretados exclusivamente como valores literais, impossibilitando a injeção de novas cláusulas lógicas.">
-                    <span class="te-letter">B</span> O banco compila o plano da consulta antes de receber os valores, tratando o parâmetro estritamente como dado literal.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="A consulta já está definida quando o valor é usado. Nada no nome pode mudá-la.">
+                    <span class="te-letter">B</span> O banco recebe a consulta e o nome separados, e o nome é só um valor.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Operadores booleanos são comandos válidos em SQL; a imunidade reside na separação entre parsing de código e dados.">
-                    <span class="te-letter">C</span> A conexão JDBC recusa automaticamente qualquer instrução enviada pela aplicação que contenha operadores booleanos.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Ele não procura palavras proibidas. `OR` é um comando comum e aparece em consultas legítimas.">
+                    <span class="te-letter">C</span> O banco recusa consultas que tenham a palavra <code>OR</code> dentro do nome.
                   </button>
                 </div>
 
@@ -6036,12 +5994,12 @@ ResultSet rs2 = ps.executeQuery();</code></pre>
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que acontece se uma aplicação abrir dezenas de PreparedStatement e ResultSet em um loop sem fechá-los?</p>
-                  <span class="tf-hint">Dica: Pense nos recursos alocados do lado do servidor do banco de dados (cursores) →</span>
+                  <p class="tf-pergunta">Como o <code>?</code> impede o SQL injection?</p>
+                  <span class="tf-hint">Dica: pense no formulário impresso →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">O banco de dados estoura o limite de cursores abertos por sessão (gerando o erro clássico <code>ORA-01000: maximum open cursors exceeded</code> no Oracle ou estouro de memória no PostgreSQL), travando novas consultas daquela conexão até que ela seja reiniciada.</p>
+                  <p class="tf-resposta">Ele envia a <b>consulta e o valor separados</b>. O que foi digitado é tratado sempre como <b>valor</b>, e nunca como comando.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -6057,76 +6015,70 @@ ResultSet rs2 = ps.executeQuery();</code></pre>
         <div class="th"><h3>Transações: ACID e a mesma Connection</h3><div class="badges"><span class="badge b-ess">essencial</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma transferência entre contas correntes executava o débito em uma conexão JDBC e o crédito em outra conexão sem compartilhar a mesma transação física. Uma queda de energia no data center exatamente entre as duas chamadas debitou R$ 50.000 da conta de origem sem creditar na de destino, gerando uma quebra de integridade contábil e auditoria regulatória.</p>
-        </div>
+            <p>Ao fechar uma compra, o OrderFlow grava o pedido e depois baixa o estoque. Um dia, o servidor reiniciou bem entre as duas gravações. O pedido existe, e o estoque não mudou. O sistema vendeu um produto que não tem. Como garantir que as duas aconteçam, ou nenhuma?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>Uma <b>Transação de Banco de Dados</b> é uma unidade lógica indivisível de trabalho que obedece às 4 propriedades <b>ACID</b>: <b>A</b>tomicidade (tudo ou nada), <b>C</b>onsistência (o banco sai de um estado válido e chega a outro estado válido), <b>I</b>solamento (operações concorrentes não enxergam dados intermediários sujos de outras transações) e <b>D</b>urabilidade (após o commit, os dados estão gravados permanentemente no log de transações WAL). E a regra da arquitetura JDBC: <b>uma transação vive estritamente amarrada à mesma Conexão física de banco</b>.</p>
-        </div>
+            <p>Colocando as duas em uma <b>transação</b>. Ela diz ao banco: "considere tudo isto uma coisa só".</p>
+            <p>No fim, você confirma com <b>commit</b>, e tudo passa a valer de uma vez. Se algo der errado, o <b>rollback</b> desfaz, como se nada tivesse sido feito. Se o servidor cair no meio, o banco desfaz sozinho.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A transferência PIX entre dois bancos.</b> Uma transferência bancária de R$ 500 envolve duas etapas obrigatórias: 1. Debitar R$ 500 da Conta A; 2. Creditar R$ 500 na Conta B. Se a energia acabar ou o servidor travar exatamente entre o passo 1 e o passo 2, o dinheiro não pode sumir no limbo (quebra de atomicidade). Ou os dois passos acontecem com sucesso (<code>commit</code>), ou tudo volta ao estado anterior como se nada tivesse acontecido (<code>rollback</code>).</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> É a troca em uma loja. Você entrega o dinheiro, e a pessoa entrega o produto. Se um dos dois desiste, cada um fica com o que tinha. Ninguém sai sem o dinheiro e sem o produto.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>O banco promete quatro coisas em uma transação, conhecidas pela sigla <b>ACID</b>:</p>
             <ul>
-              <li><b>Garantia de Não-Corrupção em Falhas:</b> Se qualquer erro acontecer no meio do processamento (uma exceção do Java, falha de rede, queda do processo), o banco desfaz todas as alterações pendentes daquela conexão.</li>
-              <li><b>Transacionalidade Declarativa com Spring (<code>@Transactional</code>):</b> Por baixo dos panos, o Spring abre a transação, amarra a conexão à thread corrente via <code>ThreadLocal</code>, executa seu código de negócio e dá <code>commit</code> ou <code>rollback</code> automaticamente se houver exceção.</li>
+              <li><b>Atomicidade:</b> tudo ou nada.</li>
+              <li><b>Consistência:</b> as regras do banco continuam valendo no fim.</li>
+              <li><b>Isolamento:</b> uma transação não atrapalha a outra. É o <a href="#g5">próximo assunto</a>.</li>
+              <li><b>Durabilidade:</b> o que foi confirmado continua lá, mesmo se faltar luz.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>O Perigo do <code>autoCommit = true</code> (Padrão do JDBC):</b> Por padrão, o JDBC comita cada instrução SQL individualmente de forma isolada. Se você executar 3 <code>UPDATEs</code>, eles viram 3 transações separadas sem atomicidade. Para ter transação de verdade, você deve desativar com <code>conn.setAutoCommit(false)</code>.</li>
-              <li><b>Conexões Múltiplas Quebram a Transação:</b> Se o método A pega uma conexão do pool e o método B pega outra conexão diferente, <b>eles estão em duas transações totalmente separadas</b>. O rollback de um não cancela o que o outro gravou.</li>
-            </ul>
+            <p>Porque erro no meio acontece: a rede falha, o servidor reinicia, uma regra recusa a segunda gravação. Sem transação, cada comando é confirmado sozinho, e o que ficou pela metade só aparece semanas depois, quando a conta não fecha.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>O padrão clássico e seguro de gerenciamento transacional em JDBC Puro:</p>
-          <pre><code>try (Connection conn = dataSource.getConnection()) {
-    // 1. DESATIVA o auto-commit para iniciar a transação atômica manual
-    conn.setAutoCommit(false);
+            <p>Com o Spring, uma anotação cuida de tudo:</p>
+            <pre><code class="language-java">@Service
+public class CompraService {
+    private final PedidoRepository pedidos;
+    private final EstoqueRepository estoque;
 
-    try (PreparedStatement ps1 = conn.prepareStatement("UPDATE contas SET saldo = saldo - ? WHERE id = ?");
-         PreparedStatement ps2 = conn.prepareStatement("UPDATE contas SET saldo = saldo + ? WHERE id = ?")) {
-        
-        // Operação 1: Débito
-        ps1.setBigDecimal(1, valor);
-        ps1.setLong(2, contaOrigemId);
-        ps1.executeUpdate();
+    public CompraService(PedidoRepository pedidos, EstoqueRepository estoque) {
+        this.pedidos = pedidos;
+        this.estoque = estoque;
+    }
 
-        // Operação 2: Crédito
-        ps2.setBigDecimal(1, valor);
-        ps2.setLong(2, contaDestinoId);
-        ps2.executeUpdate();
-
-        // 2. SUCESSO TOTAL: Grava tudo permanentemente no disco!
-        conn.commit();
-        System.out.println("Transferência concluída com sucesso!");
-
-    } catch (Exception e) {
-        // 3. FALHA: Desfaz tudo imediatamente, voltando as contas ao estado original!
-        conn.rollback();
-        log.error("Erro na transferência! Transação abortada.", e);
-        throw e;
-    } finally {
-        // 4. SEMPRE restaure o auto-commit antes de devolver a conexão ao pool!
-        conn.setAutoCommit(true);
+    @Transactional
+    public void comprar(Pedido pedido) {
+        pedidos.save(pedido);
+        estoque.baixar(pedido.produtoId(), pedido.quantidade());
     }
 }</code></pre>
-        </div>
+            <p>Se <code>baixar</code> lançar uma exceção, o pedido gravado antes é desfeito.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>Como o banco garante a <b>Durabilidade (D)</b> sem ficar lento:</p>
-          <p>O motor do banco não grava as alterações diretamente nas tabelas no disco durante o <code>commit</code> (isso seria muito lento por exigir I/O aleatório). Ele grava as operações sequencialmente em um arquivo binário contínuo chamado <b>Write-Ahead Log (WAL)</b> no disco com <code>fsync()</code>. Se o servidor queimar a placa-mãe um milissegundo após o commit, ao reiniciar, o motor lê o WAL e faz o <i>Crash Recovery</i> (REDO), aplicando as alterações gravadas e garantindo que nenhum dado comitado seja perdido.</p>
-        </div>
+            <p>O que o Spring faz em volta do método:</p>
+            <ol>
+              <li>Pega <b>uma</b> <a href="#g2">conexão</a> e desliga a confirmação automática.</li>
+              <li>Executa o método. As duas gravações usam essa mesma conexão.</li>
+              <li>Se terminou bem, chama <code>commit</code>.</li>
+              <li>Se saiu uma <code>RuntimeException</code>, chama <code>rollback</code>.</li>
+              <li>Devolve a conexão.</li>
+            </ol>
+            <p>A transação pertence à conexão. Se cada gravação usasse uma diferente, seriam duas transações, e uma não desfaria a outra.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -6136,23 +6088,28 @@ ResultSet rs2 = ps.executeQuery();</code></pre>
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <p>Como o <b>Spring <code>@Transactional</code></b> gerencia a conexão nos bastidores:</p>
-          <pre><code>// O Spring utiliza um ThreadLocal: TransactionSynchronizationManager
-// 1. O Proxy intercepta o método anotado com @Transactional
-// 2. Pede uma conexão ao DataSource e faz conn.setAutoCommit(false)
-// 3. Registra a conexão no ThreadLocal da thread corrente
-// 4. Todos os Repositories invocados dentro do método usam essa MESMA conexão
-// 5. Se o método terminar sem erro: conn.commit()
-// 6. Se lançar RuntimeException: conn.rollback()
-// 7. Limpa o ThreadLocal e devolve a conexão ao pool</code></pre>
-        </div>
+            <p>Sem o Spring, você escreve os mesmos passos:</p>
+            <pre><code class="language-java">try (Connection conexao = dataSource.getConnection()) {
+    conexao.setAutoCommit(false);
+    try {
+        gravarPedido(conexao, pedido);
+        baixarEstoque(conexao, pedido);
+        conexao.commit();
+    } catch (Exception e) {
+        conexao.rollback();
+        throw e;
+    }
+}</code></pre>
+            <p>Repare que a conexão é passada para os dois métodos.</p>
+          </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>A Pegadinha do <code>@Transactional</code> com Chamada Interna (Self-Invocation):</b> Em Spring, chamar um método <code>@Transactional</code> a partir de outro método <i>dentro da mesma classe</i> (ex: <code>this.salvar()</code>). Como a chamada é direta na instância <code>this</code> e não passa pelo Proxy do Spring, <b>a anotação é completamente ignorada e o código roda sem transação</b>. <i>Solução:</i> Mova o método transacional para outra classe de serviço ou injete a si mesmo.</li>
-            <li><b>Rollback apenas para RuntimeException por Padrão:</b> Por padrão, o Spring <code>@Transactional</code> <b>só faz rollback para subclasses de <code>RuntimeException</code></b>. Se o seu método lançar uma <i>Checked Exception</i> (como <code>IOException</code> ou <code>SQLException</code>), o Spring comita a transação mesmo com erro. <i>Solução:</i> Especifique sempre: <code>@Transactional(rollbackFor = Exception.class)</code>.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Chamar outro serviço no meio.</b> Enquanto espera a transportadora responder, a transação segura uma conexão e as linhas que alterou. Chame antes ou depois.</li>
+              <li><b>Chamar o método de dentro da própria classe.</b> <code>this.comprar(...)</code> não passa pelo Spring, e a anotação não tem efeito.</li>
+              <li><b>Exceção checked.</b> Por padrão, ela não desfaz nada no Spring. Use <code>@Transactional(rollbackFor = Exception.class)</code>.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -6160,46 +6117,29 @@ ResultSet rs2 = ps.executeQuery();</code></pre>
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Transações ACID e Ciclo de Conexão</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>A Regra da Mesma Conexão</b>
-                    <p>Em JDBC puro, uma transação existe exclusivamente no escopo de uma única java.sql.Connection. Todos os comandos da transação devem trafegar pelo mesmo socket e conexão.</p>
+                    <b>Tudo ou nada</b>
+                    <p>As gravações valem juntas ou não valem.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Controle Manual de Commit e Rollback</b>
-                    <p>Desative o modo automático com conn.setAutoCommit(false). Execute os comandos de escrita e finalize com conn.commit(). No bloco catch, execute conn.rollback().</p>
+                    <b>Uma conexão</b>
+                    <p>A transação vive dentro dela.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Como o @Transactional Funciona</b>
-                    <p>Frameworks como o Spring interceptam o método via Proxy AOP, pegam uma conexão do pool, associam-na à thread atual via ThreadLocal e gerenciam o commit/rollback automaticamente.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Transações Longas Derrubam o Banco (Long-Running Transactions):</b>
-                    <p>Nunca faça chamadas HTTP externas ou processamento pesado de arquivos dentro de um bloco <code>@Transactional</code>. Enquanto o método executa a chamada de rede lenta, a conexão do pool e os locks de linha do banco permanecem travados, enfileirando todas as outras operações do sistema.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Mantenha transações o mais curtas e cirúrgicas possível: prepare os dados na memória primeiro, chame APIs externas fora da transação, e abra a transação apenas no milissegundo de gravar no banco.</p>
+                    <b>Curta</b>
+                    <p>Só o que é do banco. Nada de esperar outros serviços.</p>
                   </div>
                 </div>
               </div>
@@ -6219,27 +6159,23 @@ ResultSet rs2 = ps.executeQuery();</code></pre>
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um desenvolvedor implementou um método de checkout com a anotação @Transactional do Spring:</p>
-                <pre class="te-code"><code>@Transactional
-public void finalizarPedido(Pedido pedido) {
-    pedidoRepository.salvar(pedido); // 1. Grava no banco e adquire locks de estoque
-    
-    // 2. Chamada de rede externa para API da transportadora (demora 8 segundos!)
-    transportadoraClient.agendarEntrega(pedido); 
-    
-    notificadorEmail.enviarConfirmacao(pedido); // 3. Envio de email externo
+                <p class="te-pergunta">O sistema de entregas tem este método. Com 50 clientes ao mesmo tempo, faltam conexões com o banco:</p>
+                <pre class="te-code"><code class="language-java">@Transactional
+public void agendar(Entrega entrega) {
+    repo.save(entrega);
+    transportadora.reservar(entrega); // chama outro serviço, leva 8 segundos
 }</code></pre>
-                <p class="te-instrucao">Sob carga de 50 requisições simultâneas, o banco de dados colapsou por falta de conexões no HikariCP. Qual o erro arquitetural evidente?</p>
+                <p class="te-instrucao">Qual é a causa principal?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Embora threads assíncronas ajudem, o problema arquitetural é manter a conexão JDBC presa aguardando resposta de rede.">
-                    <span class="te-letter">A</span> O envio de email necessitava ser marcado como @Async para rodar em thread separada do pool web.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Cinquenta gravações simples são pouco para um banco. O tempo está na outra linha.">
+                    <span class="te-letter">A</span> O <code>save</code> grava uma entrega por vez, e o banco não acompanha 50 juntas.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Chamadas HTTP para envio de email não são recursos gerenciados por transações de banco XA.">
-                    <span class="te-letter">B</span> O Spring Boot proíbe integração com provedores de email em transações sem protocolo de Two-Phase Commit.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="É o contrário: ele usa uma só, do começo ao fim. E esse é o problema aqui.">
+                    <span class="te-letter">B</span> O <code>@Transactional</code> abre uma conexão nova para cada linha do método.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Conexões de banco devem permanecer abertas pelo tempo necessário para operações SQL. Executar chamadas HTTP externas dentro de @Transactional bloqueia conexões do pool, causando rápido esgotamento sob concorrência.">
-                    <span class="te-letter">C</span> Chamadas de rede lentas dentro de @Transactional prendem a conexão do pool HikariCP durante segundos, provocando esgotamento de conexões; mova I/O externo para fora da transação.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Tire a chamada de dentro da transação. A conexão será usada só durante o `save`.">
+                    <span class="te-letter">C</span> A conexão fica presa por 8 segundos, esperando a transportadora.
                   </button>
                 </div>
 
@@ -6252,12 +6188,12 @@ public void finalizarPedido(Pedido pedido) {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Por padrão, para quais tipos de exceção o Spring executa o rollback automático em métodos anotados com '@Transactional'?</p>
-                  <span class="tf-hint">Dica: Pense na diferença entre Checked e Unchecked Exceptions →</span>
+                  <p class="tf-pergunta">O que uma transação garante?</p>
+                  <span class="tf-hint">Dica: pense na troca de dinheiro por produto →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Por padrão, o Spring executa rollback automático <strong>apenas para RuntimeException (Unchecked) e Errors</strong>. Se uma <code>Checked Exception</code> (como <code>IOException</code> ou <code>SQLException</code>) for lançada e não mapeada, o Spring não faz rollback. Para forçar rollback em todas, configure: <code>@Transactional(rollbackFor = Exception.class)</code>.</p>
+                  <p class="tf-resposta">Que um grupo de gravações acontece <b>por inteiro ou não acontece</b>. O <code>commit</code> confirma, e o <code>rollback</code> desfaz.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -6273,63 +6209,62 @@ public void finalizarPedido(Pedido pedido) {
         <div class="th"><h3>Isolamento, locks e o lost update</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">concorrência</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Dois compradores clicaram no mesmo milissegundo para adquirir a última unidade de um produto em promoção sob o nível de isolamento padrão <code>Read Committed</code>. Ambos leram estoque igual a 1, subtraíram 1 e gravaram 0, vendendo a mesma mercadoria duas vezes (Lost Update). O problema foi mitigado com lock pessimista (<code>SELECT FOR UPDATE</code>) na linha do produto.</p>
-        </div>
+            <p>Resta uma caneca no estoque do OrderFlow. Duas pessoas clicam em comprar no mesmo instante. O sistema lê o estoque para as duas: 1. Para as duas, subtrai e grava zero. As duas compras são confirmadas, e só existe uma caneca. Cada passo estava certo. Onde está o erro?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b>Nível de Isolamento (Isolation Level)</b> de uma transação define o grau de proteção e visibilidade entre transações que estão operando concorrentemente sobre as mesmas linhas no banco de dados. Ele previne 3 fenômenos clássicos de corrupção: <b>Dirty Read</b> (leitura de dados não comitados de outra transação que pode sofrer rollback), <b>Non-Repeatable Read</b> (ler a mesma linha duas vezes na mesma transação e receber valores diferentes porque outra transação alterou e comitou no meio) e <b>Phantom Read</b> (novas linhas surgirem em uma busca por faixa porque outra transação inseriu novos dados).</p>
-        </div>
+            <p>No tempo entre <b>ler</b> e <b>gravar</b>. A segunda pessoa leu o estoque antes de a primeira gravar, e decidiu com um valor que já estava velho. Isso se chama <b>lost update</b>, ou atualização perdida.</p>
+            <p>Há três jeitos de evitar: mudar o valor em um passo só, travar a linha enquanto decide ou perceber na hora de gravar que ela mudou.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>A compra da última poltrona do avião no site de passagens.</b> Imagine que resta apenas 1 assento na janela para o voo de Paris. Dois passageiros (duas threads concorrentes) abrem o aplicativo no mesmo segundo. O Passageiro A lê o saldo de assentos (resta 1) e o Passageiro B lê o mesmo saldo (resta 1). Ambos clicam em "Comprar". Se não houver controle de concorrência com locks, o Passageiro B sobrescreve a compra do Passageiro A (o <b>Lost Update</b>). O voo foi vendido duas vezes para duas pessoas diferentes que vão brigar na porta do avião.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Duas pessoas editam o mesmo papel, cada uma com uma cópia. A que devolve por último apaga o trabalho da outra. Para evitar, você pode deixar só uma pegar o papel por vez, ou conferir se ele mudou antes de aceitar a devolução.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Qual usar:</p>
             <ul>
-              <li><b>Lock Otimista (Optimistic Locking com <code>@Version</code>):</b> A melhor escolha para 90% das aplicações web. Não trava o banco com locks; usa uma coluna inteira de versão. Ao atualizar, verifica: <code>WHERE id = ? AND versao = ?</code>. Se outra transação alterou antes, a versão mudou e o JPA lança <code>OptimisticLockException</code> para você avisar o usuário amigavelmente.</li>
-              <li><b>Lock Pessimista (Pessimistic Locking com <code>SELECT FOR UPDATE</code>):</b> Essencial para operações críticas de alta disputa (como débito de saldo bancário e assentos de cinema). Trava a linha fisicamente no banco com lock exclusivo (Exclusive Lock): outra transação que tente alterar a linha, ou lê-la também com <code>FOR UPDATE</code>, espera a primeira terminar. Um <code>SELECT</code> comum continua lendo a última versão confirmada.</li>
+              <li><b>Um passo só:</b> quando a mudança é uma conta, como tirar 1 do estoque. É a primeira opção.</li>
+              <li><b>Conferir a versão (otimista):</b> quando quase nunca há disputa, como editar um cadastro.</li>
+              <li><b>Travar a linha (pessimista):</b> quando a disputa é grande e a decisão precisa de várias leituras.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>O Trade-Off Universal: Isolamento vs Throughput:</b> Quanto mais alto o nível de isolamento (ex: <code>SERIALIZABLE</code>), menos concorrência o banco aguenta. Alguns bancos pagam com mais locks e risco de deadlock; o PostgreSQL detecta o conflito e aborta uma das transações, que você precisa repetir. O equilíbrio padrão do mercado adotado por PostgreSQL e Oracle é <b><code>READ COMMITTED</code></b>.</li>
-            </ul>
+            <p>Porque esse erro não aparece nos testes. Com uma pessoa por vez, tudo funciona. Ele surge na promoção, com muita gente no mesmo produto. E uma transação comum <b>não</b> resolve: no nível padrão do PostgreSQL, as duas leem o mesmo 1.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Os 4 Níveis de Isolamento ANSI SQL e os dois tipos de Lock:</p>
-          <ul>
-            <li><b>READ UNCOMMITTED:</b> O mais baixo. Permite Dirty Reads (quase nunca usado).</li>
-            <li><b>READ COMMITTED (Padrão):</b> Só enxerga dados já comitados. Previne Dirty Read.</li>
-            <li><b>REPEATABLE READ:</b> Garante que se você ler uma linha, ela terá sempre o mesmo valor até o fim da transação. Previne Non-Repeatable Read.</li>
-            <li><b>SERIALIZABLE:</b> O mais estrito. Executa transações como se fossem estritamente uma após a outra em fila indiana.</li>
-          </ul>
-          <pre><code>// 1. Lock Otimista em Entidades JPA/Hibernate:
-@Entity
-public class Produto {
-    @Id private Long id;
-    private int estoque;
-
-    @Version // O Hibernate controla o incremento automático a cada UPDATE!
-    private Long versao;
-}
-
-// 2. Lock Pessimista com PreparedStatement / SQL Puro:
-String sql = "SELECT saldo FROM contas WHERE id = ? FOR UPDATE";
-// O banco bloqueia a linha imediatamente até o commit/rollback!</code></pre>
-        </div>
+            <p>Para o estoque, deixe o banco fazer a conta e a conferência juntas:</p>
+            <pre><code class="language-java">@Modifying
+@Query("""
+        UPDATE Produto p SET p.estoque = p.estoque - 1
+        WHERE p.id = :id AND p.estoque &gt; 0
+        """)
+int baixar(@Param("id") Long id);</code></pre>
+            <pre><code class="language-java">if (produtos.baixar(id) == 0) {
+    throw new SemEstoque(id);
+}</code></pre>
+            <p>O número devolvido é a quantidade de linhas alteradas. Zero significa que não havia mais nenhuma.</p>
+          </div>
             <div class="pilar-card p-funciona">
-          <div class="pilar-header"><b>Como funciona por baixo dos panos (MVCC)</b></div>
-          <p>Como bancos modernos (PostgreSQL / MySQL InnoDB) implementam isolamento sem travar leituras:</p>
-          <p>Eles utilizam <b>MVCC (Multi-Version Concurrency Control)</b>. Quando você executa um <code>UPDATE</code>, o banco <b>não sobrescreve</b> a linha antiga no disco. Ele cria uma nova versão da linha com o número da transação atual (<code>xmin</code> / <code>xmax</code>). Transações de leitura continuam lendo a versão antiga com um <i>Snapshot Isolation</i> sem travar. <b>Leitores não bloqueiam escritores, e escritores não bloqueiam leitores.</b> As versões mortas antigas são limpas em segundo plano pelo processo de <code>VACUUM</code> do PostgreSQL.</p>
-        </div>
+          <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
+            <p>As duas compras, com esse comando:</p>
+            <ol>
+              <li>As duas chegam juntas ao banco.</li>
+              <li>O banco deixa uma alterar a linha. A outra <b>espera</b>.</li>
+              <li>A primeira confirma: o estoque vai a 0.</li>
+              <li>A segunda continua e confere de novo: o estoque é maior que zero? Não.</li>
+              <li>Ela altera zero linhas, e o sistema avisa que acabou.</li>
+            </ol>
+            <p>No jeito antigo, a conferência era feita no Java, com um valor lido antes da espera.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -6339,34 +6274,38 @@ String sql = "SELECT saldo FROM contas WHERE id = ? FOR UPDATE";
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Lost Update (Sem Lock)</div>
-              <pre><code>// Thread 1 e Thread 2 lêem saldo = 100 ao mesmo tempo
-BigDecimal saldo = repo.buscarSaldo(contaId);
-saldo = saldo.subtract(saque); // 100 - 50 = 50
-repo.atualizarSaldo(contaId, saldo);
-// Thread 2 grava 50 por cima do valor da Thread 1!
-// R$ 50 de saque foram perdidos no ar!</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Atualização Atômica ou Lock Pessimista</div>
-              <pre><code>// Opção A: Atualização atômica direta no banco
-String sql = "UPDATE contas SET saldo = saldo - ? WHERE id = ? AND saldo >= ?";
-int afetados = jdbcTemplate.update(sql, saque, contaId, saque);
-if (afetados == 0) {
-    throw new SaldoInsuficienteException("Saldo insuficiente ou concorrência!");
-}</code></pre>
+            <p>As outras duas opções, com JPA:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Otimista: confere a versão</div><pre><code class="language-java">@Entity
+class Produto {
+    @Id Long id;
+    int estoque;
+
+    @Version
+    long versao;
+}
+// se mudou desde a leitura,
+// a gravação falha, e você
+// decide se tenta de novo</code></pre></div>
+              <div class="depois"><div class="lab">Pessimista: trava a linha</div><pre><code class="language-java">@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("""
+    SELECT p FROM Produto p
+    WHERE p.id = :id
+    """)
+Optional&lt;Produto&gt; travar(
+        @Param("id") Long id);
+// quem mais quiser travar
+// espera a transação acabar</code></pre></div>
             </div>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>Deadlock de Banco de Dados por Inversão de Ordem de Locks:</b> A Transação 1 atualiza a Conta A e tenta atualizar a Conta B. Simultaneamente, a Transação 2 atualizou a Conta B e tenta atualizar a Conta A. Ambas ficam travadas esperando o lock uma da outra para sempre. O banco detecta o ciclo após alguns segundos e mata uma delas com <code>DeadlockException</code>. <i>Solução:</i> <b>Sempre adquira locks na mesma ordem canônica e previsível</b> (ex: sempre ordene os IDs antes de travar: <code>ORDER BY id ASC</code>).</li>
-            <li><b>Lock Pessimista sem Timeout (Gargalo de Fila Infinita):</b> Fazer <code>SELECT FOR UPDATE</code> puro. Se a transação demorar, todas as outras requisições do sistema empilham esperando a trava sem desistir, saturando o pool HikariCP. <i>Solução:</i> Use sempre <code>SELECT FOR UPDATE NOWAIT</code> ou <code>SKIP LOCKED</code> para pular registros já travados (ideal para filas de mensageria em banco de dados).</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Travar em ordens diferentes.</b> Uma compra trava A e quer B. Outra trava B e quer A. Nenhuma anda: é um <b>deadlock</b>. O banco cancela uma. Trave sempre na mesma ordem, como do menor código para o maior.</li>
+              <li><b>Usar <code>synchronized</code> no Java.</b> Ele só vale dentro de um servidor. Com dois, cada um tem a sua trava.</li>
+              <li><b>Não tratar a falha do otimista.</b> O conflito vira exceção. Alguém precisa tentar de novo ou avisar.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -6374,46 +6313,29 @@ if (afetados == 0) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">Isolamento, Concorrência e Lost Update</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>Níveis de Isolamento ANSI SQL</b>
-                    <p>Read Uncommitted (permite dirty read) → Read Committed (padrão) → Repeatable Read (bloqueia leituras não-repetíveis) → Serializable (isolamento perfeito, alto custo de locks).</p>
+                    <b>Atualização perdida</b>
+                    <p>Duas leem o mesmo valor, e uma apaga a mudança da outra.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>O Fenômeno do Lost Update</b>
-                    <p>Duas transações leem o saldo de R$ 100 ao mesmo tempo. Transação A debita 20 (salva 80); Transação B debita 30 (salva 70). A gravação de B sobrescreve a de A, e o débito de R$ 20 simplesmente desaparece.</p>
+                    <b>Primeira opção</b>
+                    <p>Um <code>UPDATE</code> que confere e muda no mesmo passo.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Lock Otimista vs Lock Pessimista</b>
-                    <p>Otimista: checa coluna @Version na gravação (ideal para pouca concorrência de escrita). Pessimista: SELECT ... FOR UPDATE trava o registro no banco imediatamente (ideal para concorrência violenta).</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>A armadilha do Lost Update Silencioso:</b>
-                    <p>Executar <code>conta.setSaldo(conta.getSaldo() - 10)</code> e chamar <code>repo.save(conta)</code> em ambiente web concorrente sem lock otimista ou pessimista causará perda real de dinheiro da empresa em dias de pico.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Em tabelas críticas com concorrência moderada, adicione uma coluna <code>@Version Long version</code>. Em sistemas de ingressos ou saldo bancário com centenas de cliques no mesmo registro, use Lock Pessimista (<code>LockModeType.PESSIMISTIC_WRITE</code>) para serializar o acesso na linha.</p>
+                    <b>Outras</b>
+                    <p><code>@Version</code> percebe a mudança, e o lock faz esperar.</p>
                   </div>
                 </div>
               </div>
@@ -6433,25 +6355,27 @@ if (afetados == 0) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Dois clientes clicam simultaneamente para comprar o último assento disponível de um show. As duas requisições leem que o assento está 'LIVRE' no mesmo instante e ambas tentam confirmar a compra:</p>
-                <pre class="te-code"><code>// Código sem controle de concorrência
-Assento assento = assentoRepo.findById(id); // Ambas as threads leem status LIVRE
-if (assento.isLivre()) {
-    assento.setStatus("OCUPADO");
-    assento.setClienteId(clienteAtual);
-    assentoRepo.save(assento); // Ambas gravam com sucesso! Assento vendido duas vezes!
+                <p class="te-pergunta">O sistema de entregas reserva horários. Dois clientes pegaram o mesmo:
+
+
+
+O sistema roda em três servidores.</p>
+                <pre class="te-code"><code class="language-java">Horario h = repo.findById(id).orElseThrow();
+if (h.livre()) {
+    h.reservar(cliente);
+    repo.save(h);
 }</code></pre>
-                <p class="te-instrucao">Qual estratégia com JPA/Hibernate impede essa venda duplicada de forma robusta e atômica?</p>
+                <p class="te-instrucao">O que impede a reserva dupla?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Para prevenir Lost Update, o Lock Otimista (@Version) detecta conflitos no momento do commit abortando com OptimisticLockException, enquanto o Lock Pessimista (PESSIMISTIC_WRITE) bloqueia o registro diretamente no banco.">
-                    <span class="te-letter">A</span> Adicionar campo @Version para Lock Otimista ou usar Lock Pessimista com 'SELECT ... FOR UPDATE' para serializar a compra.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="Quando a segunda tenta gravar, a versão já é outra. O sistema avisa o cliente que o horário foi ocupado.">
+                    <span class="te-letter">A</span> Um campo <code>@Version</code> no horário, que faz a segunda gravação falhar.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Travas em nível de JVM sincronizam apenas a mesma instância e falham completamente em ambientes distribuídos com múltiplos pods.">
-                    <span class="te-letter">B</span> Marcar o método do Controller com synchronized para serializar as requisições concorrentes que tentam reservar o assento.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Só funciona dentro de um servidor. Aqui são três, e cada um deixaria passar um cliente.">
+                    <span class="te-letter">B</span> A palavra <code>synchronized</code> no método, para atender um cliente por vez.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="O nível Read Uncommitted piora a inconsistência ao permitir leituras sujas de dados não confirmados.">
-                    <span class="te-letter">C</span> Configurar o nível de isolamento da transação no banco de dados para READ_UNCOMMITTED para evitar bloqueios de leitura.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O objeto já está na memória, e a conferência veria o mesmo valor. O espaço entre ler e gravar continuaria.">
+                    <span class="te-letter">C</span> Um segundo <code>if (h.livre())</code> logo antes do <code>save</code>, para conferir de novo.
                   </button>
                 </div>
 
@@ -6464,12 +6388,12 @@ if (assento.isLivre()) {
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que é 'Dirty Read' (Leitura Suja) em bancos de dados relacionais?</p>
-                  <span class="tf-hint">Dica: Pense em uma transação lendo dados que ainda não sofreram commit e que podem sofrer rollback →</span>
+                  <p class="tf-pergunta">O que é um lost update?</p>
+                  <span class="tf-hint">Dica: pense nas duas cópias do mesmo papel →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Ocorre quando uma transação <strong>lê dados que foram modificados por outra transação que ainda não efetuou o commit</strong>. Se a transação que modificou os dados sofrer um rollback em seguida, a primeira transação operou com dados fantasmas que nunca existiram oficialmente no banco.</p>
+                  <p class="tf-resposta">Duas pessoas <b>leem o mesmo valor</b> e gravam em seguida, e uma <b>apaga a mudança da outra</b>.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -6485,65 +6409,67 @@ if (assento.isLivre()) {
         <div class="th"><h3>Batch, streaming e paginação por keyset</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-prof">volume</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma tela de auditoria permitia navegar até a página 20.000 de logs usando <code>OFFSET 1000000 LIMIT 50</code>. O banco de dados precisava ler e descartar 1 milhão de tuplas no disco antes de retornar as 50 linhas, levando 18 segundos por requisição. A migração para Keyset Pagination (<code>WHERE id > :ultimoId LIMIT 50</code>) reduziu o tempo de consulta para 4 milissegundos constante.</p>
-        </div>
+            <p>O OrderFlow precisa trazer um milhão de clientes de um sistema antigo. O código grava um por um, e a estimativa é de quase uma hora. Cada gravação leva só 3 milissegundos, e o banco está quase parado. Se ninguém está ocupado, para onde vai o tempo?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O conjunto de técnicas de alta escala do JDBC para processamento de grandes massas de dados é composto por: <b>JDBC Batching</b> (agrupar dezenas de operações de inserção ou atualização para enviá-las em um único pacote de rede ao banco via <code>addBatch()</code>), <b>ResultSet Streaming</b> (consumir milhões de linhas sem carregar tudo no Heap da JVM) e <b>Paginação por Keyset (Seek Method)</b> (paginar navegando pelo último identificador ordenado visto, eliminando a lentidão da cláusula <code>OFFSET</code>).</p>
-        </div>
+            <p>Para o caminho. Cada gravação vai até o banco e volta antes de a próxima começar. São um milhão de viagens.</p>
+            <p>A saída é mandar várias de uma vez. Isso se chama <b>batch</b>, ou lote: o programa junta 500 clientes e faz <b>uma</b> viagem. Um milhão vira 2.000.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O caminhão de entrega de tijolos vs ir de bicicleta levar 1 tijolo por viagem.</b> Inserir 10.000 linhas no banco chamando <code>executeUpdate()</code> uma por uma dentro de um loop é como construir uma casa levando 1 tijolo de cada vez na garupa da bicicleta: você faz 10.000 viagens de ida e volta pelo trânsito da cidade (10.000 round-trips de rede TCP). Usar <b>JDBC Batch</b> é encher a caçamba de um caminhão com 1.000 tijolos de uma vez (uma única viagem de rede) e descarregar no canteiro de obras. A inserção passa de 2 minutos para 200 milissegundos.</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Para mudar de casa, você não leva um livro por vez. Enche a caixa e faz uma viagem. A distância é a mesma, e o que muda é quanto vai em cada uma.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>A mesma ideia vale nos dois sentidos:</p>
             <ul>
-              <li><b>Cargas Massivas e Migrações (ETL):</b> Importar arquivos de clientes ou conciliações com milhões de registros em segundos sem sobrecarregar a rede.</li>
-              <li><b>APIs de Paginação Rápida em Tabelas Gigantes:</b> Substituir a degradação de <code>LIMIT 50 OFFSET 500000</code> pela paginação por chave <code>WHERE id > :ultimoId ORDER BY id ASC LIMIT 50</code>.</li>
+              <li><b>Gravar muito:</b> em lotes.</li>
+              <li><b>Ler muito:</b> aos poucos, sem trazer tudo para a memória.</li>
+              <li><b>Mostrar em páginas:</b> só a próxima, sem percorrer as anteriores.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>O custo potencial do OFFSET grande:</b> o banco precisa computar as linhas descartadas, e isso pode tornar páginas profundas mais caras; o plano, índices, filtros e dados influenciam o custo. Paginação por keyset evita percorrer um prefixo grande quando há índice compatível, mas costuma ter custo de busca indexada mais leitura da página — não O(1) universal — e exige ordenação estável.</li>
-            </ul>
+            <p>Porque código que funciona com mil linhas pode ser inviável com um milhão, sem dar nenhum erro. O sinal é este: o banco parado, o programa parado, e a tarefa demorando.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Inserção em Batch com JDBC Puro com corte de lotes (Chunking):</p>
-          <pre><code>String sql = "INSERT INTO itens_pedido (pedido_id, sku, quantidade, preco) VALUES (?, ?, ?, ?)";
+            <p>Com JDBC, junte com <code>addBatch</code> e envie com <code>executeBatch</code>:</p>
+            <pre><code class="language-java">String sql = "INSERT INTO clientes (nome, email) VALUES (?, ?)";
 
-try (PreparedStatement ps = conn.prepareStatement(sql)) {
-    int contadorLote = 0;
+try (PreparedStatement gravar = conexao.prepareStatement(sql)) {
+    int juntos = 0;
+    for (Cliente c : clientes) {
+        gravar.setString(1, c.nome());
+        gravar.setString(2, c.email());
+        gravar.addBatch();
 
-    for (Item item : itens) {
-        ps.setLong(1, item.pedidoId());
-        ps.setString(2, item.sku());
-        ps.setInt(3, item.quantidade());
-        ps.setBigDecimal(4, item.preco());
-        
-        ps.addBatch(); // Acumula no buffer do driver em memória
-        contadorLote++;
-
-        // Despacha em blocos de 500 para não saturar a memória do driver
-        if (contadorLote % 500 == 0) {
-            ps.executeBatch(); // Dispara o lote de uma vez pela rede!
+        if (++juntos % 500 == 0) {
+            gravar.executeBatch();
         }
     }
-    ps.executeBatch(); // Executa o que sobrou no lote final
+    gravar.executeBatch(); // o que sobrou
 }</code></pre>
-        </div>
+            <p>No PostgreSQL, acrescente <code>reWriteBatchedInserts=true</code> ao endereço do banco. O driver passa a juntar várias linhas em um só comando.</p>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>O parâmetro crucial do PostgreSQL JDBC: <code>reWriteBatchedInserts=true</code>:</p>
-          <p>Por padrão, mesmo que você use <code>addBatch()</code>, o driver do PostgreSQL ainda envia múltiplos comandos <code>INSERT INTO ...; INSERT INTO ...;</code> separados no fluxo TCP. Ao adicionar o parâmetro <b><code>reWriteBatchedInserts=true</code></b> na URL JDBC de conexão, o driver reescreve automaticamente as instruções em memória para um único comando multi-linhas consolidado: <code>INSERT INTO itens (...) VALUES (...), (...), (...);</code>. Isso reduz o overhead de parse no motor do banco em até 4 vezes.</p>
-        </div>
+            <p>A segunda parte do problema é mostrar páginas. O jeito comum é <code>OFFSET</code>, que pula linhas:</p>
+            <ol>
+              <li>A tela pede a página 5.000, com 20 clientes.</li>
+              <li>O banco lê 100.000 linhas, na ordem.</li>
+              <li>Joga fora 99.980.</li>
+              <li>Devolve 20.</li>
+            </ol>
+            <p>Quanto mais longe a página, mais ele lê à toa. A alternativa é dizer <b>onde você parou</b>: "os 20 depois do cliente 48.213". Com um <a href="#g1">índice</a>, o banco vai direto. Isso se chama <b>keyset</b>.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -6553,33 +6479,28 @@ try (PreparedStatement ps = conn.prepareStatement(sql)) {
        <div class="cs-title"><b>Exemplos práticos: Keyset Pagination</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">Paginação Lenta por OFFSET (Mata o Banco)</div>
-              <pre><code>-- Na página 5.000: O banco lê 100.000 linhas no disco!
-SELECT id, nome FROM clientes 
-ORDER BY id ASC 
-LIMIT 20 OFFSET 100000;
--- Tempo de resposta: 4.5 segundos!</code></pre>
+            <p>A mesma página, nos dois jeitos:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">Pula as anteriores</div><pre><code class="language-sql">SELECT id, nome
+FROM clientes
+ORDER BY id
+LIMIT 20 OFFSET 99980;</code></pre></div>
+              <div class="depois"><div class="lab">Continua de onde parou</div><pre><code class="language-sql">SELECT id, nome
+FROM clientes
+WHERE id &gt; 48213
+ORDER BY id
+LIMIT 20;</code></pre></div>
             </div>
-            <div class="depois">
-              <div class="lab">Keyset Pagination (Seek Method Instantâneo)</div>
-              <pre><code>-- O banco faz um INDEX SEEK direto no índice da chave primária!
-SELECT id, nome FROM clientes 
-WHERE id > :ultimoIdVisto 
-ORDER BY id ASC 
-LIMIT 20;
--- Tempo de resposta: 2 milissegundos constantes!</code></pre>
-            </div>
+            <p>O segundo não permite ir direto à página 300, só à próxima. Para "carregar mais", é ideal. Para uma lista curta com números de página, o <code>OFFSET</code> está bom.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>Lotes de Batch Grandes Demais (Heap OutOfMemoryError no Driver):</b> Tentar acumular 100.000 instruções no <code>addBatch()</code> sem chamar <code>executeBatch()</code> intermediário. O driver JDBC armazena os parâmetros em arrays de objetos no Heap; um lote desproporcional consome toda a memória do pod e causa OOM na aplicação. <i>Regra:</i> Mantenha o tamanho do lote de batch entre <b>200 e 1.000 registros</b> por execução.</li>
-            <li><b>Keyset Pagination em Colunas com Valores Duplicados:</b> Tentar fazer keyset em colunas que não são estritamente únicas (ex: <code>WHERE data_criacao > :ultimaData</code>). Se houver 10 clientes criados no mesmo timestamp, ao passar para a próxima página alguns clientes serão pulados e sumirão da listagem. <i>Solução:</i> Use sempre uma chave composta para desempate: <code>WHERE (data_criacao, id) > (:ultimaData, :ultimoId)</code>.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b>Lote grande demais.</b> Com 100 mil de uma vez, tudo fica na memória até o envio. Fique entre algumas centenas e mil.</li>
+              <li><b>Continuar por uma coluna que se repete.</b> Se dois clientes têm a mesma data, um pode ser pulado. Use a data e o <code>id</code> juntos.</li>
+              <li><b>Esquecer a transação.</b> Se cada lote for confirmado sozinho e o programa cair no meio, parte entrou e parte não. Anote onde parou, para continuar dali.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -6587,46 +6508,29 @@ LIMIT 20;
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">JDBC Batching e Paginação por Keyset</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>O problema do OFFSET em Big Data</b>
-                    <p>OFFSET profundo exige computar as linhas ignoradas e pode ficar caro; o trabalho exato depende do plano e dos índices. Meça a consulta com <code>EXPLAIN (ANALYZE, BUFFERS)</code> usando dados representativos.</p>
+                    <b>Lote</b>
+                    <p>Várias gravações em uma viagem só.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>Paginação por Keyset (Cursor-Based)</b>
-                    <p><code>WHERE id &gt; :ultimoId ORDER BY id LIMIT 50</code> pode fazer uma busca por faixa em índice compatível e ler a próxima página, sem descartar todas as linhas anteriores. Custo e latência dependem do índice, filtro, distribuição, tamanho da página e concorrência; cursor também exige uma ordenação estável e não oferece salto arbitrário barato.</p>
+                    <b>OFFSET</b>
+                    <p>Lê e descarta tudo o que veio antes da página.</p>
                   </div>
                 </div>
                 <div class="tr-item">
-                  <span class="tr-dot gold"></span>
+                  <span class="tr-dot rose"></span>
                   <div class="tr-corpo">
-                    <b>Batching com addBatch() e executeBatch()</b>
-                    <p>Em vez de fazer 10.000 idas e voltas (round-trips) pela rede enviando um INSERT por vez, agrupe em lotes de 500 no JDBC. Reduz o tempo de inserção em lote de minutos para poucos segundos.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Degradação Silenciosa de Relatórios com OFFSET:</b>
-                    <p>Sistemas de relatórios paginados que utilizam <code>OFFSET</code> funcionam perfeitamente nos primeiros meses. Conforme a tabela atinge milhões de linhas, as consultas de páginas profundas passam a demorar 30 segundos, consumindo 100% de I/O de disco do banco.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>No PostgreSQL, para ativar batching real no driver JDBC, é obrigatório adicionar a propriedade <code>reWriteBatchedInserts=true</code> na URL de conexão. Do contrário, o driver continuará enviando os INSERTs individualmente pela rede.</p>
+                    <b>Keyset</b>
+                    <p>Continua do último item visto, e vai direto pelo índice.</p>
                   </div>
                 </div>
               </div>
@@ -6646,23 +6550,23 @@ LIMIT 20;
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Uma rotina de migração em Java precisa importar 1.000.000 de registros de um arquivo legado para o banco PostgreSQL. O desenvolvedor implementou um loop simples chamando 'preparedStatement.executeUpdate()' a cada linha lida:</p>
-                <pre class="te-code"><code>for (Registro r : registros) {
-    ps.setString(1, r.getNome());
-    ps.setBigDecimal(2, r.getValor());
-    ps.executeUpdate(); // 1 milhão de round-trips de rede!
+                <p class="te-pergunta">O sistema de estoque importa 1 milhão de produtos para o PostgreSQL e leva 45 minutos:</p>
+                <pre class="te-code"><code class="language-java">for (Produto p : produtos) {
+    gravar.setString(1, p.nome());
+    gravar.setBigDecimal(2, p.preco());
+    gravar.executeUpdate();
 }</code></pre>
-                <p class="te-instrucao">O processo estava demorando 45 minutos para concluir. Qual refatoração JDBC reduz esse tempo para menos de 30 segundos?</p>
+                <p class="te-instrucao">O que mais reduz esse tempo?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="A latência é causada por round-trips de rede a cada registro no banco de dados, e não por alocação de memória na JVM.">
-                    <span class="te-letter">A</span> Aumentar o heap da JVM com -Xmx8g para acelerar as pausas de coleta de lixo geradas pelas chamadas consecutivas de executeUpdate durante a rotina.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="A memória não é o limite. O programa passa o tempo esperando cada resposta do banco.">
+                    <span class="te-letter">A</span> Aumentar a memória do Java, para guardar todos os produtos de uma vez.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Enviar comandos individuais gera milhões de idas e voltas pela rede. Com JDBC batching e a propriedade reWriteBatchedInserts=true, o driver agrupa inserts em instruções compostas multi-row, reduzindo o tempo de execução bastante.">
-                    <span class="te-letter">B</span> Usar JDBC Batching com ps.addBatch() / ps.executeBatch() e ativar reWriteBatchedInserts=true na URL de conexão do PostgreSQL.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="As viagens caem de 1 milhão para 2.000. O `reWriteBatchedInserts=true` ajuda ainda mais.">
+                    <span class="te-letter">B</span> Juntar em lotes com <code>addBatch</code> e enviar 500 por vez com <code>executeBatch</code>.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Execuções paralelas desordenadas sobrecarregam o pool sem resolver a ineficiência de rede por registro individual.">
-                    <span class="te-letter">C</span> Substituir a instrução INSERT por uma sequência de comandos MERGE executados em chamadas assíncronas paralelas no cliente.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Aumentaria o trabalho: além das viagens, o programa prepararia a mesma consulta um milhão de vezes.">
+                    <span class="te-letter">C</span> Criar um <code>PreparedStatement</code> novo para cada produto, dentro do laço.
                   </button>
                 </div>
 
@@ -6675,12 +6579,12 @@ LIMIT 20;
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">Por que a paginação baseada em Keyset (ou busca por cursor) é imune a duplicatas causadas por novas inserções em tempo real?</p>
-                  <span class="tf-hint">Dica: Pense em um usuário lendo a página 1 e um novo registro sendo inserido no topo da tabela →</span>
+                  <p class="tf-pergunta">Por que gravar um milhão de linhas, uma por vez, demora tanto?</p>
+                  <span class="tf-hint">Dica: pense em levar um livro por viagem →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Na paginação por <code>OFFSET</code>, se um novo registro for inserido na primeira página enquanto o usuário navega, todos os itens 'escorregam' uma posição, fazendo o usuário ver o mesmo registro repetido na página 2. Na <strong>Keyset Pagination</strong>, a query busca estritamente <code>WHERE id &gt; :ultimoIdVisto</code>, tornando a navegação determinística e estável.</p>
+                  <p class="tf-resposta">Porque cada uma faz uma <b>viagem até o banco</b> e espera a volta. Em <b>lotes</b>, várias vão juntas.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>
@@ -6696,71 +6600,58 @@ LIMIT 20;
         <div class="th"><h3>Por que o JPA/Hibernate existe — e o que ele esconde</h3><div class="badges"><span class="badge b-ess">essencial</span><span class="badge b-ver">o próximo passo</span></div></div>
         <div class="caso">
           <b>Caso hipotético</b>
-          <p>Uma consulta JPA com relacionamento <code>@OneToMany</code> em modo Lazy buscou 300 pedidos e, em seguida, iterou sobre a lista acessando os itens de cada pedido. O Hibernate disparou 1 query para os pedidos e 300 queries individuais subsequentes no banco de dados (o clássico N+1 queries), elevando a CPU do banco a 98%. O uso de <code>JOIN FETCH</code> consolidou o carregamento em uma única query executada em 28ms.</p>
-        </div>
+            <p>A página de pedidos do OrderFlow mostra 100 pedidos com o nome do cliente. No código, há uma linha para buscar e um laço para mostrar. No log do banco, há <b>101 consultas</b>. Ninguém escreveu esse SQL. Quem escreveu?</p>
+          </div>
 
         <div class="topic-split">
           <div class="topic-split-left">
             <div class="pilar-card p-oque">
           <div class="pilar-header"><b>O que é</b></div>
-          <p>O <b>JPA (Jakarta Persistence API)</b> é a especificação formal de <b>ORM (Object-Relational Mapping)</b> do ecossistema Java, tendo o <b>Hibernate</b> como sua implementação de referência mais dominante. O objetivo central do ORM é resolver o <b>Object-Relational Impedance Mismatch</b> (a discrepância conceitual entre o modelo orientado a objetos, baseado em grafos, herança e identidade de ponteiros, e o modelo relacional, baseado em tabelas planas, chaves primárias e álgebra de conjuntos).</p>
-        </div>
+            <p>O <b>Hibernate</b>, a biblioteca que transforma objetos em SQL. Você trabalha com <code>Pedido</code> e <code>Cliente</code>, e ele cuida das tabelas. <b>JPA</b> é o nome do padrão que ele segue.</p>
+            <p>Ele buscou os pedidos com uma consulta. Depois, a cada <code>pedido.getCliente().getNome()</code>, fez <b>mais uma</b>. Isso é tão comum que tem nome: <b>problema N+1</b>.</p>
+          </div>
 
-            <div class="analogia"><i class="ic">≈</i><p><b>O câmbio automático do carro com computador de bordo.</b> O JDBC puro é o câmbio manual: você pisa na embreagem, engata a marcha com a mão e acelera. Dá trabalho, mas você tem 100% de controle de quando cada engrenagem roda. O Hibernate é um câmbio automático de dupla embreagem computadorizado: você apenas pisa no acelerador (chama <code>pedido.setStatus(PAGO)</code>) e o computador decide sozinho qual marcha engatar e emite o comando SQL <code>UPDATE</code> no momento exato do commit (o <b>Dirty Checking</b>). Mas se você não souber como um câmbio automático funciona, você tenta acelerar e frear ao mesmo tempo e quebra a transmissão inteira (o problema de N+1 queries).</p></div>
+            <div class="analogia"><i class="ic">≈</i><p><b>Analogia do mundo real:</b> Você pede a alguém que faça as compras e entrega um item por vez. A cada um, a pessoa vai ao mercado e volta. Ela fez o que você pediu. Se tivesse recebido a lista inteira, teria ido uma vez.</p></div>
 
             <div class="duo">
           <div class="pilar-box p-serve">
             <h4>Para que serve</h4>
+            <p>Mesmo com esse cuidado, o JPA poupa muito trabalho:</p>
             <ul>
-              <li><b>Eliminação do Mapeamento Manual de ResultSet:</b> Não precisar escrever 50 linhas de <code>rs.getString("nome")</code> para cada tabela do sistema.</li>
-              <li><b>Persistence Context (Cache de 1º Nível L1):</b> Garante que se você buscar o cliente com ID 10 cinco vezes na mesma transação, o Hibernate bate no banco apenas na primeira vez; nas outras 4, devolve a mesma instância em memória RAM.</li>
-              <li><b>Dirty Checking Automático:</b> Ao carregar uma entidade, o Hibernate tira uma foto (snapshot) do estado original. No <code>commit()</code>, ele compara o estado atual com o snapshot e emite o <code>UPDATE</code> só para as entidades que mudaram, sem você chamar <code>repo.save()</code>. Por padrão, o <code>UPDATE</code> inclui todas as colunas da entidade; com <code>@DynamicUpdate</code>, só as alteradas.</li>
+              <li><b>Transforma linhas em objetos</b> e objetos em linhas.</li>
+              <li><b>Grava só o que mudou,</b> sem você escrever o <code>UPDATE</code>.</li>
+              <li><b>Não busca duas vezes</b> o mesmo registro na mesma transação.</li>
             </ul>
           </div>
           <div class="pilar-box p-importa">
             <h4>Por que importa</h4>
-            <ul>
-              <li><b>Entender o que o Hibernate Esconde:</b> Desenvolvedores que não entendem o que o Hibernate gera por baixo dos panos criam os maiores incidentes de lentidão de aplicações corporativas: queries em loop (N+1), cartesian products e <code>LazyInitializationException</code>.</li>
-            </ul>
+            <p>Porque ele esconde o SQL, e o que está escondido não se conserta. No seu computador, com cinco pedidos, são seis consultas rápidas. Em produção, são 101 para cada pessoa que abre a página. Quem entende o que acontece por baixo usa a ferramenta sem se assustar com ela.</p>
           </div>
         </div>
           </div>
           <div class="topic-split-right">
             <div class="pilar-card p-usar">
           <div class="pilar-header"><b>Como usar</b></div>
-          <p>Eliminando o problema de N+1 queries com <code>JOIN FETCH</code> ou <code>@EntityGraph</code>:</p>
-          <pre><code>// 1. Relacionamento Lazy por padrão (SEMPRE LAZY!)
-@Entity
-public class Pedido {
-    @Id @GeneratedValue
-    private Long id;
+            <p>Primeiro, veja o que está sendo gerado:</p>
+            <pre><code class="language-properties">logging.level.org.hibernate.SQL=debug</code></pre>
+            <p>Depois, peça tudo de uma vez onde for usar. O <code>JOIN FETCH</code> traz o cliente junto com o pedido:</p>
+            <pre><code class="language-java">public interface PedidoRepository extends JpaRepository&lt;Pedido, Long&gt; {
 
-    // ❌ NUNCA use FetchType.EAGER! Ele força o carregamento desnecessário sempre!
-    @OneToMany(mappedBy = "pedido", fetch = FetchType.LAZY)
-    private List&lt;ItemPedido&gt; itens = new ArrayList&lt;&gt;();
-}
-
-// 2. No Spring Data JPA: use JOIN FETCH na query customizada para trazer tudo em 1 query só!
-public interface PedidoRepository extends JpaRepository&lt;Pedido, Long&gt; {
-    
-    @Query("SELECT p FROM Pedido p JOIN FETCH p.itens WHERE p.status = :status")
-    List&lt;Pedido&gt; buscarPedidosComItens(@Param("status") StatusPedido status);
-
-    // Ou usando @EntityGraph dinâmico:
-    @EntityGraph(attributePaths = {"itens"})
-    List&lt;Pedido&gt; findByClienteId(Long clienteId);
+    @Query("SELECT p FROM Pedido p JOIN FETCH p.cliente WHERE p.status = :status")
+    List&lt;Pedido&gt; comCliente(@Param("status") Status status);
 }</code></pre>
-        </div>
+          </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><b>Como funciona por baixo dos panos</b></div>
-          <p>Os 4 Estados de uma Entidade no ciclo de vida do JPA:</p>
-          <ol>
-            <li><b>Transient (Novo):</b> Criado via <code>new Entidade()</code>. Não tem ID gerado e não está associado ao Persistence Context (Session). Se o método terminar, o GC recolhe e nada vai para o banco.</li>
-            <li><b>Managed (Gerenciado):</b> A entidade possui ID e está conectada à Session atual do Hibernate. Qualquer alteração em seus getters/setters será sincronizada no banco automaticamente no <code>flush()</code>/<code>commit</code> pelo mecanismo de Dirty Checking.</li>
-            <li><b>Detached (Desconectado):</b> A transação foi fechada (ou a Session finalizou). O objeto ainda existe na memória RAM com seus dados, mas alterações nele não são mais observadas pelo Hibernate.</li>
-            <li><b>Removed (Removido):</b> Marcado para ser deletado do banco de dados no próximo commit (<code>em.remove()</code>).</li>
-          </ol>
-        </div>
+            <p>O que acontece com um pedido dentro de uma <a href="#g4">transação</a>:</p>
+            <ol>
+              <li>Você busca o pedido 1. O Hibernate cria o objeto e guarda uma cópia dos valores.</li>
+              <li>No lugar do cliente, ele coloca um <b>substituto</b>, que só vai ao banco quando for usado. Isso se chama <b>lazy</b>.</li>
+              <li>Você chama <code>pedido.setStatus(PAGO)</code>.</li>
+              <li>No fim, ele compara o objeto com a cópia, percebe a mudança e envia o <code>UPDATE</code>.</li>
+            </ol>
+            <p>Por isso não é preciso chamar <code>save</code> em um objeto que você buscou na mesma transação.</p>
+          </div>
           </div>
         </div>
         <div class="topic-bottom-full">
@@ -6770,38 +6661,33 @@ public interface PedidoRepository extends JpaRepository&lt;Pedido, Long&gt; {
        <div class="cs-title"><b>Exemplos com a linguagem Java</b></div>
        <span class="cs-badge">Código</span>
      </div>
-          <div class="vs">
-            <div class="antes">
-              <div class="lab">N+1 queries</div>
-              <pre><code>// Dispara 1 query para buscar 100 pedidos:
-List&lt;Pedido&gt; pedidos = repo.findAll();
+            <p>A página do caso:</p>
+            <div class="vs">
+              <div class="antes"><div class="lab">101 consultas</div><pre><code class="language-java">List&lt;Pedido&gt; pedidos =
+        repo.findAll();
 
 for (Pedido p : pedidos) {
-    // A cada volta no loop, dispara OUTRA query no banco!
-    // 1 query inicial + 100 queries no loop = 101 QUERIES!
-    System.out.println(p.getItens().size());
-}</code></pre>
-            </div>
-            <div class="depois">
-              <div class="lab">Resolução com JOIN FETCH (1 Query Só)</div>
-              <pre><code>// Dispara EXATAMENTE 1 query única usando INNER JOIN
-// e monta os objetos e suas listas em memória!
-List&lt;Pedido&gt; pedidos = repo.buscarPedidosComItens(Status.NOVO);
+    mostrar(p.getCliente()
+             .getNome());
+}</code></pre></div>
+              <div class="depois"><div class="lab">Uma consulta</div><pre><code class="language-java">List&lt;Pedido&gt; pedidos =
+        repo.comCliente(Status.PAGO);
 
 for (Pedido p : pedidos) {
-    // Zero chamadas adicionais de rede!
-    System.out.println(p.getItens().size());
-}</code></pre>
+    mostrar(p.getCliente()
+             .getNome());
+}</code></pre></div>
             </div>
+            <p>O laço é o mesmo. Só mudou como os dados foram buscados.</p>
           </div>
-        </div>
           <div class="gotcha">
           <b>Onde quebra em produção</b>
-          <ul>
-            <li><b>LazyInitializationException (could not initialize proxy - no Session):</b> Tentar acessar um relacionamento Lazy (ex: <code>pedido.getItens()</code>) dentro de um Controller ou template HTML fora do escopo da transação <code>@Transactional</code>. O Hibernate substituiu a coleção por um Proxy virtual; quando o proxy tenta conectar no banco para carregar os dados, a conexão já foi devolvida ao pool e o código falha. <i>Solução:</i> Carregue os relacionamentos necessários na camada de serviço com <code>JOIN FETCH</code> ou use DTOs projetados especificamente para a resposta. No Spring Boot, <code>spring.jpa.open-in-view</code> vem ligado por padrão e esconde o problema, porque mantém a sessão aberta até o fim da resposta HTTP. Desligue-o (<code>false</code>) para não segurar conexões do banco durante esse tempo.</li>
-            <li><b>O Mito de chamar repo.save() para Atualizar Entidades:</b> Chamar <code>repo.save(entidade)</code> no final de um método anotado com <code>@Transactional</code>. Isso é completamente inútil e enganoso: se a entidade está no estado <i>Managed</i>, o Hibernate já vai gerar o UPDATE sozinho pelo Dirty Checking no commit. O <code>save()</code> só serve para entidades transientes novas ou desanexadas.</li>
-          </ul>
-        </div>
+            <ul>
+              <li><b><code>LazyInitializationException</code>.</b> Você usou o substituto depois que a transação acabou, e ele não tem mais como ir ao banco. Busque o que precisa antes.</li>
+              <li><b>Trocar tudo para <code>EAGER</code>.</b> O erro some, mas toda busca passa a trazer dados que ninguém pediu. No <code>@ManyToOne</code>, esse é o padrão: escreva <code>fetch = FetchType.LAZY</code>.</li>
+              <li><b>Usar JPA para relatórios grandes.</b> Para somar um milhão de linhas, escreva o <a href="#g1">SQL</a>.</li>
+            </ul>
+          </div>
           <!-- ==================== 8. FECHAMENTO & FIXAÇÃO DO TÓPICO ==================== -->
           <div class="topico-fechamento">
 
@@ -6809,46 +6695,29 @@ for (Pedido p : pedidos) {
             <div class="topico-revisao">
               <div class="tr-header">
                 <span class="tr-badge">Recapitulando</span>
-                <h4 class="tr-title">JPA/Hibernate, N+1 e Cache de Primeiro Nível</h4>
+                <h4 class="tr-title">O que ficou deste assunto</h4>
               </div>
               
               <div class="tr-grid">
                 <div class="tr-item">
-                  <span class="tr-dot rose"></span>
-                  <div class="tr-corpo">
-                    <b>O Problema do N+1</b>
-                    <p>Ao listar 100 Pedidos, o Hibernate dispara 1 query para os pedidos e mais 100 queries individuais para carregar o Cliente de cada pedido. Solução: JOIN FETCH ou @EntityGraph.</p>
-                  </div>
-                </div>
-                <div class="tr-item">
                   <span class="tr-dot teal"></span>
                   <div class="tr-corpo">
-                    <b>First-Level Cache e Dirty Checking</b>
-                    <p>Dentro do EntityManager, o Hibernate armazena os objetos lidos. Ao fim da transação, compara o estado original com o atual e dispara UPDATEs automáticos para as entidades alteradas, sem precisar de repo.save().</p>
+                    <b>JPA e Hibernate</b>
+                    <p>Transformam objetos em SQL e SQL em objetos.</p>
                   </div>
                 </div>
                 <div class="tr-item">
                   <span class="tr-dot purple"></span>
                   <div class="tr-corpo">
-                    <b>LazyInitializationException</b>
-                    <p>Ocorre quando você tenta acessar uma coleção anotada como FetchType.LAZY após o fechamento da Session do Hibernate (fora do escopo transacional original).</p>
+                    <b>N+1</b>
+                    <p>Uma consulta para a lista e mais uma para cada item.</p>
                   </div>
                 </div>
-              </div>
-
-              <div class="tr-takeaway">
-                <div class="tr-takeaway-item alert">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Erro comum de Combater Lazy com EAGER:</b>
-                    <p>Para evitar <code>LazyInitializationException</code>, desenvolvedores alteram relacionamentos para <code>FetchType.EAGER</code>. A partir daí toda leitura traz o que você não pediu. Ao carregar um simples Usuário, o Hibernate puxa o banco inteiro em cascata (pedidos, itens, endereços, logs), derrubando a memória da aplicação.</p>
-                  </div>
-                </div>
-                <div class="tr-takeaway-item tip">
-                  <span class="tr-icon"></span>
-                  <div>
-                    <b>Modelo mental:</b>
-                    <p>Mantenha todos os relacionamentos como <code>LAZY</code> por padrão. Quando um endpoint específico precisar dos dados relacionados, faça uma consulta customizada com <code>JOIN FETCH</code> para carregar tudo em uma única query SQL.</p>
+                <div class="tr-item">
+                  <span class="tr-dot rose"></span>
+                  <div class="tr-corpo">
+                    <b>A solução</b>
+                    <p><code>JOIN FETCH</code> traz tudo junto, onde for preciso.</p>
                   </div>
                 </div>
               </div>
@@ -6868,24 +6737,24 @@ for (Pedido p : pedidos) {
               </div>
 
               <div class="te-body">
-                <p class="te-pergunta"><strong>Cenário hipotético de produção:</strong> Um endpoint de listagem de pedidos de uma API REST começou a apresentar latência de 4.000ms. Ao ativar os logs de SQL ('spring.jpa.show-sql=true'), você nota que para uma única requisição HTTP o console cospe 101 queries SELECT sucessivas:</p>
-                <pre class="te-code"><code>// Código do repositório
-@Query("SELECT p FROM Pedido p")
-List&lt;Pedido> findAllPedidos(); 
+                <p class="te-pergunta">O sistema de estoque lista 100 caixas com o nome do corredor. A página demora 4 segundos, e o log mostra 101 consultas <code>SELECT</code>:</p>
+                <pre class="te-code"><code class="language-java">@Query("SELECT c FROM Caixa c")
+List&lt;Caixa&gt; todas();
 
-// No Controller
-pedidos.forEach(p -> System.out.println(p.getCliente().getNome())); // Dispara 100 queries!</code></pre>
-                <p class="te-instrucao">Qual é o nome desse problema clássico de ORM e qual a consulta JPQL que resolve o gargalo de imediato?</p>
+for (Caixa c : repo.todas()) {
+    mostrar(c.getCorredor().getNome());
+}</code></pre>
+                <p class="te-instrucao">O que resolve?</p>
 
                 <div class="te-options">
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Caches de segundo nível mitigam leituras repetidas mas não resolvem a causa estrutural da consulta que gera N+1 queries.">
-                    <span class="te-letter">A</span> Trata-se de vazamento de conexões; a correção definitiva é anotar a classe da entidade com @Cacheable de segundo nível no Hibernate.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="O laço faz uma de cada vez, na mesma conexão. Mais conexões não mudam nada aqui.">
+                    <span class="te-letter">A</span> Aumentar o <a href="#g2">pool</a> de conexões, para as 101 rodarem ao mesmo tempo.
                   </button>
-                  <button class="te-opt" type="button" data-correct="false" data-rationale="Dirty checking monitora entidades gerenciadas para update, não disparando queries adicionais de busca lazy.">
-                    <span class="te-letter">B</span> Trata-se de dirty checking descalibrado; a resolução é desabilitar o gerenciamento transacional automático na camada web.
+                  <button class="te-opt" type="button" data-correct="false" data-rationale="Cada caixa teria que ser visitada do mesmo jeito, e as consultas seriam as mesmas.">
+                    <span class="te-letter">B</span> Chamar <code>getCorredor()</code> antes do laço, para o Hibernate já guardar.
                   </button>
-                  <button class="te-opt" type="button" data-correct="true" data-rationale="Em relacionamentos LAZY, carregar N pedidos e iterar acessando getCliente() dispara 1 query inicial mais N queries complementares. Usar 'JOIN FETCH p.cliente' instrui o Hibernate a trazer os dados vinculados em um único JOIN SQL.">
-                    <span class="te-letter">C</span> Problema do N+1 Queries; a correção obrigatória é utilizar JOIN FETCH no JPQL para carregar o cliente associado em query única.
+                  <button class="te-opt" type="button" data-correct="true" data-rationale="As caixas e os corredores vêm juntos, em uma consulta só.">
+                    <span class="te-letter">C</span> Usar <code>SELECT c FROM Caixa c JOIN FETCH c.corredor</code> na consulta.
                   </button>
                 </div>
 
@@ -6898,12 +6767,12 @@ pedidos.forEach(p -> System.out.println(p.getCliente().getNome())); // Dispara 1
               <div class="tf-card">
                 <div class="tf-face tf-front">
                   <div class="tf-tag">Flashcard · toque para virar</div>
-                  <p class="tf-pergunta">O que causa a exceção 'LazyInitializationException: could not initialize proxy - no Session' no Hibernate?</p>
-                  <span class="tf-hint">Dica: Pense no ciclo de vida da transação e no acesso a propriedades lazy na camada Controller/View →</span>
+                  <p class="tf-pergunta">O que é o problema N+1?</p>
+                  <span class="tf-hint">Dica: pense em ir ao mercado uma vez para cada item →</span>
                 </div>
                 <div class="tf-face tf-back">
                   <div class="tf-tag ok">✓ Resposta</div>
-                  <p class="tf-resposta">Ocorre quando o código tenta acessar uma propriedade ou coleção carregada de forma <strong>LAZY</strong> (preguiçosa) depois que a <strong>Sessão do Hibernate (ou transação do banco) já foi fechada</strong>. Como o proxy não tem mais uma conexão ativa com o banco para buscar os dados faltantes, a JVM lança a exceção.</p>
+                  <p class="tf-resposta"><b>Uma</b> consulta traz a lista, e depois vem <b>mais uma para cada item</b>. O <code>JOIN FETCH</code> traz tudo de uma vez.</p>
                   <span class="tf-hint">← Toque para voltar à pergunta</span>
                 </div>
               </div>

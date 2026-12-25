@@ -152,7 +152,7 @@ var SEM=[
   function trilhas(){
     return DOCS.filter(function(d){return d.url.indexOf("trilhas/")===0}).map(function(d){
       var a=andamento(d);
-      return '<a class="trilha" href="'+d.url+'"><span class="anel">'+anel(d,a)+icone(d.url)+'</span><span><strong>'+esc(d.nome)+'</strong><span class="nota">'+a.feitos+' de '+a.total+'</span></span></a>';
+      return '<a class="trilha" href="'+d.url+'" style="--c:'+visual(d.url)[0]+'"><span class="anel">'+anel(d,a)+icone(d.url)+'</span><span><strong>'+esc(d.nome)+'</strong><span class="nota">'+a.feitos+' de '+a.total+'</span></span></a>';
     }).join("");
   }
 
@@ -167,13 +167,15 @@ var SEM=[
   /* ---------- a semana ---------- */
   q("clk").textContent="Hoje: "+(hoje.livre||(hoje.ini+" às "+hoje.fim));
   q("wk").innerHTML=SEM.map(function(x,i){
-    return '<div class="day'+(i===dow?" now":"")+'"'+(i===dow?' aria-current="date"':"")+' title="'+esc(x.livre||(x.ini+" às "+x.fim))+'"><b>'+x.sig.charAt(0).toUpperCase()+x.sig.slice(1)+'</b>'
+    return '<div class="day'+(i===dow?" now":"")+'" style="--c:'+visual(x.opcoes[0].f)[0]+'"'+(i===dow?' aria-current="date"':"")+' title="'+esc(x.livre||(x.ini+" às "+x.fim))+'"><b>'+x.sig.charAt(0).toUpperCase()+x.sig.slice(1)+'</b>'
       +'<span class="icones">'+x.opcoes.map(function(o){return icone(o.f)}).join("")+'</span><div>'
-      +x.opcoes.map(function(o){return '<a href="'+esc(o.f)+'">'+esc(o.nome)+'</a>'}).join("")+'</div></div>';
+      +x.opcoes.map(function(o){return '<a href="'+esc(o.f)+'" style="--c:'+visual(o.f)[0]+'">'+esc(o.nome)+'</a>'}).join("")+'</div></div>';
   }).join("");
 
   document.querySelectorAll(".atalhos a,.atalhos button").forEach(function(el){
-    el.insertAdjacentHTML("afterbegin",icone(el.getAttribute("href")||"pomodoro"));
+    var f=el.getAttribute("href")||"pomodoro";
+    el.style.setProperty("--c",visual(f)[0]);
+    el.insertAdjacentHTML("afterbegin",icone(f));
   });
 
   pintarHoje();

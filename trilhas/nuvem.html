@@ -791,6 +791,9 @@ ENTRYPOINT ["java", "-jar", "app.jar"]</code></pre>
             <p>Depois, um comando publica a aplicação. O exemplo usa o Cloud Run, do Google:</p>
             <pre><code class="language-bash">gcloud run deploy orderflow --source . --region southamerica-east1</code></pre>
             <p>Nenhuma linha fala de Linux, de porta aberta ou de atualização. Essa parte ficou com o provedor.</p>
+            <p><b>Na Azure</b>, esse serviço se chama Container Apps, e o comando também aceita o código direto:</p>
+            <pre><code class="language-bash">az containerapp up --name orderflow --resource-group orderflow \
+  --location brazilsouth --source .</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -965,6 +968,9 @@ spring.lifecycle.timeout-per-shutdown-phase=8s</code></pre>
 
 aws s3api get-public-access-block --bucket orderflow-comprovantes</code></pre>
             <p>Os buckets novos da AWS já vêm bloqueados. Alguém tinha desligado o bloqueio neste.</p>
+            <p><b>Na Azure</b>, a pasta se chama container e fica dentro de uma conta de armazenamento. O bloqueio é feito na conta e vale para todas as pastas dela:</p>
+            <pre><code class="language-bash">az storage account update --name orderflowarquivos \
+  --resource-group orderflow --allow-blob-public-access false</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1151,6 +1157,10 @@ aws s3api get-public-access-block --bucket orderflow-comprovantes</code></pre>
 aws ec2 describe-instances \
   --query "Reservations[].Instances[].[InstanceId,Placement.AvailabilityZone]" \
   --output table</code></pre>
+            <p><b>Na Azure</b>, as zonas são números, de 1 a 3, e São Paulo se chama <code>brazilsouth</code>:</p>
+            <pre><code class="language-bash">az vm create --resource-group orderflow --name orderflow-2 \
+  --image Ubuntu2404 --size Standard_B2s --location brazilsouth --zone 2 \
+  --admin-username equipe --generate-ssh-keys</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1343,6 +1353,7 @@ az vm create --resource-group orderflow --name orderflow-1 \
   --image Ubuntu2404 --size Standard_B2s \
   --admin-username equipe --generate-ssh-keys</code></pre>
             <p>As perguntas são as mesmas nos dois: qual imagem e qual tamanho. O Azure pede também um <b>grupo de recursos</b>, que é uma pasta para juntar o que pertence ao mesmo projeto.</p>
+            <p>Daqui em diante, o trecho <b>Na Azure</b> mostra o par de cada assunto. Ele aparece onde o nome ou o jeito de fazer muda, e ajuda quem vai fazer a prova AZ-900.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1765,6 +1776,18 @@ spring.main.web-application-type=none</code></pre>
   --scheduled-action-name antes-da-promocao \
   --recurrence "30 19 * * 5" --time-zone America/Sao_Paulo \
   --min-size 6 --max-size 12</code></pre>
+            <p><b>Na Azure</b>, o conjunto se chama Virtual Machine Scale Set. A diferença é que você escreve duas regras, uma para crescer e outra para diminuir:</p>
+            <pre><code class="language-bash">az monitor autoscale create --resource-group orderflow --name orderflow \
+  --resource orderflow-vms \
+  --resource-type Microsoft.Compute/virtualMachineScaleSets \
+  --min-count 2 --max-count 12 --count 2
+az monitor autoscale rule create --resource-group orderflow \
+  --autoscale-name orderflow \
+  --condition "Percentage CPU &gt; 60 avg 5m" --scale out 2
+az monitor autoscale rule create --resource-group orderflow \
+  --autoscale-name orderflow \
+  --condition "Percentage CPU &lt; 30 avg 5m" --scale in 1</code></pre>
+            <p>Esquecer a segunda regra é comum. O sistema cresce no pico e nunca mais diminui.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -1944,6 +1967,15 @@ aws lambda add-permission \
   --principal s3.amazonaws.com \
   --source-arn arn:aws:s3:::orderflow-comprovantes</code></pre>
             <p>Falta dizer ao bucket para avisar a função a cada arquivo novo. Isso é feito nas notificações do bucket, no painel ou pela API.</p>
+            <p><b>Na Azure</b>, o serviço se chama Azure Functions. Quem diz qual evento chama a função é uma anotação no próprio código:</p>
+            <pre><code class="language-java">@FunctionName("miniatura")
+public void miniatura(
+        @BlobTrigger(name = "foto", dataType = "binary",
+                     path = "comprovantes/{nome}",
+                     connection = "ARQUIVOS") byte[] foto,
+        @BindingName("nome") String nome) {
+    // cria a miniatura
+}</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -2140,6 +2172,8 @@ kubectl get nodes
 # publica o serviço de pedidos
 kubectl apply -f pedidos.yaml</code></pre>
             <p>O <code>kubectl</code> e os arquivos são os mesmos de um cluster feito em casa. Mudou quem mantém o outro lado de pé.</p>
+            <p><b>Na Azure</b>, o serviço se chama AKS. Só muda o primeiro comando. Os outros são iguais:</p>
+            <pre><code class="language-bash">az aks get-credentials --resource-group orderflow --name orderflow</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -2350,6 +2384,10 @@ aws ec2 create-vpc \
 # listar as faixas em uso na conta
 aws ec2 describe-vpcs --query "Vpcs[].[Tags[?Key=='Name']|[0].Value,CidrBlock]" --output table</code></pre>
             <p>Use sempre as faixas privadas, que a internet não usa: as que começam com <code>10.</code>, de <code>172.16.</code> a <code>172.31.</code> e <code>192.168.</code>.</p>
+            <p><b>Na Azure</b>, a rede se chama Virtual Network, ou VNet. A escolha da faixa segue a mesma regra:</p>
+            <pre><code class="language-bash">az network vnet create --resource-group orderflow --name orderflow \
+  --address-prefixes 10.20.0.0/16 \
+  --subnet-name aplicacao --subnet-prefixes 10.20.1.0/24</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -2549,6 +2587,10 @@ resource "aws_route_table" "aplicacao" {
 resource "aws_route_table" "banco" {
   vpc_id = aws_vpc.orderflow.id
 }</code></pre>
+            <p><b>Na Azure</b>, a ideia é a mesma, mas a sub-rede pública não depende de uma rota. O que deixa uma máquina alcançável é ela ter um endereço IP público. Para a saída, você liga o NAT Gateway à sub-rede:</p>
+            <pre><code class="language-bash">az network vnet subnet update --resource-group orderflow \
+  --vnet-name orderflow --name aplicacao --nat-gateway saida</code></pre>
+            <p>Em textos antigos, a máquina saía para a internet sem nada disso. Nas redes criadas depois de março de 2026, a saída precisa ser configurada.</p>
           </div>
 
             <div class="vpc-lab" id="vpcLab">
@@ -2805,6 +2847,13 @@ resource "aws_vpc_security_group_egress_rule" "saida_da_aplicacao" {
   ip_protocol       = "-1" # qualquer protocolo
   cidr_ipv4         = "0.0.0.0/0"
 }</code></pre>
+            <p><b>Na Azure</b>, o firewall se chama Network Security Group, ou NSG. Há duas diferenças. A regra pode permitir <b>ou</b> negar, e cada uma tem um número: a de número menor vale primeiro. Aqui, <code>aplicacao</code> e <code>banco</code> são grupos de máquinas:</p>
+            <pre><code class="language-bash">az network nsg rule create --resource-group orderflow \
+  --nsg-name orderflow --name aplicacao-para-banco \
+  --priority 100 --access Allow --protocol Tcp \
+  --source-asgs aplicacao --destination-asgs banco \
+  --destination-port-ranges 5432</code></pre>
+            <p>Falta negar o resto. Por padrão, o NSG deixa as máquinas da mesma rede conversarem entre si.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3007,6 +3056,7 @@ resource "aws_vpc_security_group_egress_rule" "saida_da_aplicacao" {
     healthy_threshold   = 2  # devolve depois de 2 acertos seguidos
   }
 }</code></pre>
+            <p><b>Na Azure</b>, há dois serviços, e a prova AZ-900 costuma misturar os nomes. O <b>Application Gateway</b> entende HTTP e escolhe pelo endereço da página. O <b>Load Balancer</b> só repassa conexões, sem olhar o que há dentro. Para o OrderFlow, serve o primeiro.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3181,6 +3231,7 @@ public ResponseEntity&lt;byte[]&gt; foto(@PathVariable Long id) {
                     .cachePublic())
             .body(fotos.buscar(id));
 }</code></pre>
+            <p><b>Na Azure</b>, o DNS se chama Azure DNS, e a CDN se chama Front Door. O cabeçalho da sua aplicação é o mesmo.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3377,6 +3428,7 @@ resource "aws_vpn_connection" "escritorio" {
   type                = "ipsec.1"
 }</code></pre>
             <p>Depois disso, falta configurar os dois túneis no equipamento do escritório e acrescentar a rota nas tabelas da rede.</p>
+            <p><b>Na Azure</b>, os nomes são VPN Gateway, para o túnel pela internet, e ExpressRoute, para o link dedicado.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3586,6 +3638,7 @@ resource "aws_vpn_connection" "escritorio" {
             .putObjectRequest(envio)).url();
 }</code></pre>
             <p>O navegador envia o PDF para esse endereço. Depois de dez minutos, ele deixa de funcionar.</p>
+            <p><b>Na Azure</b>, objeto é Blob Storage, bloco é Managed Disks e arquivo é Azure Files. O endereço temporário se chama SAS e faz a mesma coisa.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -3793,6 +3846,7 @@ depois de 5 anos  apagado
     }
   }
 }</code></pre>
+            <p><b>Na Azure</b>, as classes se chamam camadas: Hot, Cool, Cold e Archive, da mais usada para a mais barata de guardar. Um arquivo em Archive não abre na hora. Ele precisa voltar para outra camada, e isso pode levar horas.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4161,7 +4215,7 @@ depois de 5 anos  apagado
           <thead><tr><th>Conceito</th><th>AWS</th><th>Azure</th><th>Google Cloud</th><th>Oracle (OCI)</th></tr></thead>
           <tr><td><b>Relacional Gerenciado</b></td><td>RDS / Aurora</td><td>Azure Database for PostgreSQL</td><td>Cloud SQL / AlloyDB</td><td>Autonomous Database / MySQL</td></tr>
           <tr><td><b>Chave-Valor / NoSQL</b></td><td>DynamoDB</td><td>Cosmos DB</td><td>Firestore / Bigtable</td><td>NoSQL Database</td></tr>
-          <tr><td><b>Cache em Memória</b></td><td>ElastiCache / MemoryDB</td><td>Azure Cache for Redis</td><td>Memorystore</td><td>OCI Cache with Redis</td></tr>
+          <tr><td><b>Cache em Memória</b></td><td>ElastiCache / MemoryDB</td><td>Azure Managed Redis</td><td>Memorystore</td><td>OCI Cache with Redis</td></tr>
           <tr><td><b>Data Warehouse Analítico</b></td><td>Redshift</td><td>Synapse / Fabric</td><td>BigQuery</td><td>Autonomous Data Warehouse</td></tr>
         </table>
           </div>
@@ -4181,6 +4235,14 @@ depois de 5 anos  apagado
   --manage-master-user-password \
   --no-publicly-accessible</code></pre>
             <p>O horário da manutenção é em UTC. No exemplo, são 3h da manhã de domingo em Brasília.</p>
+            <p><b>Na Azure</b>, o serviço se chama Azure Database for PostgreSQL:</p>
+            <pre><code class="language-bash">az postgres flexible-server create --resource-group orderflow \
+  --name orderflow --location brazilsouth \
+  --tier GeneralPurpose --sku-name Standard_D2ds_v5 \
+  --storage-size 64 --backup-retention 14 \
+  --zonal-resiliency Enabled \
+  --admin-user orderflow --public-access Disabled</code></pre>
+            <p>A cópia em outra zona vem de <code>--zonal-resiliency</code>. Sem essa opção, há backup, mas não há um segundo servidor esperando.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4371,6 +4433,7 @@ Carrinho
     total      numeric(12, 2) NOT NULL,
     extras     jsonb  -- campos que mudam de um pedido para outro
 );</code></pre>
+            <p><b>Na Azure</b>, o banco de documentos e de chave-valor é o Cosmos DB. O par dele na AWS é o DynamoDB.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4752,6 +4815,7 @@ public void mudarPreco(Long id, BigDecimal preco) {
     produtos.atualizarPreco(id, preco);
 }</code></pre>
             <p>Guarde um objeto simples, como <code>ProdutoResposta</code>, e não a entidade do JPA, que depende da conexão com o banco.</p>
+            <p><b>Na Azure</b>, o Redis gerenciado se chama Azure Managed Redis. O nome anterior, Azure Cache for Redis, ainda aparece em muitos textos, mas esse serviço está sendo desativado. O código acima não muda.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -4953,6 +5017,11 @@ RedisCacheConfiguration cache() {
   ]
 }</code></pre>
             <p>Para as pessoas, comece por duas medidas: exigir o <b>segundo fator</b> (MFA) no login de todas e guardar a conta principal, a <b>root</b>, sem usá-la no dia a dia.</p>
+            <p><b>Na Azure</b>, são duas peças. O <b>Entra ID</b> diz quem é a pessoa ou a aplicação. O <b>RBAC</b> diz o que ela pode fazer, e onde. Você liga as duas com um papel pronto:</p>
+            <pre><code class="language-bash">az role assignment create --assignee "$ID_DO_ORDERFLOW" \
+  --role "Storage Blob Data Contributor" \
+  --scope "$ID_DA_PASTA_DE_COMPROVANTES"</code></pre>
+            <p>Esse papel permite ler, gravar <b>e apagar</b>. Para a regra exata deste assunto, crie um papel seu, sem a ação de apagar.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5159,6 +5228,12 @@ resource "aws_iam_instance_profile" "orderflow" {
   name = "orderflow"
   role = aws_iam_role.orderflow.name
 }</code></pre>
+            <p><b>Na Azure</b>, isso se chama identidade gerenciada. Você liga a identidade à máquina, e o código a encontra sozinho:</p>
+            <pre><code class="language-bash">az vm identity assign --resource-group orderflow --name orderflow-1</code></pre>
+            <pre><code class="language-java">var arquivos = new BlobServiceClientBuilder()
+        .endpoint("https://orderflowarquivos.blob.core.windows.net")
+        .credential(new DefaultAzureCredentialBuilder().build())
+        .buildClient();</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5346,6 +5421,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "comprovantes" {
   }
 }</code></pre>
             <p>Quando a chave é trocada, a versão antiga continua guardada, e os arquivos de antes ainda abrem.</p>
+            <p><b>Na Azure</b>, as chaves e as senhas ficam no Key Vault. Na AWS são dois serviços: KMS para chaves e Secrets Manager para senhas.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5542,6 +5618,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "comprovantes" {
   ]
 }</code></pre>
             <p>Os serviços em <code>NotAction</code> não pertencem a uma região, por isso ficam fora da regra.</p>
+            <p><b>Na Azure</b>, a conta se chama assinatura (subscription), e um grupo delas é um grupo de gerenciamento. A regra que vale para todas se chama Azure Policy. Dentro da assinatura há mais um nível, o grupo de recursos, que junta o que nasce e morre junto.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -5767,6 +5844,12 @@ resource "aws_sns_topic_subscription" "nota_fiscal" {
   raw_message_delivery = true # entrega só o conteúdo, sem o envelope do SNS
 }</code></pre>
             <p>A fila também precisa de uma política que permita ao tópico gravar nela. Para o e-mail e o estoque, repita a fila e a inscrição.</p>
+            <p><b>Na Azure</b>, um serviço só faz os dois papéis: o Service Bus tem filas, tópicos e inscrições. A inscrição já guarda as mensagens, então não é preciso criar uma fila para cada uma:</p>
+            <pre><code class="language-bash">az servicebus topic create --resource-group orderflow \
+  --namespace-name orderflow --name pedido-criado
+az servicebus topic subscription create --resource-group orderflow \
+  --namespace-name orderflow --topic-name pedido-criado \
+  --name nota-fiscal</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -6350,6 +6433,7 @@ aws apigateway create-api-key --name loja-azul --enabled
 aws apigateway create-usage-plan-key \
   --usage-plan-id abc123 --key-id def456 --key-type API_KEY</code></pre>
             <p>A chave serve para contar, e não para proteger. Quem é a parceira e o que ela pode ver continua sendo conferido pelo token.</p>
+            <p><b>Na Azure</b>, o serviço se chama API Management. O plano de uso se chama produto, e a chave da parceira se chama assinatura. É o mesmo nome dado à conta, mas é outra coisa.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -6554,6 +6638,7 @@ management.tracing.sampling.probability=0.1
 # escreve o log em JSON, com o código do rastreamento em cada linha
 logging.structured.format.console=ecs</code></pre>
             <p>O <b>OpenTelemetry</b> é um padrão aberto. O mesmo código manda os dados para a AWS, o Grafana ou outra ferramenta.</p>
+            <p><b>Na Azure</b>, tudo fica no Azure Monitor. Dentro dele, o Log Analytics guarda os logs, e o Application Insights mostra as requisições e o rastreamento.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -7328,6 +7413,15 @@ orderflow.bucket-comprovantes=${BUCKET_COMPROVANTES:}</code></pre>
   }
 }</code></pre>
             <p>O <b>versionamento</b> do bucket é ligado nele, à parte. É o mesmo recurso que <a href="#d3">salvou os comprovantes</a>.</p>
+            <p><b>Na Azure</b>, a ferramenta do próprio provedor é o Bicep, que não tem arquivo de estado para você cuidar. O Terraform também funciona, e o estado fica em uma conta de armazenamento:</p>
+            <pre><code class="language-hcl">terraform {
+  backend "azurerm" {
+    resource_group_name  = "orderflow-estado"
+    storage_account_name = "orderflowestado"
+    container_name       = "estado"
+    key                  = "producao/rede.tfstate"
+  }
+}</code></pre>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -7548,6 +7642,13 @@ jobs:
           docker build -t $IMAGEM .
           docker push $IMAGEM</code></pre>
             <p>A imagem leva o código do commit no nome. Assim, dá para saber exatamente o que está no ar.</p>
+            <p><b>Na Azure</b>, a troca é no passo do login. A credencial também é temporária:</p>
+            <pre><code class="language-yaml">      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}</code></pre>
+            <p>A Microsoft tem ainda a própria esteira, o Azure Pipelines, que faz parte do Azure DevOps. A ordem dos passos é a mesma: testar, montar a imagem e publicar.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -8756,6 +8857,7 @@ class EmissorDaNuvem implements EmissorDeNotas {
   }
 }</code></pre>
             <p>O aviso não desliga nada. Ele só conta a tempo de alguém agir.</p>
+            <p><b>Na Azure</b>, os gastos e os avisos ficam no Cost Management. O orçamento também só avisa, sem desligar nada. Antes de criar algo, a Calculadora de Preços dá uma estimativa, e a prova AZ-900 cobra a diferença entre as duas.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
@@ -8942,6 +9044,7 @@ server.compression.min-response-size=2KB</code></pre>
   --image-id ami-0123456789abcdef0 \
   --instance-type m7g.large \
   --instance-market-options MarketType=spot</code></pre>
+            <p><b>Na Azure</b>, os três modelos existem com nomes parecidos: pagamento por uso, reserva ou plano de economia, e máquinas Spot. A reserva fixa o tipo de máquina. O plano de economia fixa quanto você gasta por hora e deixa trocar de máquina.</p>
           </div>
             <div class="pilar-card p-funciona">
           <div class="pilar-header"><span class="pilar-icon">⚙️</span> <b>5. Como funciona por baixo dos panos?</b></div>
